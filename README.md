@@ -35,12 +35,22 @@ you drive it.
 
 ## Layout
 
+Layout follows [`../ao/LAYOUT-conventions.md`](../ao/LAYOUT-conventions.md).
+Kind: **Executor** — so there is no `deploy/` (nothing to containerize) and
+no committed `man/`: the dispatcher parses argv by hand (kubectl-style),
+so there is no clap command tree for `clap_mangen` to render.
+
 ```
 ao-ctl/
+├── Cargo.toml         single-crate workspace
+├── Makefile           build / test / install / fmt / clippy / examples
 ├── src/lib.rs         resolution API (resolve / Env / Source / list_plugins)
 ├── src/bin/aoctl.rs   the aoctl dispatcher binary
 ├── tests/dispatch.rs  integration tests (temp plugin binaries)
-└── Cargo.toml         single-crate workspace
+├── scripts/
+│   └── install.sh     install the aoctl binary → $PREFIX/bin
+└── examples/
+    └── 01-dispatch-introspect.sh   standalone dispatcher commands (smoke test)
 ```
 
 ## Depends on / Depended on by
