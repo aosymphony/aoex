@@ -96,7 +96,7 @@ pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     // ── Shipped — usable today ──────────────────────────────
     WellKnownPlugin { short: "obs", long: "Observability",         maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "mft", long: "Managed File Transfer", maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "wge", long: "Unified Compute Graph", maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "wfe", long: "Unified Compute Graph", maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "pct", long: "Protect",               maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "dsc", long: "Discover",              maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "etr", long: "Extract (bytes)",       maturity: PluginMaturity::Shipped },
@@ -412,7 +412,7 @@ mod tests {
             shorts,
             vec![
                 // Shipped
-                "obs", "mft", "wge", "pct", "dsc", "etr", "snap", "mig",
+                "obs", "mft", "wfe", "pct", "dsc", "etr", "snap", "mig",
                 // Reserved
                 "arc", "rep", "rec", "ass", "aud", "prg",
             ],
@@ -445,7 +445,7 @@ mod tests {
 
         assert_eq!(find("obs").maturity, PluginMaturity::Shipped);
         assert_eq!(find("mft").maturity, PluginMaturity::Shipped);
-        assert_eq!(find("wge").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("wfe").maturity, PluginMaturity::Shipped);
 
         assert_eq!(find("pct").maturity, PluginMaturity::Shipped);
         assert_eq!(find("dsc").maturity, PluginMaturity::Shipped);

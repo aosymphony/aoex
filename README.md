@@ -4,7 +4,7 @@
 is a kubectl-style dispatcher — it resolves the verb to an `aoctl-<verb>`
 plugin binary and execs it with the remaining args passed through
 verbatim. It carries **zero product dependencies**: the verbs (`obs`,
-`wge`, `aip`, `dsc`, `etr`, …) are separate binaries discovered on disk,
+`wfe`, `aip`, `dsc`, `etr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoctl` is how
 you drive it.
@@ -30,7 +30,7 @@ you drive it.
 2. **Platform install dir** — `/opt/ao/bin` (Linux/macOS) /
    `%ProgramFiles%\AOmation\AO\bin` (Windows).
 3. **The running `aoctl`'s own directory** — kubectl-style "look next to
-   me" (so `./target/debug/aoctl wge` finds `./target/debug/aoctl-wge`).
+   me" (so `./target/debug/aoctl wfe` finds `./target/debug/aoctl-wfe`).
 4. **`$PATH`.**
 
 ## Layout

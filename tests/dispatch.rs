@@ -418,7 +418,7 @@ fn json_help_includes_maturity_per_plugin() {
         .unwrap_or_else(|| panic!("short {short:?} not in JSON help"));
     assert_eq!(find("obs")["maturity"], "shipped");
     assert_eq!(find("mft")["maturity"], "shipped");
-    assert_eq!(find("wge")["maturity"], "shipped");
+    assert_eq!(find("wfe")["maturity"], "shipped");
     assert_eq!(find("pct")["maturity"], "shipped");
     assert_eq!(find("dsc")["maturity"], "shipped");
     assert_eq!(find("mig")["maturity"], "shipped");
