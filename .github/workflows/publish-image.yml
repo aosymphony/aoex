@@ -1,0 +1,32 @@
+name: publish-image
+# Build the container image and push it to GHCR. Manual-dispatch only, so it
+# does NOT fire on the rolling integration-tag moves — publish a release image
+# on demand. Image tag is derived from the workspace version in Cargo.toml.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derive image tag from workspace version
+        id: ver
+        run: echo "v=$(grep -m1 -E '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:${{ steps.ver.outputs.v }}
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:latest
+          secrets: |
+            git_token=${{ secrets.CI_GIT_TOKEN }}

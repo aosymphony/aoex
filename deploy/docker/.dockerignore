@@ -1,0 +1,6 @@
+# Keep the build context lean and force a standalone (git-tag) dep build:
+# the local [patch] points at sibling checkouts that aren't in the image.
+/target
+**/target
+.cargo/
+.git/
