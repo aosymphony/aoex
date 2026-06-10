@@ -14,7 +14,7 @@
 //!    outside the packaged set.
 //!
 //! The dispatcher has zero domain knowledge. It doesn't know the 9
-//! well-known plugin names (dsc, pct, arc, rep, mig, rec, ass, aud,
+//! well-known plugin names (disc, prot, arc, rep, migr, rec, ass, aud,
 //! prg) except to enumerate them in `aoctl --help`; they're not
 //! hardcoded anywhere that matters for dispatch.
 //!
@@ -94,14 +94,14 @@ pub struct WellKnownPlugin {
 /// customers discover what's shipped and what's planned.
 pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     // ── Shipped — usable today ──────────────────────────────
-    WellKnownPlugin { short: "obs", long: "Observability",         maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "mft", long: "Managed File Transfer", maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "wfe", long: "Unified Compute Graph", maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "pct", long: "Protect",               maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "dsc", long: "Discover",              maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "etr", long: "Extract (bytes)",       maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "obsy", long: "Observability",         maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "mftr", long: "Managed File Transfer", maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "wfen", long: "Unified Compute Graph", maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "prot", long: "Protect",               maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "disc", long: "Discover",              maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "extr", long: "Extract (bytes)",       maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "snap", long: "Snapshot",             maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "mig", long: "Migrate",               maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "migr", long: "Migrate",               maturity: PluginMaturity::Shipped },
 
     // ── Reserved — short code only; no product design yet ────
     WellKnownPlugin { short: "arc", long: "Archive",   maturity: PluginMaturity::Reserved },
@@ -146,8 +146,8 @@ pub fn exe_suffix() -> &'static str {
     if cfg!(windows) { ".exe" } else { "" }
 }
 
-/// Given a plugin short name (e.g. `"dsc"`), produce the binary
-/// filename (`"aoctl-dsc-dispatch"` on Unix, `"aoctl-dsc-dispatch.exe"` on Windows).
+/// Given a plugin short name (e.g. `"disc"`), produce the binary
+/// filename (`"aoctl-disc-dispatch"` on Unix, `"aoctl-disc-dispatch.exe"` on Windows).
 pub fn plugin_filename(name: &str) -> String {
     format!("{PLUGIN_PREFIX}{name}{}", exe_suffix())
 }
@@ -161,8 +161,8 @@ pub enum Source {
     /// Matched in the platform install dir.
     Install,
     /// Matched in the running `aoctl` binary's own directory
-    /// (kubectl-style "look next to me"). Lets `./target/debug/aoctl pct`
-    /// pick up `./target/debug/aoctl-pct` without operator-side env
+    /// (kubectl-style "look next to me"). Lets `./target/debug/aoctl prot`
+    /// pick up `./target/debug/aoctl-prot` without operator-side env
     /// setup. Mirrors kubectl's plugin-discovery semantics.
     SelfDir,
     /// Matched somewhere on `$PATH`.
@@ -192,7 +192,7 @@ pub struct Env {
     /// Directory containing the running `aoctl` binary. When set,
     /// the resolver searches it after the platform install dir and
     /// before `$PATH` — kubectl-style "look next to me" behavior so
-    /// `./target/debug/aoctl pct` finds `./target/debug/aoctl-pct`
+    /// `./target/debug/aoctl prot` finds `./target/debug/aoctl-prot`
     /// without `$AO_PLUGIN_DIR` set. Populated from
     /// `std::env::current_exe().parent()` in `Env::from_process()`.
     pub self_dir: Option<PathBuf>,
@@ -259,7 +259,7 @@ pub fn resolve(env: &Env, name: &str) -> Option<Resolved> {
 
     // 3. Directory of the running aoctl binary (kubectl-style
     //    "look next to me"). Lets dev workflows like
-    //    `./target/debug/aoctl pct` work without env setup.
+    //    `./target/debug/aoctl prot` work without env setup.
     if let Some(dir) = env.self_dir.as_ref() {
         let candidate = dir.join(&filename);
         if is_executable(&candidate) {
@@ -312,11 +312,11 @@ pub fn is_executable(path: &Path) -> bool {
 /// Enumerate every `aoctl-*` binary reachable via this `Env`, in
 /// search-source order. Used by `aoctl plugin list`.
 ///
-/// Deduplicates by resolved filename (short name): if `aoctl-dsc-dispatch`
+/// Deduplicates by resolved filename (short name): if `aoctl-disc-dispatch`
 /// appears in both the install dir and on `$PATH`, only the
 /// earlier-winning source shows up. Canonical-path deduplication
 /// (symlinks pointing to the same binary) is *not* done; that
-/// matters when we add the `aopct → aoctl-pct` symlink story in a
+/// matters when we add the `aopct → aoctl-prot` symlink story in a
 /// future phase.
 pub fn list_plugins(env: &Env) -> Vec<DiscoveredPlugin> {
     use std::collections::HashSet;
@@ -374,7 +374,7 @@ pub fn list_plugins(env: &Env) -> Vec<DiscoveredPlugin> {
 /// One row of `aoctl plugin list` output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredPlugin {
-    /// Plugin short name, e.g. `"dsc"`.
+    /// Plugin short name, e.g. `"disc"`.
     pub name: String,
     /// Absolute path of the binary.
     pub path: PathBuf,
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn plugin_filename_unix() {
         if !cfg!(windows) {
-            assert_eq!(plugin_filename("dsc"), "aoctl-dsc");
+            assert_eq!(plugin_filename("disc"), "aoctl-disc");
             assert_eq!(plugin_filename("prg"), "aoctl-prg");
         }
     }
@@ -401,7 +401,7 @@ mod tests {
     #[test]
     fn plugin_filename_windows() {
         if cfg!(windows) {
-            assert_eq!(plugin_filename("dsc"), "aoctl-dsc-dispatch.exe");
+            assert_eq!(plugin_filename("disc"), "aoctl-disc-dispatch.exe");
         }
     }
 
@@ -412,7 +412,7 @@ mod tests {
             shorts,
             vec![
                 // Shipped
-                "obs", "mft", "wfe", "pct", "dsc", "etr", "snap", "mig",
+                "obsy", "mftr", "wfen", "prot", "disc", "extr", "snap", "migr",
                 // Reserved
                 "arc", "rep", "rec", "ass", "aud", "prg",
             ],
@@ -437,19 +437,19 @@ mod tests {
     #[test]
     fn well_known_maturity_matches_declared_tier() {
         // Lock in the maturity assignments so a future edit that
-        // promotes (e.g.) "pct" from Planned to Shipped is a
+        // promotes (e.g.) "prot" from Planned to Shipped is a
         // deliberate, reviewable change — not an accident.
         let find = |short| WELL_KNOWN_PLUGINS
             .iter().find(|p| p.short == short)
             .unwrap_or_else(|| panic!("short code {short:?} not in WELL_KNOWN_PLUGINS"));
 
-        assert_eq!(find("obs").maturity, PluginMaturity::Shipped);
-        assert_eq!(find("mft").maturity, PluginMaturity::Shipped);
-        assert_eq!(find("wfe").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("obsy").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("mftr").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("wfen").maturity, PluginMaturity::Shipped);
 
-        assert_eq!(find("pct").maturity, PluginMaturity::Shipped);
-        assert_eq!(find("dsc").maturity, PluginMaturity::Shipped);
-        assert_eq!(find("mig").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("prot").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("disc").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("migr").maturity, PluginMaturity::Shipped);
 
         assert_eq!(find("arc").maturity, PluginMaturity::Reserved);
         assert_eq!(find("rep").maturity, PluginMaturity::Reserved);
@@ -475,6 +475,6 @@ mod tests {
             self_dir: None,
             path_entries: vec![],
         };
-        assert!(resolve(&env, "dsc").is_none());
+        assert!(resolve(&env, "disc").is_none());
     }
 }

@@ -28,14 +28,14 @@ run --help
 #    typically nothing, which is fine.
 run plugin list
 
-# 3. Resolve where a verb's binary *would* come from. `dsc` is a
+# 3. Resolve where a verb's binary *would* come from. `disc` is a
 #    well-known verb; with nothing installed this prints "plugin not
 #    found" and exits 127 — expected, so we don't let it fail the script.
-echo "+ aoctl plugin path dsc"
-if cargo run -q -p aoctl -- plugin path dsc; then
+echo "+ aoctl plugin path disc"
+if cargo run -q -p aoctl -- plugin path disc; then
     echo "(resolved)"
 else
-    echo "(dsc not installed — that's expected with no plugins on PATH)"
+    echo "(disc not installed — that's expected with no plugins on PATH)"
 fi
 echo
 

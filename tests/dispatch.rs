@@ -92,7 +92,7 @@ fn bare_invocation_prints_help() {
     // plugins are usable today is now an explicit heading.
     assert!(stdout.contains("SHIPPED"));
     assert!(stdout.contains("RESERVED"));
-    assert!(stdout.contains("dsc"));  // still listed (under Planned)
+    assert!(stdout.contains("disc"));  // still listed (under Planned)
     assert!(stdout.contains("prg"));  // still listed (under Reserved)
 }
 
@@ -349,8 +349,8 @@ fn help_in_agent_mode_emits_valid_json() {
 #[test]
 fn json_help_reports_installed_plugins() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-obs"), "ok", 0);
-    write_plugin(&tmp.path().join("aoctl-mft"), "ok", 0);
+    write_plugin(&tmp.path().join("aoctl-obsy"), "ok", 0);
+    write_plugin(&tmp.path().join("aoctl-mftr"), "ok", 0);
 
     let out = run_aoctl_agent(&["--help"], Some(tmp.path()), &[]);
     assert!(out.status.success());
@@ -361,8 +361,8 @@ fn json_help_reports_installed_plugins() {
         .as_array().expect("installed_plugins array");
     let names: Vec<&str> = installed.iter()
         .filter_map(|p| p["name"].as_str()).collect();
-    assert!(names.contains(&"obs"), "expected obs in {names:?}");
-    assert!(names.contains(&"mft"), "expected mft in {names:?}");
+    assert!(names.contains(&"obsy"), "expected obsy in {names:?}");
+    assert!(names.contains(&"mftr"), "expected mftr in {names:?}");
 }
 
 #[test]
@@ -384,7 +384,7 @@ fn json_help_describes_plugin_subcommand_tree() {
 #[test]
 fn json_help_includes_well_known_plugins_with_install_status() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-mft"), "ok", 0);
+    write_plugin(&tmp.path().join("aoctl-mftr"), "ok", 0);
 
     let out = run_aoctl_agent(&["--help"], Some(tmp.path()), &[]);
     let parsed: serde_json::Value =
@@ -392,9 +392,9 @@ fn json_help_includes_well_known_plugins_with_install_status() {
     let well_known = parsed["well_known_plugins"]
         .as_array().expect("well_known_plugins array");
 
-    let mft = well_known.iter().find(|p| p["short"] == "mft")
-        .expect("mft in well-known plugins");
-    assert_eq!(mft["installed"], true);
+    let mftr = well_known.iter().find(|p| p["short"] == "mftr")
+        .expect("mftr in well-known plugins");
+    assert_eq!(mftr["installed"], true);
 }
 
 #[test]
@@ -416,12 +416,12 @@ fn json_help_includes_maturity_per_plugin() {
     let find = |short: &str| well_known.iter()
         .find(|p| p["short"] == short)
         .unwrap_or_else(|| panic!("short {short:?} not in JSON help"));
-    assert_eq!(find("obs")["maturity"], "shipped");
-    assert_eq!(find("mft")["maturity"], "shipped");
-    assert_eq!(find("wfe")["maturity"], "shipped");
-    assert_eq!(find("pct")["maturity"], "shipped");
-    assert_eq!(find("dsc")["maturity"], "shipped");
-    assert_eq!(find("mig")["maturity"], "shipped");
+    assert_eq!(find("obsy")["maturity"], "shipped");
+    assert_eq!(find("mftr")["maturity"], "shipped");
+    assert_eq!(find("wfen")["maturity"], "shipped");
+    assert_eq!(find("prot")["maturity"], "shipped");
+    assert_eq!(find("disc")["maturity"], "shipped");
+    assert_eq!(find("migr")["maturity"], "shipped");
     assert_eq!(find("rec")["maturity"], "reserved");
     assert_eq!(find("prg")["maturity"], "reserved");
 }
@@ -439,11 +439,11 @@ fn json_help_carries_search_order_metadata() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// End-to-end — dispatch to real aoctl-obs and aoctl-mft binaries
+// End-to-end — dispatch to real aoctl-obsy and aoctl-mftr binaries
 // ═══════════════════════════════════════════════════════════════════
 
 /// Locate a sibling cargo-built binary from the aoctl target dir.
-/// Cargo puts `aoctl-obs`, `aoctl-mft`, etc. in the same target dir
+/// Cargo puts `aoctl-obsy`, `aoctl-mftr`, etc. in the same target dir
 /// as our `aoctl` test binary, so the parent of CARGO_BIN_EXE_aoctl
 /// contains them.
 fn sibling_bin(name: &str) -> Option<PathBuf> {
@@ -454,58 +454,58 @@ fn sibling_bin(name: &str) -> Option<PathBuf> {
 }
 
 #[test]
-fn dispatcher_can_invoke_real_aoctl_obs() {
-    // Locate the real aoctl-obs binary in the same target dir.
-    let obs = match sibling_bin("aoctl-obs") {
+fn dispatcher_can_invoke_real_aoctl_obsy() {
+    // Locate the real aoctl-obsy binary in the same target dir.
+    let obsy = match sibling_bin("aoctl-obsy") {
         Some(p) => p,
         None => {
-            eprintln!("aoctl-obs not built alongside aoctl; skipping");
+            eprintln!("aoctl-obsy not built alongside aoctl; skipping");
             return;
         }
     };
     // Place it in a tempdir as AO_PLUGIN_DIR.
     let tmp = TempDir::new().unwrap();
-    let dest = tmp.path().join("aoctl-obs");
-    fs::copy(&obs, &dest).unwrap();
+    let dest = tmp.path().join("aoctl-obsy");
+    fs::copy(&obsy, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
-    // Ask the real aoctl-obs binary via the dispatcher for its help schema.
+    // Ask the real aoctl-obsy binary via the dispatcher for its help schema.
     let mut cmd = Command::new(aoctl_bin());
-    cmd.args(["obs", "--help"]);
+    cmd.args(["obsy", "--help"]);
     cmd.env_clear();
     cmd.env("AI_AGENT", "1");
     cmd.env("AO_PLUGIN_DIR", tmp.path());
     let out = cmd.output().expect("spawn");
 
     assert!(out.status.success(),
-        "aoctl obs --help failed: stderr={:?}",
+        "aoctl obsy --help failed: stderr={:?}",
         String::from_utf8_lossy(&out.stderr));
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("aoctl-obs should emit JSON help in agent mode");
-    assert_eq!(parsed["name"], "aoctl-obs");
+        .expect("aoctl-obsy should emit JSON help in agent mode");
+    assert_eq!(parsed["name"], "aoctl-obsy");
 }
 
 #[test]
-fn dispatcher_can_invoke_real_aoctl_mft() {
-    let mft = match sibling_bin("aoctl-mft") {
+fn dispatcher_can_invoke_real_aoctl_mftr() {
+    let mftr = match sibling_bin("aoctl-mftr") {
         Some(p) => p,
         None => {
-            eprintln!("aoctl-mft not built alongside aoctl; skipping");
+            eprintln!("aoctl-mftr not built alongside aoctl; skipping");
             return;
         }
     };
     let tmp = TempDir::new().unwrap();
-    let dest = tmp.path().join("aoctl-mft");
-    fs::copy(&mft, &dest).unwrap();
+    let dest = tmp.path().join("aoctl-mftr");
+    fs::copy(&mftr, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
     let mut cmd = Command::new(aoctl_bin());
-    cmd.args(["mft", "--help"]);
+    cmd.args(["mftr", "--help"]);
     cmd.env_clear();
     cmd.env("AI_AGENT", "1");
     cmd.env("AO_PLUGIN_DIR", tmp.path());
@@ -514,8 +514,8 @@ fn dispatcher_can_invoke_real_aoctl_mft() {
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("aoctl-mft should emit JSON help in agent mode");
-    assert_eq!(parsed["name"], "aoctl-mft");
+        .expect("aoctl-mftr should emit JSON help in agent mode");
+    assert_eq!(parsed["name"], "aoctl-mftr");
 }
 
 #[test]
