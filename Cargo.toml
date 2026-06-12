@@ -1,10 +1,11 @@
 # Standalone workspace for ao-aoex — the AO family executor (`aoctl`).
 # Split out of ao-base 2026-06-06 so the executor (the spine that
 # dispatches every `aoctl <verb>`) is its own repo, not buried in a
-# Library. One crate; the only cross-repo edge is → ao-base
+# Library. One member crate (api/); the only cross-repo edge is → ao-base
 # (base-cli-common, for the shared agent-mode / JSON-help CLI conventions).
 [workspace]
 resolver = "2"
+members = ["api"]
 
 [workspace.package]
 version      = "0.6.0"
@@ -13,33 +14,6 @@ rust-version = "1.94.1"
 license      = "Proprietary"
 authors      = ["AOmation GmbH <info@aomation.de>"]
 readme       = "README.md"
-
-[package]
-name = "aoctl"
-readme.workspace = true
-version      = { workspace = true }
-edition      = { workspace = true }
-description = "AO Platform — aoctl dispatcher. Kubectl-style plugin-on-PATH binary that routes `aoctl <n> <args>` to an `aoctl-<n>` plugin binary found on `$AO_PLUGIN_DIR`, the platform install dir (`/opt/ao/bin` on Linux, `%ProgramFiles%\\AOmation\\AO\\bin` on Windows), or `$PATH`."
-authors      = { workspace = true }
-license      = { workspace = true }
-rust-version = { workspace = true }
-
-[lib]
-name = "aoctl"
-path = "src/lib.rs"
-
-[[bin]]
-name = "aoctl"
-path = "src/bin/aoctl.rs"
-
-[dependencies]
-base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v0.6.0" }
-serde_json = "1"
-
-[dev-dependencies]
-# For writing temporary plugin binaries (shell scripts) into a
-# tempdir during integration tests.
-tempfile = "3"
 
 [workspace.dependencies]
 base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v0.6.0" }
