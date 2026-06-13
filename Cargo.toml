@@ -1,4 +1,4 @@
-# Standalone workspace for ao-ctl — the AO family executor (`aoctl`).
+# Standalone workspace for ao-aoctl — the AO family executor (`aoctl`).
 # Split out of ao-base 2026-06-06 so the executor (the spine that
 # dispatches every `aoctl <verb>`) is its own repo, not buried in a
 # Library. One member crate (api/); the only cross-repo edge is → ao-base

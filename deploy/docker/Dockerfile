@@ -1,6 +1,6 @@
 # aoctl — the AO family executor: the dependency-free `aoctl <verb>` dispatcher.
 # A minimal CLI image, handy as an "AO toolbox" base to layer the per-verb
-# aoctl-<verb> plugin binaries onto. ao-ctl is an Executor (see
+# aoctl-<verb> plugin binaries onto. ao-aoctl is an Executor (see
 # ao/LAYOUT-conventions.md "Deploy by Kind") — the dispatcher only.
 
 # ── Build stage ──────────────────────────────────────────────────

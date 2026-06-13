@@ -1,5 +1,5 @@
-# ao-ctl family-executor crate (`aoctl`) — the api/ member of the
-# ao-ctl workspace. The only cross-repo edge is → ao-base
+# ao-aoctl family-executor crate (`aoctl`) — the api/ member of the
+# ao-aoctl workspace. The only cross-repo edge is → ao-base
 # (base-cli-common, for the shared agent-mode / JSON-help CLI conventions).
 [package]
 name = "aoctl"
