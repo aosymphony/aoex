@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build + install the ao-aoex CLI binary(ies) into PREFIX/bin (default /usr/local).
+# Build + install the ao-ctl CLI binary(ies) into PREFIX/bin (default /usr/local).
 #   PREFIX=~/.local ./scripts/install-bin.sh
 # Runnable on its own; also called by scripts/install.sh.
 set -euo pipefail

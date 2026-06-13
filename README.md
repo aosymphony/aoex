@@ -1,4 +1,4 @@
-# ao-aoex — the AO family executor (`aoctl`)
+# ao-ctl — the AO family executor (`aoctl`)
 
 **One entrypoint for the whole family: `aoctl <verb> [args…]`.** `aoctl`
 is a kubectl-style dispatcher — it resolves the verb to an `aoctl-<verb>`
@@ -42,7 +42,7 @@ by hand (kubectl-style), so there is no clap command tree for `clap_mangen`
 to render.
 
 ```
-ao-aoex/
+ao-ctl/
 ├── Cargo.toml         single-crate workspace
 ├── Makefile           build / test / install / fmt / clippy / examples
 ├── src/lib.rs         resolution API (resolve / Env / Source / list_plugins)
@@ -73,7 +73,7 @@ cargo test  --workspace
 
 ## Polyrepo integration
 
-`ao-aoex` resolves `base-cli-common` from `ao-base` by git tag; a
+`ao-ctl` resolves `base-cli-common` from `ao-base` by git tag; a
 gitignored `.cargo/config.toml` `[patch]` redirects it at the working
 `../ao-base` checkout for co-development (standalone clones fetch the
 tag). Split out of `ao-base` on 2026-06-06 so the executor is its own

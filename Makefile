@@ -1,4 +1,4 @@
-# ao-aoex — developer entry points. See ../ao/LAYOUT-conventions.md.
+# ao-ctl — developer entry points. See ../ao/LAYOUT-conventions.md.
 # Kind: Executor — no docker target (Executor → no deploy), and no
 # man/check-man: the aoctl dispatcher parses argv by hand (kubectl-style),
 # so there is no clap command tree to render via clap_mangen.
