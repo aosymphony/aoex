@@ -101,6 +101,7 @@ pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     WellKnownPlugin { short: "disc", long: "Discover",              maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "extr", long: "Extract (bytes)",       maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "snap", long: "Snapshot",             maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "freeze", long: "Freeze (StableView)", maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "migr", long: "Migrate",               maturity: PluginMaturity::Shipped },
 
     // ── Reserved — short code only; no product design yet ────
