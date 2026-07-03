@@ -8,7 +8,7 @@ resolver = "2"
 members = ["api"]
 
 [workspace.package]
-version      = "0.7.33"
+version      = "0.7.34"
 edition      = "2021"
 rust-version = "1.94.1"
 license      = "Proprietary"
@@ -16,4 +16,4 @@ authors      = ["AOmation GmbH <info@aomation.de>"]
 readme       = "README.md"
 
 [workspace.dependencies]
-base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v0.7.33" }
+base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v0.7.34" }
