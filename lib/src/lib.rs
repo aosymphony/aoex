@@ -413,7 +413,8 @@ mod tests {
             shorts,
             vec![
                 // Shipped
-                "obsy", "mftr", "wfen", "prot", "disc", "extr", "snap", "migr",
+                "obsy", "mftr", "wfen", "prot", "disc", "extr", "snap", "freeze",
+                "migr",
                 // Reserved
                 "arc", "rep", "rec", "ass", "aud", "prg",
             ],
@@ -422,13 +423,14 @@ mod tests {
 
     #[test]
     fn well_known_short_codes_are_three_or_four_chars() {
-        // Most plugins are 3-char; `snap` is 4. The dispatcher
-        // doesn't enforce a length — this just sanity-checks
-        // that codes stay short.
+        // Most plugins are 3-char; `snap` is 4; `freeze` is the deliberate
+        // exception (the documented `aoctl freeze hold/release` verb — the
+        // StableView surface reads as English). The dispatcher doesn't
+        // enforce a length — this just sanity-checks that codes stay short.
         for p in WELL_KNOWN_PLUGINS {
             let len = p.short.len();
             assert!(
-                (3..=4).contains(&len),
+                (3..=4).contains(&len) || p.short == "freeze",
                 "{} short code length {} out of expected 3..=4 range",
                 p.short, len,
             );

@@ -5,7 +5,7 @@
 # (base-cli-common, for the shared agent-mode / JSON-help CLI conventions).
 [workspace]
 resolver = "2"
-members = ["api"]
+members = ["lib"]
 
 [workspace.package]
 version      = "0.7.36"
