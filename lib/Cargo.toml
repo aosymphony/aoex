@@ -20,7 +20,7 @@ name = "aoctl"
 path = "src/bin/aoctl.rs"
 
 [dependencies]
-base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v0.7.40" }
+base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v0.7.41" }
 serde_json = "1"
 
 [dev-dependencies]
