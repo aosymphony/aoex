@@ -97,6 +97,7 @@ pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     WellKnownPlugin { short: "obsy", long: "Observability",         maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "mftr", long: "Managed File Transfer", maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "wfen", long: "Unified Compute Graph", maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "wfty", long: "Tiny workflow executor (runs wfen yamls)", maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "prot", long: "Protect",               maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "disc", long: "Discover",              maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "extr", long: "Extract (bytes)",       maturity: PluginMaturity::Shipped },
@@ -413,7 +414,7 @@ mod tests {
             shorts,
             vec![
                 // Shipped
-                "obsy", "mftr", "wfen", "prot", "disc", "extr", "snap", "freeze",
+                "obsy", "mftr", "wfen", "wfty", "prot", "disc", "extr", "snap", "freeze",
                 "migr",
                 // Reserved
                 "arc", "rep", "rec", "ass", "aud", "prg",
