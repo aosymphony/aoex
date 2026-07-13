@@ -1,9 +1,16 @@
 name: publish-image
-# Build the container image and push it to GHCR. Manual-dispatch only, so it
-# does NOT fire on the rolling integration-tag moves — publish a release image
-# on demand. Image tag is derived from the workspace version in Cargo.toml.
+# Build the container image and push it to GHCR. Manual-dispatch only — publish
+# a release image on demand. Image tag = the `tag` input when given (the cohort
+# release, e.g. 1.0.5 — what the deploy pins reference in the tag-only release
+# era); an empty input falls back to the workspace version in Cargo.toml
+# (frozen at 1.0.0).
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag (cohort release, e.g. 1.0.5); empty = workspace version"
+        required: false
+        default: ""
 permissions:
   contents: read
   packages: write
@@ -12,9 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Derive image tag from workspace version
+      - name: Derive image tag (dispatch input wins, else workspace version)
         id: ver
-        run: echo "v=$(grep -m1 -E '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            echo "v=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "v=$(grep -m1 -E '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
