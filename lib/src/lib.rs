@@ -102,7 +102,7 @@ pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     WellKnownPlugin { short: "disc", long: "Discover",              maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "extr", long: "Extract (bytes)",       maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "snap", long: "Snapshot",             maturity: PluginMaturity::Shipped },
-    WellKnownPlugin { short: "freeze", long: "Freeze (StableView)", maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "frze", long: "Freeze (StableView)",  maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "migr", long: "Migrate",               maturity: PluginMaturity::Shipped },
 
     // ── Reserved — short code only; no product design yet ────
@@ -414,7 +414,7 @@ mod tests {
             shorts,
             vec![
                 // Shipped
-                "obsy", "mftr", "wfen", "wfty", "prot", "disc", "extr", "snap", "freeze",
+                "obsy", "mftr", "wfen", "wfty", "prot", "disc", "extr", "snap", "frze",
                 "migr",
                 // Reserved
                 "arc", "rep", "rec", "ass", "aud", "prg",
@@ -424,14 +424,13 @@ mod tests {
 
     #[test]
     fn well_known_short_codes_are_three_or_four_chars() {
-        // Most plugins are 3-char; `snap` is 4; `freeze` is the deliberate
-        // exception (the documented `aoctl freeze hold/release` verb — the
-        // StableView surface reads as English). The dispatcher doesn't
-        // enforce a length — this just sanity-checks that codes stay short.
+        // Most plugins are 3-char; `snap`/`frze`/`wfen`/… are 4. The
+        // dispatcher doesn't enforce a length — this just sanity-checks
+        // that codes stay short.
         for p in WELL_KNOWN_PLUGINS {
             let len = p.short.len();
             assert!(
-                (3..=4).contains(&len) || p.short == "freeze",
+                (3..=4).contains(&len),
                 "{} short code length {} out of expected 3..=4 range",
                 p.short, len,
             );
