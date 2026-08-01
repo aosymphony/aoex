@@ -50,10 +50,10 @@ ao-aoctl/
 ├── tests/dispatch.rs  integration tests (temp plugin binaries)
 ├── deploy/
 │   └── docker/Dockerfile  minimal dispatcher-binary image
-├── scripts/
+├── script/
 │   ├── install.sh     install the aoctl binary → $PREFIX/bin
 │   └── install-bin.sh install a prebuilt aoctl binary → $PREFIX/bin
-└── examples/
+└── example/
     └── 01-dispatch-introspect.sh   standalone dispatcher commands (smoke test)
 ```
 
