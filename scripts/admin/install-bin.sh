@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Build + install the ao-aoctl CLI binary(ies) into PREFIX/bin (default /usr/local).
-#   PREFIX=~/.local ./scripts/admin/install-bin.sh
-# Runnable on its own; also called by scripts/admin/install.sh.
+# Thin delegator — the shared fleet driver in ao/scripts/admin does the
+# work; per-repo parameters live in scripts/admin/repo.conf.
 set -euo pipefail
-here="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$here"
-PREFIX="${PREFIX:-/usr/local}"
-cargo build --release -p aoctl
-for b in aoctl; do
-    install -Dm755 "target/release/$b" "$PREFIX/bin/$b"
-done
-echo "installed aoctl -> $PREFIX/bin"
+here="$(cd "$(dirname "$0")" && pwd)"
+exec "${AO_SCRIPTS:-$here/../../../ao/scripts/admin}/install-bin.sh" "$here/../.." "$@"

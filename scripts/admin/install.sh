@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Install the aoctl dispatcher (binary only — no man pages; argv is parsed by
-# hand, so there is no clap tree to render) into PREFIX (default /usr/local).
-#   PREFIX=~/.local ./scripts/admin/install.sh
-# Thin orchestrator: delegates to the focused install-*.sh script(s) so each
-# step can also be run on its own. PREFIX is inherited by them.
+# Thin delegator — the shared fleet driver in ao/scripts/admin does the
+# work; per-repo parameters live in scripts/admin/repo.conf.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-"$here/install-bin.sh"
+exec "${AO_SCRIPTS:-$here/../../../ao/scripts/admin}/install.sh" "$here/../.." "$@"
