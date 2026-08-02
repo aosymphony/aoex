@@ -11,10 +11,10 @@ test:         ## run unit + integration tests
 	cargo test --workspace
 
 install:      ## install the aoctl binary into $$PREFIX (default /usr/local)
-	./script/admin/install.sh
+	./scripts/admin/install.sh
 
 examples:     ## run the example scripts as smoke tests
-	@for f in example/*.sh; do echo "== $$f =="; bash "$$f"; done
+	@for f in examples/*.sh; do echo "== $$f =="; bash "$$f"; done
 
 fmt:
 	cargo fmt --all
