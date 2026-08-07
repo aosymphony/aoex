@@ -1,0 +1,55 @@
+# `aoctl` — the family executor's CLI surface spec, INCLUDING the
+# GENERAL commands (user-ruled 2026-08-07): the installation/build-time
+# functionality for every package is implemented by aoctl itself, FOR
+# all families — the families do not own these commands. aoctl drives
+# each family binary's internal introspection seam (a hidden verb) by
+# delegation, which keeps the dispatcher dependency-free. The family
+# specs (specs/cli/cli.yaml) describe the APPLICATION surface only;
+# the generator excludes the internal seam.
+family: aoctl
+binary: aoctl
+command:
+  about: AO Platform — the family executor (verb dispatcher) + the general commands
+  about_long: |-
+    Resolve `aoctl <family> <verb> …` to the `aoctl-<family>` plugin
+    binary on PATH (kubectl-style) and exec it. The dispatcher is
+    dependency-free by design; every family stays independently
+    installable. The GENERAL commands (gen-specs-cli, gen-man) are
+    aoctl's own, run FOR a package during installation and release
+    engineering — never inside the application.
+  commands:
+    plugin:
+      about: Inspect the plugin estate
+      commands:
+        list:
+          about: List the resolvable family plugins with source and maturity
+        path:
+          about: Print the resolved path of one plugin
+          positionals:
+          - name: name
+            required: true
+    gen-specs-cli:
+      about: Generate a package's CLI surface spec (specs/cli/cli.yaml)
+      about_long: |-
+        Dump the package binary's live clap tree into specs/cli/cli.yaml
+        via the shared command-spec bridge: the canonical spec shape,
+        implementation-kind markers stamped, internal seam excluded.
+        Run from the package's checkout. The Rust source stays the
+        single definition — regenerate after any CLI surface change.
+      parameters:
+        package:
+          help: |-
+            The package to generate for (family code or repo name,
+            e.g. inpk or ao-inpk)
+          value: PACKAGE
+          required: true
+          short: 'p'
+    gen-man:
+      about: Generate a package's roff man pages (one per command)
+      parameters:
+        package:
+          help: |-
+            The package to generate for (family code or repo name)
+          value: PACKAGE
+          required: true
+          short: 'p'

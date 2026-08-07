@@ -71,6 +71,19 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return plugin_subcommand(&args[1..], elapsed, started);
     }
 
+    // The GENERAL commands (user-ruled 2026-08-07): installation/
+    // build-time functionality aoctl provides FOR a package —
+    // `aoctl gen-specs-cli --package <family> [args…]` and
+    // `aoctl gen-man --package <family> [args…]`. The families do not
+    // own these commands; aoctl does, and it drives each family
+    // binary's internal introspection seam (a hidden verb of the same
+    // name) to do the work — delegation keeps the dispatcher
+    // dependency-free. Run from the package checkout: outputs land at
+    // the conventional relative paths (specs/cli/cli.yaml, cli/man).
+    if args[0] == "gen-specs-cli" || args[0] == "gen-man" {
+        return general_command(args[0], &args[1..], elapsed, started);
+    }
+
     // Everything else: dispatch to a plugin.
     let plugin_name = args[0];
     let plugin_args = &args[1..];
@@ -105,6 +118,73 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         }
     };
 
+    if elapsed {
+        eprintln!("aoctl: elapsed {:.3?}", started.elapsed());
+    }
+    code
+}
+
+/// One of aoctl's own GENERAL commands (`gen-specs-cli`, `gen-man`):
+/// parse `--package <family>` (accepts `ao-<family>` too), resolve the
+/// family binary, and drive its internal introspection seam — the
+/// hidden verb of the same name. The family does not own the command;
+/// aoctl implements it for all families by delegation.
+fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    let mut package: Option<&str> = None;
+    let mut passthrough: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i] {
+            "--package" | "-p" => {
+                if i + 1 >= args.len() {
+                    eprintln!("aoctl {verb}: --package needs a value");
+                    return EXIT_USAGE;
+                }
+                package = Some(args[i + 1]);
+                i += 2;
+            }
+            other => {
+                passthrough.push(other);
+                i += 1;
+            }
+        }
+    }
+    let Some(package) = package else {
+        eprintln!(
+            "aoctl {verb}: --package <family> is required — the general \
+             commands are aoctl's, run FOR a package (e.g. `aoctl {verb} \
+             --package inpk`), from that package's checkout"
+        );
+        return EXIT_USAGE;
+    };
+    // Accept the repo spelling (`ao-inpk`) as well as the family code.
+    let family = package.strip_prefix("ao-").unwrap_or(package);
+
+    let env = Env::from_process();
+    let Some(resolved) = resolve(&env, family) else {
+        eprintln!(
+            "aoctl {verb}: plugin not found: aoctl-{family}\n\
+             searched: ${envvar} (unset or no match), {install}, $PATH",
+            envvar = aoctl::AO_PLUGIN_DIR_ENV,
+            install = env.effective_install_dir().display(),
+        );
+        return EXIT_PLUGIN_NOT_FOUND;
+    };
+
+    let status = Command::new(&resolved.path)
+        .arg(verb)
+        .args(&passthrough)
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status();
+    let code = match status {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoctl {verb}: failed to exec {}: {}", resolved.path.display(), e);
+            return 1;
+        }
+    };
     if elapsed {
         eprintln!("aoctl: elapsed {:.3?}", started.elapsed());
     }
@@ -177,6 +257,8 @@ fn print_help_text(env: &Env) {
     println!("    aoctl [-e|--elapsed] <plugin> [plugin-args...]");
     println!("    aoctl plugin list");
     println!("    aoctl plugin path <n>");
+    println!("    aoctl gen-specs-cli --package <family>   (general: the family's spec)");
+    println!("    aoctl gen-man --package <family>         (general: the family's man pages)");
     println!("    aoctl --version");
     println!();
     println!("PLUGINS:");
