@@ -8,15 +8,17 @@
 # the generator excludes the internal seam.
 family: aoctl
 binary: aoctl
-about: AO Platform — aoctl, the dispatcher over the family CLIs + the general commands
+about: AO Platform — the aoctl family CLI: the family controller (ao controller), dispatching the other families
 about_long: |-
-  The dispatcher: `aoctl <family> <verb> …` resolves the family CLI
-  (the family executor) `aoctl-<family>` on PATH (kubectl-style) and
-  execs it — aoctl's own surface is only `plugin` and the general
-  commands below. Dependency-free by design; every family stays
-  independently installable. The GENERAL commands (gen-specs-cli,
-  gen-man, keygen) are aoctl's own, run FOR a package during
-  installation and release engineering — never inside the application.
+  aoctl is itself a family, acting as the family CONTROLLER (the ao
+  controller — hence the name): `aoctl <family> <verb> …` resolves the
+  family CLI (the family executor) `aoctl-<family>` on PATH
+  (kubectl-style) and execs it. aoctl's own surface is `plugin` and
+  the general commands below. Dependency-free by design; every family
+  stays independently installable. The GENERAL commands
+  (gen-specs-cli, gen-man, keygen) are aoctl's own, run FOR a package
+  during installation and release engineering — never inside the
+  application.
 commands:
   plugin:
     about: Inspect the plugin estate
