@@ -8,7 +8,9 @@
 # the generator excludes the internal seam.
 family: aoctl
 binary: aoctl
-about: AO Platform — the aoctl family CLI: the family controller (ao controller), dispatching the other families
+about: |-
+  AO Platform — the aoctl family CLI: the family controller
+  (ao controller), dispatching the other families
 about_long: |-
   aoctl is itself a family, acting as the family CONTROLLER (the ao
   controller — hence the name): `aoctl <family> <verb> …` resolves the
