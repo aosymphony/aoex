@@ -118,6 +118,12 @@ pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
 /// first-priority search directory for plugin binaries.
 pub const AO_PLUGIN_DIR_ENV: &str = "AO_PLUGIN_DIR";
 
+/// The application-home root (deployment-layout doctrine,
+/// `ao/docs/md/deployment-layout.md`): when set, the platform install
+/// dir is `$AO_HOME/bin` — one dispatch plane under one home
+/// (enterprise `/appl/ao`; the FHS default below when unset).
+pub const AO_HOME_ENV: &str = "AO_HOME";
+
 /// Platform-specific install directory where DEB/RPM/MSI packages
 /// drop their binaries. Returns a borrowed `&'static Path` so the
 /// caller can join it with a plugin filename without allocating.
@@ -189,7 +195,9 @@ pub struct Env {
     pub plugin_dir: Option<OsString>,
     /// Overrides the platform install dir. Tests use this to point
     /// the "install" search step at a tempdir instead of `/opt`.
-    /// Production: `None` (use [`install_dir`]).
+    /// Production: `None` (use [`install_dir`]) unless `$AO_HOME` is
+    /// set, in which case `from_process` fills this with
+    /// `$AO_HOME/bin` (the deployment-layout doctrine's home).
     pub install_dir_override: Option<PathBuf>,
     /// Directory containing the running `aoctl` binary. When set,
     /// the resolver searches it after the platform install dir and
@@ -206,6 +214,12 @@ impl Env {
     /// Build an `Env` from the current process environment.
     pub fn from_process() -> Self {
         let plugin_dir = std::env::var_os(AO_PLUGIN_DIR_ENV);
+        // $AO_HOME (deployment-layout doctrine): the install dir is
+        // $AO_HOME/bin. An explicit $AO_PLUGIN_DIR still wins — it is
+        // checked first in resolve() — this only moves the tier the
+        // platform literal (/opt/ao/bin) occupies.
+        let install_dir_override = std::env::var_os(AO_HOME_ENV)
+            .map(|home| PathBuf::from(home).join("bin"));
         let self_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.to_path_buf()));
@@ -214,7 +228,7 @@ impl Env {
             .unwrap_or_default();
         Self {
             plugin_dir,
-            install_dir_override: None,
+            install_dir_override,
             self_dir,
             path_entries,
         }
