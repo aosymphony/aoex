@@ -29,11 +29,25 @@ about_long: |-
 commands:
   plugin:
     about: Inspect the plugin estate
+    about_long: |-
+      The dispatcher's own introspection: which `aoctl-<family>`
+      binaries are resolvable right now, and from where. `list` shows
+      the whole estate; `path` resolves a single family the exact way
+      dispatch would.
     commands:
       list:
         about: List the resolvable family plugins with source and maturity
+        about_long: |-
+          One line per resolvable plugin: name, resolution source
+          (env $AO_PLUGIN_DIR, the install dir, beside aoctl itself,
+          or $PATH) and path. What dispatch would find, before you
+          dispatch.
       path:
         about: Print the resolved path of one plugin
+        about_long: |-
+          Resolve one family exactly as dispatch would and print the
+          winning binary path — the quick answer to "which aoctl-<fam>
+          would actually run?".
         positionals:
         - name: name
           required: true
@@ -59,6 +73,12 @@ commands:
         short: 'p'
   gen-man:
     about: Generate a package's roff man pages (one per command)
+    about_long: |-
+      Walk the package binary's live clap tree and write one roff page
+      per command into its conventional man dir (synopsis, options and
+      examples all come from --help, so pages cannot drift silently).
+      Run from the package's checkout; the man gate diffs against
+      exactly this output.
     parameters:
       package:
         help: |-
