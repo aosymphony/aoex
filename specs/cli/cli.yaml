@@ -14,8 +14,8 @@ command:
     Resolve `aoctl <family> <verb> …` to the `aoctl-<family>` plugin
     binary on PATH (kubectl-style) and exec it. The dispatcher is
     dependency-free by design; every family stays independently
-    installable. The GENERAL commands (gen-specs-cli, gen-man) are
-    aoctl's own, run FOR a package during installation and release
+    installable. The GENERAL commands (gen-specs-cli, gen-man, keygen)
+    are aoctl's own, run FOR a package during installation and release
     engineering — never inside the application.
   commands:
     plugin:
@@ -46,6 +46,22 @@ command:
           short: 'p'
     gen-man:
       about: Generate a package's roff man pages (one per command)
+      parameters:
+        package:
+          help: |-
+            The package to generate for (family code or repo name)
+          value: PACKAGE
+          required: true
+          short: 'p'
+    keygen:
+      about: Generate a signing keypair for a package (delegated)
+      about_long: |-
+        Generate a signing keypair and write the private key to a file,
+        using the named package's own keygen implementation (e.g.
+        `--algorithm ed25519` | `ml-dsa-65` for ao-inpk; feed the file
+        to its `sign --key`). General: key material is installation and
+        release engineering, not an application command — the family
+        surfaces keep the implementation hidden and aoctl fronts it.
       parameters:
         package:
           help: |-

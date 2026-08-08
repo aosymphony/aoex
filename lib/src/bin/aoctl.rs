@@ -73,14 +73,15 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 
     // The GENERAL commands (user-ruled 2026-08-07): installation/
     // build-time functionality aoctl provides FOR a package —
-    // `aoctl gen-specs-cli --package <family> [args…]` and
-    // `aoctl gen-man --package <family> [args…]`. The families do not
+    // `aoctl gen-specs-cli --package <family> [args…]`,
+    // `aoctl gen-man --package <family> [args…]` and
+    // `aoctl keygen --package <family> [args…]`. The families do not
     // own these commands; aoctl does, and it drives each family
     // binary's internal introspection seam (a hidden verb of the same
     // name) to do the work — delegation keeps the dispatcher
     // dependency-free. Run from the package checkout: outputs land at
     // the conventional relative paths (specs/cli/cli.yaml, cli/man).
-    if args[0] == "gen-specs-cli" || args[0] == "gen-man" {
+    if args[0] == "gen-specs-cli" || args[0] == "gen-man" || args[0] == "keygen" {
         return general_command(args[0], &args[1..], elapsed, started);
     }
 
@@ -124,7 +125,7 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     code
 }
 
-/// One of aoctl's own GENERAL commands (`gen-specs-cli`, `gen-man`):
+/// One of aoctl's own GENERAL commands (`gen-specs-cli`, `gen-man`, `keygen`):
 /// parse `--package <family>` (accepts `ao-<family>` too), resolve the
 /// family binary, and drive its internal introspection seam — the
 /// hidden verb of the same name. The family does not own the command;
@@ -259,6 +260,7 @@ fn print_help_text(env: &Env) {
     println!("    aoctl plugin path <n>");
     println!("    aoctl gen-specs-cli --package <family>   (general: the family's spec)");
     println!("    aoctl gen-man --package <family>         (general: the family's man pages)");
+    println!("    aoctl keygen --package <family> [args]   (general: a signing keypair)");
     println!("    aoctl --version");
     println!();
     println!("PLUGINS:");
