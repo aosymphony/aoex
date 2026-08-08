@@ -16,9 +16,12 @@ about_long: |-
   (kubectl-style) and execs it. aoctl's own surface is `plugin` and
   the general commands below. Dependency-free by design; every family
   stays independently installable. The GENERAL commands
-  (gen-specs-cli, gen-man, keygen) are aoctl's own, run FOR a package
-  during installation and release engineering — never inside the
-  application.
+  (gen-specs-cli, gen-man, keygen) are aoctl's own, implemented FOR
+  every package, and callable BOTH ways: the general form
+  `aoctl <general-cmd> --package <family> …` (the family named as a
+  parameter), and the family-scoped form
+  `aoctl <family> <general-cmd> …` (the family named as aoctl's
+  command word — no parameter needed).
 commands:
   plugin:
     about: Inspect the plugin estate
@@ -42,7 +45,9 @@ commands:
       package:
         help: |-
           The package to generate for (family code or repo name,
-          e.g. inpk or ao-inpk)
+          e.g. inpk or ao-inpk). Required in this general form; the
+          family-scoped spelling `aoctl <family> gen-specs-cli` names
+          the family as the command word instead.
         value: PACKAGE
         required: true
         short: 'p'
@@ -51,7 +56,10 @@ commands:
     parameters:
       package:
         help: |-
-          The package to generate for (family code or repo name)
+          The package to generate for (family code or repo name).
+          Required in this general form; the family-scoped spelling
+          `aoctl <family> gen-man` names the family as the command
+          word instead.
         value: PACKAGE
         required: true
         short: 'p'
@@ -67,7 +75,10 @@ commands:
     parameters:
       package:
         help: |-
-          The package to generate for (family code or repo name)
+          The package to generate for (family code or repo name).
+          Required in this general form; the family-scoped spelling
+          `aoctl <family> keygen …` names the family as the command
+          word instead.
         value: PACKAGE
         required: true
         short: 'p'

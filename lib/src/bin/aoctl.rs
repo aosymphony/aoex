@@ -71,11 +71,12 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return plugin_subcommand(&args[1..], elapsed, started);
     }
 
-    // The GENERAL commands (user-ruled 2026-08-07): installation/
-    // build-time functionality aoctl provides FOR a package —
-    // `aoctl gen-specs-cli --package <family> [args…]`,
-    // `aoctl gen-man --package <family> [args…]` and
-    // `aoctl keygen --package <family> [args…]`. The families do not
+    // The GENERAL commands (user-ruled 2026-08-07/08): functionality
+    // aoctl implements FOR every package, callable BOTH ways —
+    // the general form `aoctl <general-cmd> --package <family> [args…]`
+    // handled here, and the family-scoped form
+    // `aoctl <family> <general-cmd> [args…]`, which is plain plugin
+    // dispatch reaching the same hidden verb. The families do not
     // own these commands; aoctl does, and it drives each family
     // binary's internal introspection seam (a hidden verb of the same
     // name) to do the work — delegation keeps the dispatcher
@@ -152,9 +153,9 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     }
     let Some(package) = package else {
         eprintln!(
-            "aoctl {verb}: --package <family> is required — the general \
-             commands are aoctl's, run FOR a package (e.g. `aoctl {verb} \
-             --package inpk`), from that package's checkout"
+            "aoctl {verb}: --package <family> is required in this general \
+             form (e.g. `aoctl {verb} --package inpk`) — or name the \
+             family as the command word: `aoctl inpk {verb} …`"
         );
         return EXIT_USAGE;
     };
@@ -261,6 +262,7 @@ fn print_help_text(env: &Env) {
     println!("    aoctl gen-specs-cli --package <family>   (general: the family's spec)");
     println!("    aoctl gen-man --package <family>         (general: the family's man pages)");
     println!("    aoctl keygen --package <family> [args]   (general: a signing keypair)");
+    println!("    aoctl <family> <general-cmd> [args]      (family-scoped spelling of the same)");
     println!("    aoctl --version");
     println!();
     println!("PLUGINS:");
