@@ -74,9 +74,10 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // The GENERAL commands (user-ruled 2026-08-07/08): functionality
     // aoctl implements FOR every package, callable BOTH ways —
     // the general form `aoctl <general-cmd> --package <family> [args…]`
-    // handled here, and the family-scoped form
+    // handled here (the ONLY form before the family is installed —
+    // the installation-time spelling), and the family-scoped form
     // `aoctl <family> <general-cmd> [args…]`, which is plain plugin
-    // dispatch reaching the same hidden verb. The families do not
+    // dispatch reaching the same hidden verb once installed. The families do not
     // own these commands; aoctl does, and it drives each family
     // binary's internal introspection seam (a hidden verb of the same
     // name) to do the work — delegation keeps the dispatcher

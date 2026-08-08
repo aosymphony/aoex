@@ -19,9 +19,11 @@ about_long: |-
   (gen-specs-cli, gen-man, keygen) are aoctl's own, implemented FOR
   every package, and callable BOTH ways: the general form
   `aoctl <general-cmd> --package <family> …` (the family named as a
-  parameter), and the family-scoped form
+  parameter) — the ONLY form before the family is installed, and
+  therefore THE form during installation; and the family-scoped form
   `aoctl <family> <general-cmd> …` (the family named as aoctl's
-  command word — no parameter needed).
+  command word — no parameter needed), available once the family is
+  installed and dispatchable.
 commands:
   plugin:
     about: Inspect the plugin estate
@@ -45,9 +47,11 @@ commands:
       package:
         help: |-
           The package to generate for (family code or repo name,
-          e.g. inpk or ao-inpk). Required in this general form; the
-          family-scoped spelling `aoctl <family> gen-specs-cli` names
-          the family as the command word instead.
+          e.g. inpk or ao-inpk). Required in this general form — the one that
+          works BEFORE the family is installed (the installation-time
+          form); once installed, the family-scoped spelling
+          `aoctl <family> gen-specs-cli` names the family as the
+          command word instead.
         value: PACKAGE
         required: true
         short: 'p'
@@ -57,7 +61,9 @@ commands:
       package:
         help: |-
           The package to generate for (family code or repo name).
-          Required in this general form; the family-scoped spelling
+          Required in this general form — the one that works BEFORE
+          the family is installed (the installation-time form); once
+          installed, the family-scoped spelling
           `aoctl <family> gen-man` names the family as the command
           word instead.
         value: PACKAGE
@@ -76,7 +82,9 @@ commands:
       package:
         help: |-
           The package to generate for (family code or repo name).
-          Required in this general form; the family-scoped spelling
+          Required in this general form — the one that works BEFORE
+          the family is installed (the installation-time form); once
+          installed, the family-scoped spelling
           `aoctl <family> keygen …` names the family as the command
           word instead.
         value: PACKAGE
