@@ -3,4 +3,4 @@
 # work; per-repo parameters live in deploy/host/repo.conf.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-exec "${AO_SCRIPTS:-$here/../../../ao/deploy/host}/uninstall-man.sh" "$here/../.." "$@"
+exec "${AO_SCRIPTS:-$here/../../../ao/deploy/host}/install-docs.sh" "$here/../.." "$@"
