@@ -57,12 +57,26 @@ ao-aoctl/
     └── 01-dispatch-introspect.sh   standalone dispatcher commands (smoke test)
 ```
 
-## Depends on / Depended on by
+## Dependencies / Dependents
 
-- **Depends on:** `ao-base` only — `base-cli-common` (shared agent-mode /
-  JSON-help CLI conventions). No product or domain dependencies.
-- **Depended on by:** `ao-disc` (its plugin crates reuse the resolution API
-  to build a nested per-product dispatcher).
+This repo (the AO family executor — `aoctl` dispatches every family's
+CLI but is not a product family itself) sits in two dependency graphs.
+Edge convention in both: an edge points dependency → dependent, so
+dependencies are in-neighbours and dependents out-neighbours.
+
+**The Rust graph** — repos (families) importing each other's crates by
+git tag:
+
+- **rust-dependencies:** `ao-base` only — `base-cli-common` (shared
+  agent-mode / JSON-help CLI conventions). No product or domain
+  dependencies.
+- **rust-dependents:** `ao-disc` (the `disc` family — its plugin
+  crates reuse the resolution API to build a nested per-product
+  dispatcher).
+
+Not part of the workflow graph as a node — every `aoctl <verb> …` edge
+in that graph runs *through* this dispatcher; the repo itself
+integrates through the Rust graph only.
 
 ## Build / test
 
@@ -73,8 +87,9 @@ cargo test  --workspace
 
 ## Polyrepo integration
 
-`ao-aoctl` resolves `base-cli-common` from `ao-base` by git tag; a
-gitignored `.cargo/config.toml` `[patch]` redirects it at the working
+HOW the Rust graph above is wired mechanically: `ao-aoctl` resolves
+`base-cli-common` from `ao-base` by git tag; a gitignored
+`.cargo/config.toml` `[patch]` redirects it at the working
 `../ao-base` checkout for co-development (standalone clones fetch the
 tag). Split out of `ao-base` on 2026-06-06 so the executor is its own
 repo rather than a binary buried in a Library.
