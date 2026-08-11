@@ -2,8 +2,9 @@
 # Kind: Executor — no docker target (Executor → no deploy), and no
 # man/check-man: the aoctl dispatcher parses argv by hand (kubectl-style),
 # so there is no clap command tree to render via clap_mangen.
-.PHONY: help build tests unit-tests integration-tests doc-tests cli-tests \
-catalog gui-tests deploy undeploy deploy-docker examples man fmt clippy
+.PHONY: help build tests unit-tests integration-tests doc-tests \
+mutation-tests cli-tests catalog gui-tests deploy undeploy deploy-docker \
+examples man fmt clippy
 
 help:              ## list the targets
 	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) \
@@ -15,13 +16,16 @@ build:        ## cargo build the workspace
 tests: unit-tests integration-tests doc-tests cli-tests gui-tests  ## every suite
 
 unit-tests:        ## the #[cfg(test)] modules inside the crates
-	cargo test --workspace --lib --bins
+	bash tests/rust.sh unit
 
 integration-tests: ## tests/*.rs — each its own crate, public API only
-	cargo test --workspace --test '*'
+	bash tests/rust.sh integration
 
 doc-tests:         ## the examples in the doc comments
-	cargo test --workspace --doc
+	bash tests/rust.sh doc
+
+mutation-tests:    ## does a test actually ASSERT? (cargo-mutants; slow)
+	bash tests/mutants.sh
 
 cli-tests:         ## the shell scenario suite (tests/cli/scenarios.tab)
 	bash tests/cli/run-all.sh
