@@ -3,7 +3,7 @@
 # man/check-man: the aoctl dispatcher parses argv by hand (kubectl-style),
 # so there is no clap command tree to render via clap_mangen.
 .PHONY: help build tests unit-tests integration-tests doc-tests cli-tests \
-gui-tests deploy undeploy deploy-docker examples man fmt clippy
+catalog gui-tests deploy undeploy deploy-docker examples man fmt clippy
 
 help:              ## list the targets
 	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) \
@@ -25,6 +25,9 @@ doc-tests:         ## the examples in the doc comments
 
 cli-tests:         ## the shell scenario suite (tests/cli/scenarios.tab)
 	bash tests/cli/run-all.sh
+
+catalog:           ## what is testable here, and what tests it
+	bash tests/catalog.sh
 
 gui-tests:         ## the GUI suite (tests/gui/run-all.sh)
 	bash tests/gui/run-all.sh
