@@ -2,19 +2,47 @@
 # Kind: Executor — no docker target (Executor → no deploy), and no
 # man/check-man: the aoctl dispatcher parses argv by hand (kubectl-style),
 # so there is no clap command tree to render via clap_mangen.
-.PHONY: build test install examples fmt clippy
+.PHONY: help build tests unit-tests integration-tests doc-tests cli-tests \
+gui-tests deploy undeploy deploy-docker examples man fmt clippy
+
+help:              ## list the targets
+	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) \
+	  | sed -e 's/:[^#]*##/	/' | sort | expand -t 20
 
 build:        ## cargo build the workspace
 	cargo build --workspace
 
-test:         ## run unit + integration tests
-	cargo test --workspace
+tests: unit-tests integration-tests doc-tests cli-tests gui-tests  ## every suite
 
-install:      ## install the aoctl binary into $$PREFIX (default /usr/local)
+unit-tests:        ## the #[cfg(test)] modules inside the crates
+	cargo test --workspace --lib --bins
+
+integration-tests: ## tests/*.rs — each its own crate, public API only
+	cargo test --workspace --test '*'
+
+doc-tests:         ## the examples in the doc comments
+	cargo test --workspace --doc
+
+cli-tests:         ## the shell scenario suite (tests/cli/scenarios.tab)
+	bash tests/cli/run-all.sh
+
+gui-tests:         ## the GUI suite (tests/gui/run-all.sh)
+	bash tests/gui/run-all.sh
+
+deploy:            ## deploy by the host method, into $$AO_HOME (default /usr/local)
 	./deploy/host/install.sh
 
-examples:     ## run the example scripts as smoke tests
-	@for f in examples/*.sh; do echo "== $$f =="; bash "$$f"; done
+undeploy:          ## remove the host deployment
+	./deploy/host/uninstall.sh
+
+deploy-docker:     ## build the container image (deploy/docker)
+	docker build -f deploy/docker/Dockerfile -t ao-aoctl:dev .
+
+examples:          ## run the shipped examples as smoke tests
+	bash examples/run-all.sh
+
+man:               ## regenerate committed man pages from the clap tree
+	./scripts/admin/gen-man.sh
 
 fmt:
 	cargo fmt --all
