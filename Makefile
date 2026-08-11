@@ -30,13 +30,13 @@ gui-tests:         ## the GUI suite (tests/gui/run-all.sh)
 	bash tests/gui/run-all.sh
 
 deploy:            ## deploy by the host method, into $$AO_HOME (default /usr/local)
-	./deploy/host/install.sh
+	./deploy/host/deploy.sh
 
 undeploy:          ## remove the host deployment
-	./deploy/host/uninstall.sh
+	./deploy/host/undeploy.sh
 
 deploy-docker:     ## build the container image (deploy/docker)
-	docker build -f deploy/docker/Dockerfile -t ao-aoctl:dev .
+	./deploy/docker/deploy.sh
 
 examples:          ## run the shipped examples as smoke tests
 	bash examples/run-all.sh

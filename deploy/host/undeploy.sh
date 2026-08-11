@@ -6,4 +6,4 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 export AO_REPO_ROOT="$here/../.."
-exec "${AO_SCRIPTS:-$here/../../../ao/deploy/host}/uninstall.sh" "$@"
+exec "${AO_SCRIPTS:-$here/../../../ao/deploy/host}/undeploy.sh" "$@"
