@@ -349,7 +349,7 @@ fn help_in_agent_mode_emits_valid_json() {
 #[test]
 fn json_help_reports_installed_plugins() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-obsy"), "ok", 0);
+    write_plugin(&tmp.path().join("aoctl-obsv"), "ok", 0);
     write_plugin(&tmp.path().join("aoctl-mftr"), "ok", 0);
 
     let out = run_aoctl_agent(&["--help"], Some(tmp.path()), &[]);
@@ -439,11 +439,11 @@ fn json_help_carries_search_order_metadata() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// End-to-end — dispatch to real aoctl-obsy and aoctl-mftr binaries
+// End-to-end — dispatch to real aoctl-obsv and aoctl-mftr binaries
 // ═══════════════════════════════════════════════════════════════════
 
 /// Locate a sibling cargo-built binary from the aoctl target dir.
-/// Cargo puts `aoctl-obsy`, `aoctl-mftr`, etc. in the same target dir
+/// Cargo puts `aoctl-obsv`, `aoctl-mftr`, etc. in the same target dir
 /// as our `aoctl` test binary, so the parent of CARGO_BIN_EXE_aoctl
 /// contains them.
 fn sibling_bin(name: &str) -> Option<PathBuf> {
@@ -455,23 +455,23 @@ fn sibling_bin(name: &str) -> Option<PathBuf> {
 
 #[test]
 fn dispatcher_can_invoke_real_aoctl_obsy() {
-    // Locate the real aoctl-obsy binary in the same target dir.
-    let obsy = match sibling_bin("aoctl-obsy") {
+    // Locate the real aoctl-obsv binary in the same target dir.
+    let obsy = match sibling_bin("aoctl-obsv") {
         Some(p) => p,
         None => {
-            eprintln!("aoctl-obsy not built alongside aoctl; skipping");
+            eprintln!("aoctl-obsv not built alongside aoctl; skipping");
             return;
         }
     };
     // Place it in a tempdir as AO_PLUGIN_DIR.
     let tmp = TempDir::new().unwrap();
-    let dest = tmp.path().join("aoctl-obsy");
+    let dest = tmp.path().join("aoctl-obsv");
     fs::copy(&obsy, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
-    // Ask the real aoctl-obsy binary via the dispatcher for its help schema.
+    // Ask the real aoctl-obsv binary via the dispatcher for its help schema.
     let mut cmd = Command::new(aoctl_bin());
     cmd.args(["obsy", "--help"]);
     cmd.env_clear();
@@ -480,12 +480,12 @@ fn dispatcher_can_invoke_real_aoctl_obsy() {
     let out = cmd.output().expect("spawn");
 
     assert!(out.status.success(),
-        "aoctl obsy --help failed: stderr={:?}",
+        "aoctl obsv --help failed: stderr={:?}",
         String::from_utf8_lossy(&out.stderr));
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("aoctl-obsy should emit JSON help in agent mode");
-    assert_eq!(parsed["name"], "aoctl-obsy");
+        .expect("aoctl-obsv should emit JSON help in agent mode");
+    assert_eq!(parsed["name"], "aoctl-obsv");
 }
 
 #[test]
