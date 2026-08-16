@@ -361,7 +361,7 @@ fn json_help_reports_installed_plugins() {
         .as_array().expect("installed_plugins array");
     let names: Vec<&str> = installed.iter()
         .filter_map(|p| p["name"].as_str()).collect();
-    assert!(names.contains(&"obsy"), "expected obsy in {names:?}");
+    assert!(names.contains(&"obsv"), "expected obsv in {names:?}");
     assert!(names.contains(&"mftr"), "expected mftr in {names:?}");
 }
 
@@ -416,7 +416,7 @@ fn json_help_includes_maturity_per_plugin() {
     let find = |short: &str| well_known.iter()
         .find(|p| p["short"] == short)
         .unwrap_or_else(|| panic!("short {short:?} not in JSON help"));
-    assert_eq!(find("obsy")["maturity"], "shipped");
+    assert_eq!(find("obsv")["maturity"], "shipped");
     assert_eq!(find("mftr")["maturity"], "shipped");
     assert_eq!(find("wfen")["maturity"], "shipped");
     assert_eq!(find("prot")["maturity"], "shipped");
@@ -454,9 +454,9 @@ fn sibling_bin(name: &str) -> Option<PathBuf> {
 }
 
 #[test]
-fn dispatcher_can_invoke_real_aoctl_obsy() {
+fn dispatcher_can_invoke_real_aoctl_obsv() {
     // Locate the real aoctl-obsv binary in the same target dir.
-    let obsy = match sibling_bin("aoctl-obsv") {
+    let obsv = match sibling_bin("aoctl-obsv") {
         Some(p) => p,
         None => {
             eprintln!("aoctl-obsv not built alongside aoctl; skipping");
@@ -466,14 +466,14 @@ fn dispatcher_can_invoke_real_aoctl_obsy() {
     // Place it in a tempdir as AO_PLUGIN_DIR.
     let tmp = TempDir::new().unwrap();
     let dest = tmp.path().join("aoctl-obsv");
-    fs::copy(&obsy, &dest).unwrap();
+    fs::copy(&obsv, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
     // Ask the real aoctl-obsv binary via the dispatcher for its help schema.
     let mut cmd = Command::new(aoctl_bin());
-    cmd.args(["obsy", "--help"]);
+    cmd.args(["obsv", "--help"]);
     cmd.env_clear();
     cmd.env("AI_AGENT", "1");
     cmd.env("AO_PLUGIN_DIR", tmp.path());

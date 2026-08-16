@@ -3,7 +3,7 @@
 **One entrypoint for the whole family: `aoctl <verb> [args…]`.** `aoctl`
 is a kubectl-style dispatcher — it resolves the verb to an `aoctl-<verb>`
 plugin binary and execs it with the remaining args passed through
-verbatim. It carries **zero product dependencies**: the verbs (`obsy`,
+verbatim. It carries **zero product dependencies**: the verbs (`obsv`,
 `wfen`, `inpk`, `disc`, `extr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoctl` is how

@@ -94,7 +94,8 @@ pub struct WellKnownPlugin {
 /// customers discover what's shipped and what's planned.
 pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     // ── Shipped — usable today ──────────────────────────────
-    WellKnownPlugin { short: "obsy", long: "Observability",         maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "obsv", long: "Observability",         maturity: PluginMaturity::Shipped },
+    WellKnownPlugin { short: "moni", long: "Monitoring",            maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "mftr", long: "Managed File Transfer", maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "wfen", long: "Unified Compute Graph", maturity: PluginMaturity::Shipped },
     WellKnownPlugin { short: "wfty", long: "Tiny workflow executor (runs wfen yamls)", maturity: PluginMaturity::Shipped },
@@ -428,7 +429,8 @@ mod tests {
             shorts,
             vec![
                 // Shipped
-                "obsy", "mftr", "wfen", "wfty", "prot", "disc", "extr", "snap", "frze",
+                "obsv", "moni", "mftr", "wfen", "wfty", "prot", "disc", "extr", "snap",
+                "frze",
                 "migr",
                 // Reserved
                 "arc", "rep", "rec", "ass", "aud", "prg",
@@ -460,7 +462,7 @@ mod tests {
             .iter().find(|p| p.short == short)
             .unwrap_or_else(|| panic!("short code {short:?} not in WELL_KNOWN_PLUGINS"));
 
-        assert_eq!(find("obsy").maturity, PluginMaturity::Shipped);
+        assert_eq!(find("obsv").maturity, PluginMaturity::Shipped);
         assert_eq!(find("mftr").maturity, PluginMaturity::Shipped);
         assert_eq!(find("wfen").maturity, PluginMaturity::Shipped);
 
