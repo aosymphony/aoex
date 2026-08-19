@@ -41,7 +41,10 @@ deploy:            ## deploy by the host method, into $$AO_HOME (default /usr/lo
 	./deploy/host/deploy.sh
 
 undeploy:          ## remove the host deployment
-	./deploy/host/undeploy.sh
+	./deploy/host/deploy.sh uninstall all
+
+verify:            ## check the host install: present, current, unmodified
+	./deploy/host/deploy.sh verify all
 
 deploy-docker:     ## build the container image (deploy/docker)
 	./deploy/docker/deploy.sh
