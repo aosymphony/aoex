@@ -38,16 +38,16 @@ gui-tests:         ## the GUI suite (tests/gui/run-all.sh)
 	bash tests/gui/run-all.sh
 
 deploy:            ## deploy by the host method, into $$AO_HOME (default /usr/local)
-	./deploy/host/deploy.sh
+	./deploy/deploy.sh install
 
 undeploy:          ## remove the host deployment
-	./deploy/host/deploy.sh uninstall all
+	./deploy/deploy.sh uninstall
 
 verify:            ## check the host install: present, current, unmodified
-	./deploy/host/deploy.sh verify all
+	./deploy/deploy.sh verify
 
 deploy-docker:     ## build the container image (deploy/docker)
-	./deploy/docker/deploy.sh
+	./deploy/deploy.sh install docker
 
 examples:          ## run the shipped examples as smoke tests
 	bash examples/run-all.sh
