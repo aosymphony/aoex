@@ -3,7 +3,9 @@
 #
 #   deploy.sh [install|uninstall|verify] [method] [component…]
 #
-#   deploy.sh                        install on the host, every component
+#   deploy.sh                        install, default method, the components
+#                                    this family declares (INSTALL_STEPS)
+#   deploy.sh install host           the same, spelled out
 #   deploy.sh install k8s            apply the manifests
 #   deploy.sh uninstall helm         uninstall the release
 #   deploy.sh verify                 host install present, current, unmodified?
