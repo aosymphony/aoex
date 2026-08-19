@@ -4,7 +4,7 @@
 # all families — the families do not own these commands. aoctl drives
 # each family binary's internal introspection seam (a hidden verb) by
 # delegation, which keeps the dispatcher dependency-free. The family
-# specs (specs/cli/cli.yaml) describe the APPLICATION surface only;
+# specs (specs/run/cli/cli.yaml) describe the APPLICATION surface only;
 # the generator excludes the internal seam.
 family: aoctl
 binary: aoctl
@@ -52,9 +52,9 @@ commands:
         - name: name
           required: true
   gen-specs-cli:
-    about: Generate a package's CLI surface spec (specs/cli/cli.yaml)
+    about: Generate a package's CLI surface spec (specs/run/cli/cli.yaml)
     about_long: |-
-      Dump the package binary's live clap tree into specs/cli/cli.yaml
+      Dump the package binary's live clap tree into specs/run/cli/cli.yaml
       via the shared command-spec bridge: the canonical spec shape,
       implementation-kind markers stamped, internal seam excluded.
       Run from the package's checkout. The Rust source stays the

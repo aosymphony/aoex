@@ -36,7 +36,7 @@ you drive it.
 ## Layout
 
 Layout follows [`../ao/LAYOUT-conventions.md`](../ao/LAYOUT-conventions.md).
-Kind: **Executor** — so it carries only a minimal `deploy/docker/` image
+Kind: **Executor** — so it carries only a minimal `specs/deploy/docker/` image
 (the dispatcher binary) and no committed `man/`: the dispatcher parses argv
 by hand (kubectl-style), so there is no clap command tree for `clap_mangen`
 to render.

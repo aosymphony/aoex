@@ -28,13 +28,13 @@ doc-tests:         ## the examples in the doc comments
 mutation-tests:    ## does a test actually ASSERT? (cargo-mutants; slow)
 	bash scripts/test.sh mutants
 
-cli-tests:         ## the shell scenario suite (tests/cli/scenarios.tab)
+cli-tests:         ## the shell scenario suite (specs/test/cli/scenarios.tab)
 	bash scripts/test.sh cli
 
 catalog:           ## what is testable here, and what tests it
 	bash scripts/test.sh catalog
 
-gui-tests:         ## the GUI suite (tests/gui/run-all.sh)
+gui-tests:         ## the GUI suite (specs/test/gui/run-all.sh)
 	bash scripts/test.sh gui
 
 deploy:            ## deploy by the host method, into $$AO_HOME (default /usr/local)
@@ -46,7 +46,7 @@ undeploy:          ## remove the host deployment
 verify:            ## check the host install: present, current, unmodified
 	./scripts/deploy.sh verify
 
-deploy-docker:     ## build the container image (deploy/docker)
+deploy-docker:     ## build the container image (specs/deploy/docker)
 	./scripts/deploy.sh install docker
 
 examples:          ## run the shipped examples as smoke tests

@@ -82,7 +82,7 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // binary's internal introspection seam (a hidden verb of the same
     // name) to do the work — delegation keeps the dispatcher
     // dependency-free. Run from the package checkout: outputs land at
-    // the conventional relative paths (specs/cli/cli.yaml, cli/man).
+    // the conventional relative paths (specs/run/cli/cli.yaml, cli/man).
     if args[0] == "gen-specs-cli" || args[0] == "gen-man" || args[0] == "keygen" {
         return general_command(args[0], &args[1..], elapsed, started);
     }
