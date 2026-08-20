@@ -53,10 +53,10 @@ examples:          ## run the shipped examples as smoke tests
 	bash examples/run-all.sh
 
 man:               ## regenerate committed man pages from the clap tree
-	./scripts/gen-man.sh
+	./scripts/generate.sh man
 
 docs:         ## build the API docs into target/doc
-	./scripts/gen-docs.sh
+	./scripts/generate.sh docs
 
 fmt:
 	cargo fmt --all
