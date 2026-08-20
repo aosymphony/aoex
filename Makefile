@@ -4,7 +4,7 @@
 # so there is no clap command tree to render via clap_mangen.
 .PHONY: help build tests unit-tests integration-tests doc-tests \
 mutation-tests cli-tests catalog gui-tests deploy undeploy deploy-docker \
-examples man fmt clippy
+examples man fmt clippy docs
 
 help:              ## list the targets
 	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) \
@@ -53,7 +53,10 @@ examples:          ## run the shipped examples as smoke tests
 	bash examples/run-all.sh
 
 man:               ## regenerate committed man pages from the clap tree
-	./scripts/admin/gen-man.sh
+	./scripts/gen-man.sh
+
+docs:         ## build the API docs into target/doc
+	./scripts/gen-docs.sh
 
 fmt:
 	cargo fmt --all
