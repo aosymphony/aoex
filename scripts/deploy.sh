@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# THE deployment entry point for this family — one script, three axes:
+# THE entry point for this family's deployment AND for regenerating the
+# derived artifacts a deployment installs.
 #
-#   deploy.sh [install|uninstall|verify] [method] [component…]
+#   deploy.sh <install|uninstall|verify> <category> [component…]
+#   deploy.sh generate <man|specs-cli|docs|all>
+#   deploy.sh --list                 the categories THIS family ships
+#   deploy.sh generate --list        the artifacts THIS repo can generate
 #
-#   deploy.sh                        install, default method, the components
-#                                    this family declares (INSTALL_STEPS)
-#   deploy.sh install host           the same, spelled out
-#   deploy.sh install k8s            apply the manifests
-#   deploy.sh uninstall helm         uninstall the release
-#   deploy.sh verify                 host install present, current, unmodified?
-#   deploy.sh --list                 the methods and components THIS family has
+# Both a verb and a category are required — there is no default for
+# either. Categories are discovered from specs/deploy/<category>/, so this
+# file is identical in every repo and a family that ships no systemd units
+# simply has no systemd category.
 #
-# Methods are discovered from deploy/<method>/, so this file is identical in
-# every repo and a family that ships no systemd units simply has no systemd
-# method. Thin delegator — the shared fleet driver in ao/deploy does the work.
+# `generate` runs BEFORE `install`: it produces the man pages and cli.yaml
+# that `install host man` copies out. It works in repos with nothing to
+# deploy at all — a library still has docs to build.
+#
+# Thin delegator — the shared fleet driver in ao/deploy does the work.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export AO_REPO_ROOT="$here/.."
