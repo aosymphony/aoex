@@ -1,7 +1,7 @@
 # AO example workflow — the example IS this file.
-# Run it with: scripts/example.sh 01-dispatch-introspect   (scripts/example.sh --list for all)
+# Run it with: scripts/example.sh dispatch-introspect   (scripts/example.sh --list for all)
 
-name: 01-dispatch-introspect
+name: dispatch-introspect
 description: |-
   Introspect the dispatcher itself with NO plugins installed: the plugin
   directory is pointed at an empty sandbox, so `plugin list` is empty and
