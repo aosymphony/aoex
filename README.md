@@ -53,7 +53,7 @@ ao-aoctl/
 ├── scripts/
 │   ├── install.sh     install the aoctl binary → $PREFIX/bin
 │   └── install-bin.sh install a prebuilt aoctl binary → $PREFIX/bin
-└── examples/
+└── specs/example/
     └── 01-dispatch-introspect.sh   standalone dispatcher commands (smoke test)
 ```
 

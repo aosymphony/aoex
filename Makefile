@@ -50,7 +50,7 @@ deploy-docker:     ## build the container image (specs/deploy/docker)
 	./scripts/deploy.sh install docker
 
 examples:          ## run the shipped examples as smoke tests
-	bash examples/run-all.sh
+	bash scripts/example.sh
 
 man:               ## regenerate committed man pages from the clap tree
 	./scripts/deploy.sh generate man

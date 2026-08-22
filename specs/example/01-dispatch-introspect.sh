@@ -11,7 +11,7 @@
 # portability so the example runs straight from a fresh checkout).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-cd "$here/.."                                   # repo root
+cd "$here/../.."                                # repo root
 
 # Point discovery at an empty dir so the smoke test is hermetic.
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
