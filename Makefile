@@ -34,7 +34,7 @@ cli-tests:         ## the shell scenario suite (specs/test/cli/scenarios.tab)
 catalog:           ## what is testable here, and what tests it
 	bash scripts/test.sh catalog
 
-gui-tests:         ## the GUI suite (specs/test/gui/run-all.sh)
+gui-tests:         ## the GUI suite (gui/<app> workspaces)
 	bash scripts/test.sh gui
 
 deploy:            ## deploy by the host method, into $$AO_HOME (default /usr/local)
