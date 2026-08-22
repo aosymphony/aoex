@@ -1,0 +1,36 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/example.sh 01-dispatch-introspect   (scripts/example.sh --list for all)
+
+name: 01-dispatch-introspect
+description: |-
+  Introspect the dispatcher itself with NO plugins installed: the plugin
+  directory is pointed at an empty sandbox, so `plugin list` is empty and
+  resolving one is expected to fail.
+
+  That failure IS the claim — a dispatcher that cannot find a plugin must say
+  so rather than pretend — which is why the resolve step tolerates it.
+runner: shell
+variables:
+  PLUGIN: 'disc'   # the plugin whose resolution is attempted
+sandbox:
+  env:
+    AO_PLUGIN_DIR: $CASE_TMP/plugins
+    # The subject here IS the dispatcher, and there is no aoctl-aoctl
+    # plugin; gate the run on the dispatcher itself.
+    AO_TEST_FAMILY: aoctl
+    AO_TEST_BIN: $REPO/target/debug/aoctl
+  dirs: [$CASE_TMP/plugins]
+tasks:
+- name: cli-surface
+  command: aoctl --help
+- name: plugin-list-is-empty
+  command: aoctl plugin list
+- name: resolving-one-reports-honestly
+  command: >-
+    aoctl plugin path "${PLUGIN}" ||
+    echo "(${PLUGIN} not installed — expected with an empty plugin dir)"
+edges:
+- from: cli-surface
+  to: plugin-list-is-empty
+- from: plugin-list-is-empty
+  to: resolving-one-reports-honestly
