@@ -1,0 +1,29 @@
+.TH AOCTL 1 "" "aoctl 1.0.0" "AO Platform"
+.SH NAME
+aoctl \- the AO Platform dispatcher
+.SH SYNOPSIS
+.nf
+aoctl [\-e|\-\-elapsed] <family> [args...]
+aoctl plugin list
+aoctl plugin path <name>
+aoctl gen\-specs\-cli \-\-package <family>
+aoctl gen\-man \-\-package <family> [\-\-out <dir>]
+aoctl keygen \-\-package <family> [args]
+aoctl \-\-version
+.fi
+.SH DESCRIPTION
+Resolves `aoctl <family> ...` to the family executor binary
+aoctl\-<family> and executes it with the remaining arguments
+(kubectl plugin model). The general commands \(em
+gen\-specs\-cli, gen\-man, keygen \(em are implemented by the
+dispatcher for every family by delegation to the family's
+hidden verb of the same name; `\-\-package aoctl` names the
+dispatcher itself.
+.SH PLUGIN SEARCH ORDER
+.nf
+1. $AO_PLUGIN_DIR
+2. the install dir (AO_HOME/bin; /usr/local/bin by default)
+3. $PATH
+.fi
+.SH SEE ALSO
+aoctl\-<family>(1) for every installed family.

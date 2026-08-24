@@ -152,6 +152,16 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
             }
         }
     }
+    // The dispatcher's OWN page: `--package aoctl` names it, and the
+    // bare fleet-driver spelling `aoctl gen-man --out <dir>` (no
+    // package — how drive-generate invokes every binary) means it too;
+    // there is no aoctl-aoctl plugin to delegate to.
+    if verb == "gen-man"
+        && (package.map(|p| p.strip_prefix("ao-").unwrap_or(p)) == Some("aoctl")
+            || (package.is_none() && passthrough.iter().any(|a| *a == "--out")))
+    {
+        return gen_own_man(&passthrough);
+    }
     let Some(package) = package else {
         eprintln!(
             "aoctl {verb}: --package <family> is required in this general \
@@ -249,6 +259,67 @@ fn print_help() {
         return;
     }
     print_help_text(&env);
+}
+
+/// `aoctl gen-man --package aoctl --out <dir>`: the dispatcher's OWN
+/// man page, from the same surface `--help` prints — the source stays
+/// the single definition, hand-rolled because aoctl carries no clap.
+fn gen_own_man(args: &[&str]) -> u8 {
+    let mut out: Option<&str> = None;
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--out" && i + 1 < args.len() {
+            out = Some(args[i + 1]);
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    let Some(out) = out else {
+        eprintln!("aoctl gen-man: --out <dir> is required");
+        return EXIT_USAGE;
+    };
+    let page = format!(
+        ".TH AOCTL 1 \"\" \"aoctl {}\" \"AO Platform\"\n\
+         .SH NAME\n\
+         aoctl \\- the AO Platform dispatcher\n\
+         .SH SYNOPSIS\n\
+         .nf\n\
+         aoctl [\\-e|\\-\\-elapsed] <family> [args...]\n\
+         aoctl plugin list\n\
+         aoctl plugin path <name>\n\
+         aoctl gen\\-specs\\-cli \\-\\-package <family>\n\
+         aoctl gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
+         aoctl keygen \\-\\-package <family> [args]\n\
+         aoctl \\-\\-version\n\
+         .fi\n\
+         .SH DESCRIPTION\n\
+         Resolves `aoctl <family> ...` to the family executor binary\n\
+         aoctl\\-<family> and executes it with the remaining arguments\n\
+         (kubectl plugin model). The general commands \\(em\n\
+         gen\\-specs\\-cli, gen\\-man, keygen \\(em are implemented by the\n\
+         dispatcher for every family by delegation to the family's\n\
+         hidden verb of the same name; `\\-\\-package aoctl` names the\n\
+         dispatcher itself.\n\
+         .SH PLUGIN SEARCH ORDER\n\
+         .nf\n\
+         1. ${}\n\
+         2. the install dir (AO_HOME/bin; /usr/local/bin by default)\n\
+         3. $PATH\n\
+         .fi\n\
+         .SH SEE ALSO\n\
+         aoctl\\-<family>(1) for every installed family.\n",
+        env!("CARGO_PKG_VERSION"),
+        aoctl::AO_PLUGIN_DIR_ENV,
+    );
+    if let Err(e) = std::fs::create_dir_all(out)
+        .and_then(|_| std::fs::write(std::path::Path::new(out).join("aoctl.1"), page))
+    {
+        eprintln!("aoctl gen-man: write {out}/aoctl.1: {e}");
+        return 1;
+    }
+    println!("wrote 1 man page(s) to {out}");
+    0
 }
 
 /// Human-readable `aoctl --help` output — the original shape, kept
