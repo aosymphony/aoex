@@ -77,7 +77,26 @@ fn run_aoctl(
             .collect();
         cmd.env("PATH", joined.join(":"));
     }
-    cmd.output().expect("spawn aoctl")
+    spawn_retrying(&mut cmd)
+}
+
+
+/// Spawn with a brief ETXTBSY retry: under a full-fleet gate the
+/// freshly hard-linked/copied aoctl (and plugin files sibling tests
+/// write concurrently) can race exec with "text file busy" — the
+/// writer's fd is not yet closed when we exec. Solo runs never see
+/// it; the window is microseconds.
+fn spawn_retrying(cmd: &mut Command) -> std::process::Output {
+    for _ in 0..20 {
+        match cmd.output() {
+            Ok(out) => return out,
+            Err(e) if e.raw_os_error() == Some(26) /* ETXTBSY */ => {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            Err(e) => panic!("spawn aoctl: {e}"),
+        }
+    }
+    panic!("spawn aoctl: ETXTBSY persisted after retries")
 }
 
 #[test]
@@ -258,7 +277,7 @@ fn run_aoctl_at(
             .collect();
         cmd.env("PATH", joined.join(":"));
     }
-    cmd.output().expect("spawn aoctl")
+    spawn_retrying(&mut cmd)
 }
 
 #[test]
@@ -334,7 +353,7 @@ fn run_aoctl_agent(
             .iter().map(|p| p.to_string_lossy().into_owned()).collect();
         cmd.env("PATH", joined.join(":"));
     }
-    cmd.output().expect("spawn aoctl")
+    spawn_retrying(&mut cmd)
 }
 
 #[test]
