@@ -1,0 +1,14 @@
+.TH AOCTL-GEN-SPECS-CLI 1 "" "aoctl 1.0.0" "AO Platform"
+.SH NAME
+aoctl\-gen-specs-cli \- gen-specs-cli (aoctl general command)
+.SH SYNOPSIS
+.nf
+aoctl gen\-specs\-cli \-\-package <family> [\-\-out <file>]
+.fi
+.SH DESCRIPTION
+General command: write the named family's CLI surface spec
+(specs/run/cli/cli.yaml) by delegating to the family
+binary's hidden introspection verb. `\-\-package aoctl`
+names the dispatcher itself.
+.SH SEE ALSO
+aoctl(1).

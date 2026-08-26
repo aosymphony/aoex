@@ -1,0 +1,14 @@
+.TH AOCTL-GEN-MAN 1 "" "aoctl 1.0.0" "AO Platform"
+.SH NAME
+aoctl\-gen-man \- gen-man (aoctl general command)
+.SH SYNOPSIS
+.nf
+aoctl gen\-man \-\-package <family> [\-\-out <dir>]
+.fi
+.SH DESCRIPTION
+General command: write the named family's roff man pages by
+delegating to the family binary's hidden introspection
+verb. `\-\-package aoctl` (or omitting \-\-package)
+writes the dispatcher's own pages.
+.SH SEE ALSO
+aoctl(1).

@@ -312,13 +312,67 @@ fn gen_own_man(args: &[&str]) -> u8 {
         env!("CARGO_PKG_VERSION"),
         aoctl::AO_PLUGIN_DIR_ENV,
     );
+    // One page per GENERAL verb the CLI spec declares (spec↔man parity:
+    // the gate's check-spec-man compares the two surfaces). Hand-rolled
+    // roff like the main page — the dispatcher stays dependency-free.
+    let verbs: [(&str, &str, &str); 4] = [
+        (
+            "plugin",
+            "aoctl plugin list\naoctl plugin path <name>",
+            "Introspect the plugin resolution: `list` enumerates every\n\
+             discoverable family executor (aoctl\\-<family>) with its\n\
+             path; `path` prints where one family resolves to.",
+        ),
+        (
+            "gen-specs-cli",
+            "aoctl gen\\-specs\\-cli \\-\\-package <family> [\\-\\-out <file>]",
+            "General command: write the named family's CLI surface spec\n\
+             (specs/run/cli/cli.yaml) by delegating to the family\n\
+             binary's hidden introspection verb. `\\-\\-package aoctl`\n\
+             names the dispatcher itself.",
+        ),
+        (
+            "gen-man",
+            "aoctl gen\\-man \\-\\-package <family> [\\-\\-out <dir>]",
+            "General command: write the named family's roff man pages by\n\
+             delegating to the family binary's hidden introspection\n\
+             verb. `\\-\\-package aoctl` (or omitting \\-\\-package)\n\
+             writes the dispatcher's own pages.",
+        ),
+        (
+            "keygen",
+            "aoctl keygen \\-\\-package <family> [args]",
+            "General command: generate a signing keypair using the named\n\
+             package's own keygen implementation, by delegation.",
+        ),
+    ];
+    let mut count = 0usize;
     if let Err(e) = std::fs::create_dir_all(out)
         .and_then(|_| std::fs::write(std::path::Path::new(out).join("aoctl.1"), page))
     {
         eprintln!("aoctl gen-man: write {out}/aoctl.1: {e}");
         return 1;
     }
-    println!("wrote 1 man page(s) to {out}");
+    count += 1;
+    for (verb, synopsis, desc) in verbs {
+        let title = format!("AOCTL-{}", verb.to_uppercase());
+        let page = format!(
+            ".TH {title} 1 \"\" \"aoctl {}\" \"AO Platform\"\n\
+             .SH NAME\n\
+             aoctl\\-{verb} \\- {verb} (aoctl general command)\n\
+             .SH SYNOPSIS\n.nf\n{synopsis}\n.fi\n\
+             .SH DESCRIPTION\n{desc}\n\
+             .SH SEE ALSO\naoctl(1).\n",
+            env!("CARGO_PKG_VERSION"),
+        );
+        let file = format!("aoctl-{verb}.1");
+        if let Err(e) = std::fs::write(std::path::Path::new(out).join(&file), page) {
+            eprintln!("aoctl gen-man: write {out}/{file}: {e}");
+            return 1;
+        }
+        count += 1;
+    }
+    println!("wrote {count} man page(s) to {out}");
     0
 }
 
