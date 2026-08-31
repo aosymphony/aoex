@@ -15,19 +15,19 @@ variables:
 sandbox:
   env:
     AO_PLUGIN_DIR: $CASE_TMP/plugins
-    # The subject here IS the dispatcher, and there is no aoctl-aoctl
+    # The subject here IS the dispatcher, and there is no aoex-aoex
     # plugin; gate the run on the dispatcher itself.
-    AO_TEST_FAMILY: aoctl
-    AO_TEST_BIN: $REPO/target/debug/aoctl
+    AO_TEST_FAMILY: aoex
+    AO_TEST_BIN: $REPO/target/debug/aoex
   dirs: [$CASE_TMP/plugins]
 tasks:
 - name: cli-surface
-  command: aoctl --help
+  command: aoex --help
 - name: plugin-list-is-empty
-  command: aoctl plugin list
+  command: aoex plugin list
 - name: resolving-one-reports-honestly
   command: >-
-    aoctl plugin path "${PLUGIN}" ||
+    aoex plugin path "${PLUGIN}" ||
     echo "(${PLUGIN} not installed — expected with an empty plugin dir)"
 edges:
 - from: cli-surface

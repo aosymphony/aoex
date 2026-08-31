@@ -1,36 +1,36 @@
-# `aoctl` — the family executor's CLI surface spec, INCLUDING the
+# `aoex` — the family executor's CLI surface spec, INCLUDING the
 # GENERAL commands (user-ruled 2026-08-07): the installation/build-time
-# functionality for every package is implemented by aoctl itself, FOR
-# all families — the families do not own these commands. aoctl drives
+# functionality for every package is implemented by aoex itself, FOR
+# all families — the families do not own these commands. aoex drives
 # each family binary's internal introspection seam (a hidden verb) by
 # delegation, which keeps the dispatcher dependency-free. The family
 # specs (specs/run/cli/cli.yaml) describe the APPLICATION surface only;
 # the generator excludes the internal seam.
-family: aoctl
-binary: aoctl
+family: aoex
+binary: aoex
 about: |-
-  AO Platform — the aoctl family CLI: the family controller
+  AO Platform — the aoex family CLI: the family controller
   (ao controller), dispatching the other families
 about_long: |-
-  aoctl is itself a family, acting as the family CONTROLLER (the ao
-  controller — hence the name): `aoctl <family> <verb> …` resolves the
-  family CLI (the family executor) `aoctl-<family>` on PATH
-  (kubectl-style) and execs it. aoctl's own surface is `plugin` and
+  aoex is itself a family, acting as the family CONTROLLER (the ao
+  controller — hence the name): `aoex <family> <verb> …` resolves the
+  family CLI (the family executor) `aoex-<family>` on PATH
+  (kubectl-style) and execs it. aoex's own surface is `plugin` and
   the general commands below. Dependency-free by design; every family
   stays independently installable. The GENERAL commands
-  (gen-specs-cli, gen-man, keygen) are aoctl's own, implemented FOR
+  (gen-specs-cli, gen-man, keygen) are aoex's own, implemented FOR
   every package, and callable BOTH ways: the general form
-  `aoctl <general-cmd> --package <family> …` (the family named as a
+  `aoex <general-cmd> --package <family> …` (the family named as a
   parameter) — the ONLY form before the family is installed, and
   therefore THE form during installation; and the family-scoped form
-  `aoctl <family> <general-cmd> …` (the family named as aoctl's
+  `aoex <family> <general-cmd> …` (the family named as aoex's
   command word — no parameter needed), available once the family is
   installed and dispatchable.
 commands:
   plugin:
     about: Inspect the plugin estate
     about_long: |-
-      The dispatcher's own introspection: which `aoctl-<family>`
+      The dispatcher's own introspection: which `aoex-<family>`
       binaries are resolvable right now, and from where. `list` shows
       the whole estate; `path` resolves a single family the exact way
       dispatch would.
@@ -39,14 +39,14 @@ commands:
         about: List the resolvable family plugins with source and maturity
         about_long: |-
           One line per resolvable plugin: name, resolution source
-          (env $AO_PLUGIN_DIR, the install dir, beside aoctl itself,
+          (env $AO_PLUGIN_DIR, the install dir, beside aoex itself,
           or $PATH) and path. What dispatch would find, before you
           dispatch.
       path:
         about: Print the resolved path of one plugin
         about_long: |-
           Resolve one family exactly as dispatch would and print the
-          winning binary path — the quick answer to "which aoctl-<fam>
+          winning binary path — the quick answer to "which aoex-<fam>
           would actually run?".
         positionals:
         - name: name
@@ -66,7 +66,7 @@ commands:
           e.g. inpk or ao-inpk). Required in this general form — the one that
           works BEFORE the family is installed (the installation-time
           form); once installed, the family-scoped spelling
-          `aoctl <family> gen-specs-cli` names the family as the
+          `aoex <family> gen-specs-cli` names the family as the
           command word instead.
         value: PACKAGE
         required: true
@@ -86,7 +86,7 @@ commands:
           Required in this general form — the one that works BEFORE
           the family is installed (the installation-time form); once
           installed, the family-scoped spelling
-          `aoctl <family> gen-man` names the family as the command
+          `aoex <family> gen-man` names the family as the command
           word instead.
         value: PACKAGE
         required: true
@@ -99,7 +99,7 @@ commands:
       `--algorithm ed25519` | `ml-dsa-65` for ao-inpk; feed the file
       to its `sign --key`). General: key material is installation and
       release engineering, not an application command — the family
-      surfaces keep the implementation hidden and aoctl fronts it.
+      surfaces keep the implementation hidden and aoex fronts it.
     parameters:
       package:
         help: |-
@@ -107,7 +107,7 @@ commands:
           Required in this general form — the one that works BEFORE
           the family is installed (the installation-time form); once
           installed, the family-scoped spelling
-          `aoctl <family> keygen …` names the family as the command
+          `aoex <family> keygen …` names the family as the command
           word instead.
         value: PACKAGE
         required: true

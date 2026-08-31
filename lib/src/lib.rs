@@ -1,21 +1,21 @@
-//! `aoctl` dispatcher — kubectl-style plugin-on-PATH routing.
+//! `aoex` dispatcher — kubectl-style plugin-on-PATH routing.
 //!
 //! # Model
 //!
-//! Memory #13/#14: `aoctl <name> <args>` execs the first found
-//! `aoctl-<name>` binary with `<args>` as argv[1..]. Search order:
+//! Memory #13/#14: `aoex <name> <args>` execs the first found
+//! `aoex-<name>` binary with `<args>` as argv[1..]. Search order:
 //!
-//! 1. `$AO_PLUGIN_DIR/aoctl-<name>` — env override, primarily for
+//! 1. `$AO_PLUGIN_DIR/aoex-<name>` — env override, primarily for
 //!    dev/test setups where plugins aren't installed system-wide.
-//! 2. Platform install dir: `/opt/ao/bin/aoctl-<name>` on Linux /
-//!    macOS, `%ProgramFiles%\AOmation\AO\bin\aoctl-<name>.exe` on
+//! 2. Platform install dir: `/opt/ao/bin/aoex-<name>` on Linux /
+//!    macOS, `%ProgramFiles%\AOmation\AO\bin\aoex-<name>.exe` on
 //!    Windows. This is where DEB/RPM/MSI packages drop the binaries.
-//! 3. `$PATH/aoctl-<name>` — for custom / user-installed plugins
+//! 3. `$PATH/aoex-<name>` — for custom / user-installed plugins
 //!    outside the packaged set.
 //!
 //! The dispatcher has zero domain knowledge. It doesn't know the 9
 //! well-known plugin names (disc, prot, arc, rep, migr, rec, ass, aud,
-//! prg) except to enumerate them in `aoctl --help`; they're not
+//! prg) except to enumerate them in `aoex --help`; they're not
 //! hardcoded anywhere that matters for dispatch.
 //!
 //! # Out of scope for Phase 5.0
@@ -24,7 +24,7 @@
 //!   compiles for Windows (see [`install_dir`]); end-to-end tests
 //!   are Linux-only this phase.
 //! * Alternative invocation surfaces (`aopct` direct binaries,
-//!   `aoctl archive` long-form plugin names) — deferred.
+//!   `aoex archive` long-form plugin names) — deferred.
 //! * Packaging scripts. The `install_dir` constant is advisory
 //!   for DEB/RPM/MSI authors; creating those packages isn't part
 //!   of this crate.
@@ -38,8 +38,8 @@ use std::path::{Path, PathBuf};
 /// output. Each corresponds to one product in the AO taxonomy.
 ///
 /// The dispatcher doesn't *require* any of these to exist — it
-/// will happily exec `aoctl-anything` if `anything` is the first
-/// arg. These are listed for `aoctl --help` output only.
+/// will happily exec `aoex-anything` if `anything` is the first
+/// arg. These are listed for `aoex --help` output only.
 /// Maturity of a well-known plugin. A plugin's maturity is a
 /// static property of the AO platform — distinct from whether the
 /// plugin binary happens to be installed on *this* machine (that's
@@ -85,12 +85,12 @@ pub struct WellKnownPlugin {
 /// The canonical set of well-known plugins carried by the dispatcher.
 ///
 /// Ordering is deliberate: shipped first, then planned, then
-/// reserved. This mirrors how `aoctl --help` should read — the
+/// reserved. This mirrors how `aoex --help` should read — the
 /// plugins a customer can actually use come first.
 ///
 /// The dispatcher doesn't *require* any of these to exist — it
-/// will happily exec `aoctl-anything` if `anything` is the first
-/// arg. These are listed for `aoctl --help` output only, to help
+/// will happily exec `aoex-anything` if `anything` is the first
+/// arg. These are listed for `aoex --help` output only, to help
 /// customers discover what's shipped and what's planned.
 pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
     // ── Shipped — usable today ──────────────────────────────
@@ -146,8 +146,8 @@ pub fn install_dir() -> &'static Path {
     }
 }
 
-/// Prefix under which plugin filenames live: `aoctl-<name>`.
-pub const PLUGIN_PREFIX: &str = "aoctl-";
+/// Prefix under which plugin filenames live: `aoex-<name>`.
+pub const PLUGIN_PREFIX: &str = "aoex-";
 
 /// Platform-specific executable extension. Empty on Unix, `.exe`
 /// on Windows.
@@ -156,7 +156,7 @@ pub fn exe_suffix() -> &'static str {
 }
 
 /// Given a plugin short name (e.g. `"disc"`), produce the binary
-/// filename (`"aoctl-disc-dispatch"` on Unix, `"aoctl-disc-dispatch.exe"` on Windows).
+/// filename (`"aoex-disc-dispatch"` on Unix, `"aoex-disc-dispatch.exe"` on Windows).
 pub fn plugin_filename(name: &str) -> String {
     format!("{PLUGIN_PREFIX}{name}{}", exe_suffix())
 }
@@ -169,9 +169,9 @@ pub enum Source {
     Env,
     /// Matched in the platform install dir.
     Install,
-    /// Matched in the running `aoctl` binary's own directory
-    /// (kubectl-style "look next to me"). Lets `./target/debug/aoctl prot`
-    /// pick up `./target/debug/aoctl-prot` without operator-side env
+    /// Matched in the running `aoex` binary's own directory
+    /// (kubectl-style "look next to me"). Lets `./target/debug/aoex prot`
+    /// pick up `./target/debug/aoex-prot` without operator-side env
     /// setup. Mirrors kubectl's plugin-discovery semantics.
     SelfDir,
     /// Matched somewhere on `$PATH`.
@@ -200,10 +200,10 @@ pub struct Env {
     /// set, in which case `from_process` fills this with
     /// `$AO_HOME/bin` (the deployment-layout doctrine's home).
     pub install_dir_override: Option<PathBuf>,
-    /// Directory containing the running `aoctl` binary. When set,
+    /// Directory containing the running `aoex` binary. When set,
     /// the resolver searches it after the platform install dir and
     /// before `$PATH` — kubectl-style "look next to me" behavior so
-    /// `./target/debug/aoctl prot` finds `./target/debug/aoctl-prot`
+    /// `./target/debug/aoex prot` finds `./target/debug/aoex-prot`
     /// without `$AO_PLUGIN_DIR` set. Populated from
     /// `std::env::current_exe().parent()` in `Env::from_process()`.
     pub self_dir: Option<PathBuf>,
@@ -274,9 +274,9 @@ pub fn resolve(env: &Env, name: &str) -> Option<Resolved> {
         });
     }
 
-    // 3. Directory of the running aoctl binary (kubectl-style
+    // 3. Directory of the running aoex binary (kubectl-style
     //    "look next to me"). Lets dev workflows like
-    //    `./target/debug/aoctl prot` work without env setup.
+    //    `./target/debug/aoex prot` work without env setup.
     if let Some(dir) = env.self_dir.as_ref() {
         let candidate = dir.join(&filename);
         if is_executable(&candidate) {
@@ -326,14 +326,14 @@ pub fn is_executable(path: &Path) -> bool {
     }
 }
 
-/// Enumerate every `aoctl-*` binary reachable via this `Env`, in
-/// search-source order. Used by `aoctl plugin list`.
+/// Enumerate every `aoex-*` binary reachable via this `Env`, in
+/// search-source order. Used by `aoex plugin list`.
 ///
-/// Deduplicates by resolved filename (short name): if `aoctl-disc-dispatch`
+/// Deduplicates by resolved filename (short name): if `aoex-disc-dispatch`
 /// appears in both the install dir and on `$PATH`, only the
 /// earlier-winning source shows up. Canonical-path deduplication
 /// (symlinks pointing to the same binary) is *not* done; that
-/// matters when we add the `aopct → aoctl-prot` symlink story in a
+/// matters when we add the `aopct → aoex-prot` symlink story in a
 /// future phase.
 pub fn list_plugins(env: &Env) -> Vec<DiscoveredPlugin> {
     use std::collections::HashSet;
@@ -388,7 +388,7 @@ pub fn list_plugins(env: &Env) -> Vec<DiscoveredPlugin> {
     out
 }
 
-/// One row of `aoctl plugin list` output.
+/// One row of `aoex plugin list` output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredPlugin {
     /// Plugin short name, e.g. `"disc"`.
@@ -402,7 +402,7 @@ pub struct DiscoveredPlugin {
 #[cfg(test)]
 mod tests {
     //! Pure-library tests. Integration tests (which actually
-    //! construct fake plugin binaries and spawn `aoctl`) live in
+    //! construct fake plugin binaries and spawn `aoex`) live in
     //! `tests/dispatch.rs` so they run in their own process.
 
     use super::*;
@@ -410,15 +410,15 @@ mod tests {
     #[test]
     fn plugin_filename_unix() {
         if !cfg!(windows) {
-            assert_eq!(plugin_filename("disc"), "aoctl-disc");
-            assert_eq!(plugin_filename("prg"), "aoctl-prg");
+            assert_eq!(plugin_filename("disc"), "aoex-disc");
+            assert_eq!(plugin_filename("prg"), "aoex-prg");
         }
     }
 
     #[test]
     fn plugin_filename_windows() {
         if cfg!(windows) {
-            assert_eq!(plugin_filename("disc"), "aoctl-disc-dispatch.exe");
+            assert_eq!(plugin_filename("disc"), "aoex-disc-dispatch.exe");
         }
     }
 

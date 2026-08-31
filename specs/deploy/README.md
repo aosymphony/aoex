@@ -1,4 +1,4 @@
-# aoctl — deployment content, per category
+# aoex — deployment content, per category
 
 One directory per deployment category, holding CONTENT ONLY — a
 Dockerfile, manifests, a chart, unit files. **No scripts.** The verbs live

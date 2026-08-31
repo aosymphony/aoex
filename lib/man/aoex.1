@@ -1,0 +1,29 @@
+.TH AOEX 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex \- the AO Platform dispatcher
+.SH SYNOPSIS
+.nf
+aoex [\-e|\-\-elapsed] <family> [args...]
+aoex plugin list
+aoex plugin path <name>
+aoex gen\-specs\-cli \-\-package <family>
+aoex gen\-man \-\-package <family> [\-\-out <dir>]
+aoex keygen \-\-package <family> [args]
+aoex \-\-version
+.fi
+.SH DESCRIPTION
+Resolves `aoex <family> ...` to the family executor binary
+aoex\-<family> and executes it with the remaining arguments
+(kubectl plugin model). The general commands \(em
+gen\-specs\-cli, gen\-man, keygen \(em are implemented by the
+dispatcher for every family by delegation to the family's
+hidden verb of the same name; `\-\-package aoex` names the
+dispatcher itself.
+.SH PLUGIN SEARCH ORDER
+.nf
+1. $AO_PLUGIN_DIR
+2. the install dir (AO_HOME/bin; /usr/local/bin by default)
+3. $PATH
+.fi
+.SH SEE ALSO
+aoex\-<family>(1) for every installed family.

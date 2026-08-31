@@ -1,9 +1,9 @@
-//! Integration tests for the `aoctl` dispatcher.
+//! Integration tests for the `aoex` dispatcher.
 //!
-//! Strategy: for each test, build a tempdir with fake `aoctl-*`
+//! Strategy: for each test, build a tempdir with fake `aoex-*`
 //! shell scripts in various positions (env override dir, fake
 //! install dir, a dir that will be added to `$PATH`), then spawn
-//! the real `aoctl` binary with a controlled environment and
+//! the real `aoex` binary with a controlled environment and
 //! assert on its stdout / stderr / exit code.
 //!
 //! Linux/macOS only for now. Windows plugins need to be real `.exe`
@@ -21,9 +21,9 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
-/// Path to the compiled `aoctl` binary. Cargo sets this for us.
-fn aoctl_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_aoctl"))
+/// Path to the compiled `aoex` binary. Cargo sets this for us.
+fn aoex_bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_aoex"))
 }
 
 /// Write a minimal executable shell script at `path` that prints
@@ -39,16 +39,16 @@ fn write_plugin(path: &Path, marker: &str, exit_code: u8) {
     fs::set_permissions(path, perms).unwrap();
 }
 
-/// Helper: run `aoctl` with a fully controlled env. The test
+/// Helper: run `aoex` with a fully controlled env. The test
 /// always clears `AO_PLUGIN_DIR` and `PATH` before setting only
 /// what the test supplies, so the real host env doesn't leak in.
-fn run_aoctl(
+fn run_aoex(
     args: &[&str],
     plugin_dir: Option<&Path>,
     install_dir: Option<&Path>,
     path_dirs: &[&Path],
 ) -> std::process::Output {
-    let mut cmd = Command::new(aoctl_bin());
+    let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
     // assert_cmd-style tests capture stdout via a pipe, which AO's
@@ -82,7 +82,7 @@ fn run_aoctl(
 
 
 /// Spawn with a brief ETXTBSY retry: under a full-fleet gate the
-/// freshly hard-linked/copied aoctl (and plugin files sibling tests
+/// freshly hard-linked/copied aoex (and plugin files sibling tests
 /// write concurrently) can race exec with "text file busy" — the
 /// writer's fd is not yet closed when we exec. Solo runs never see
 /// it; the window is microseconds.
@@ -93,18 +93,18 @@ fn spawn_retrying(cmd: &mut Command) -> std::process::Output {
             Err(e) if e.raw_os_error() == Some(26) /* ETXTBSY */ => {
                 std::thread::sleep(std::time::Duration::from_millis(25));
             }
-            Err(e) => panic!("spawn aoctl: {e}"),
+            Err(e) => panic!("spawn aoex: {e}"),
         }
     }
-    panic!("spawn aoctl: ETXTBSY persisted after retries")
+    panic!("spawn aoex: ETXTBSY persisted after retries")
 }
 
 #[test]
 fn bare_invocation_prints_help() {
-    let out = run_aoctl(&[], None, None, &[]);
+    let out = run_aoex(&[], None, None, &[]);
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("aoctl"));
+    assert!(stdout.contains("aoex"));
     // The new help layout groups plugins by maturity — SHIPPED,
     // PLANNED, RESERVED — instead of listing a flat "WELL-KNOWN
     // PLUGINS" table. The customer-facing signal about which
@@ -117,31 +117,31 @@ fn bare_invocation_prints_help() {
 
 #[test]
 fn version_flag_prints_version() {
-    let out = run_aoctl(&["--version"], None, None, &[]);
+    let out = run_aoex(&["--version"], None, None, &[]);
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
-        stdout.starts_with("aoctl "),
-        "expected 'aoctl <version>' line, got {stdout:?}",
+        stdout.starts_with("aoex "),
+        "expected 'aoex <version>' line, got {stdout:?}",
     );
 }
 
 #[test]
 fn missing_plugin_exits_127() {
-    let out = run_aoctl(&["nonexistent"], None, None, &[]);
+    let out = run_aoex(&["nonexistent"], None, None, &[]);
     assert_eq!(out.status.code(), Some(127));
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("plugin not found"));
-    assert!(stderr.contains("aoctl-nonexistent"));
+    assert!(stderr.contains("aoex-nonexistent"));
 }
 
 #[test]
 fn env_dir_plugin_wins_and_args_pass_through() {
     let tmp = TempDir::new().unwrap();
-    let plugin = tmp.path().join("aoctl-foo");
+    let plugin = tmp.path().join("aoex-foo");
     write_plugin(&plugin, "from-env", 0);
 
-    let out = run_aoctl(
+    let out = run_aoex(
         &["foo", "bar", "baz", "--qux"],
         Some(tmp.path()),
         None,
@@ -156,20 +156,20 @@ fn env_dir_plugin_wins_and_args_pass_through() {
 #[test]
 fn plugin_exit_code_propagates() {
     let tmp = TempDir::new().unwrap();
-    let plugin = tmp.path().join("aoctl-foo");
+    let plugin = tmp.path().join("aoex-foo");
     write_plugin(&plugin, "marker", 42);
 
-    let out = run_aoctl(&["foo"], Some(tmp.path()), None, &[]);
+    let out = run_aoex(&["foo"], Some(tmp.path()), None, &[]);
     assert_eq!(out.status.code(), Some(42));
 }
 
 #[test]
 fn path_fallback_finds_plugin_when_env_unset() {
     let tmp = TempDir::new().unwrap();
-    let plugin = tmp.path().join("aoctl-foo");
+    let plugin = tmp.path().join("aoex-foo");
     write_plugin(&plugin, "from-path", 0);
 
-    let out = run_aoctl(&["foo", "hi"], None, None, &[tmp.path()]);
+    let out = run_aoex(&["foo", "hi"], None, None, &[tmp.path()]);
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert_eq!(stdout.trim(), "from-path hi");
@@ -179,10 +179,10 @@ fn path_fallback_finds_plugin_when_env_unset() {
 fn env_dir_beats_path_when_both_have_the_plugin() {
     let env_dir = TempDir::new().unwrap();
     let path_dir = TempDir::new().unwrap();
-    write_plugin(&env_dir.path().join("aoctl-foo"), "winner-env", 0);
-    write_plugin(&path_dir.path().join("aoctl-foo"), "loser-path", 0);
+    write_plugin(&env_dir.path().join("aoex-foo"), "winner-env", 0);
+    write_plugin(&path_dir.path().join("aoex-foo"), "loser-path", 0);
 
-    let out = run_aoctl(
+    let out = run_aoex(
         &["foo"],
         Some(env_dir.path()),
         None,
@@ -197,15 +197,15 @@ fn env_dir_beats_path_when_both_have_the_plugin() {
 fn plugin_list_enumerates_binaries_across_sources() {
     let env_dir = TempDir::new().unwrap();
     let path_dir = TempDir::new().unwrap();
-    write_plugin(&env_dir.path().join("aoctl-alpha"), "a", 0);
-    write_plugin(&path_dir.path().join("aoctl-beta"), "b", 0);
+    write_plugin(&env_dir.path().join("aoex-alpha"), "a", 0);
+    write_plugin(&path_dir.path().join("aoex-beta"), "b", 0);
     // A plugin in PATH that shadows one in env — only env-source
     // should win in the output.
-    write_plugin(&env_dir.path().join("aoctl-gamma"), "g-env", 0);
-    write_plugin(&path_dir.path().join("aoctl-gamma"), "g-path", 0);
+    write_plugin(&env_dir.path().join("aoex-gamma"), "g-env", 0);
+    write_plugin(&path_dir.path().join("aoex-gamma"), "g-path", 0);
 
-    // Isolate the aoctl binary so its `self_dir` doesn't pick up
-    // the 20+ aoctl-* sibling binaries cargo builds into
+    // Isolate the aoex binary so its `self_dir` doesn't pick up
+    // the 20+ aoex-* sibling binaries cargo builds into
     // target/debug. Without this, the kubectl-style "look next to
     // me" fallback enumerates every workspace plugin and the
     // assertion that exactly 3 plugins were found fails.
@@ -213,20 +213,20 @@ fn plugin_list_enumerates_binaries_across_sources() {
     // race when other tests in this binary spawn the same source
     // binary concurrently.
     let isolated = TempDir::new().unwrap();
-    let aoctl_copy = isolated.path().join("aoctl");
+    let aoex_copy = isolated.path().join("aoex");
     // Hard-link to dodge the ETXTBSY race; but fall back to copy when the
     // temp dir is on a different filesystem than the build tree (hard links
     // can't cross devices). A copy is a separate inode, so no busy race.
-    if let Err(e) = fs::hard_link(aoctl_bin(), &aoctl_copy) {
+    if let Err(e) = fs::hard_link(aoex_bin(), &aoex_copy) {
         if e.kind() == std::io::ErrorKind::CrossesDevices {
-            fs::copy(aoctl_bin(), &aoctl_copy).expect("copy aoctl (cross-device fallback)");
+            fs::copy(aoex_bin(), &aoex_copy).expect("copy aoex (cross-device fallback)");
         } else {
-            panic!("hard-link aoctl: {e}");
+            panic!("hard-link aoex: {e}");
         }
     }
 
-    let out = run_aoctl_at(
-        &aoctl_copy,
+    let out = run_aoex_at(
+        &aoex_copy,
         &["plugin", "list"],
         Some(env_dir.path()),
         None,
@@ -252,17 +252,17 @@ fn plugin_list_enumerates_binaries_across_sources() {
     assert!(names_and_sources.contains(&("gamma", "env")));
 }
 
-/// Like `run_aoctl` but invokes a specific aoctl binary path,
+/// Like `run_aoex` but invokes a specific aoex binary path,
 /// useful for tests that need an isolated `self_dir` (no sibling
-/// `aoctl-*` plugins next to the running binary).
-fn run_aoctl_at(
-    aoctl_path: &Path,
+/// `aoex-*` plugins next to the running binary).
+fn run_aoex_at(
+    aoex_path: &Path,
     args: &[&str],
     plugin_dir: Option<&Path>,
     install_dir: Option<&Path>,
     path_dirs: &[&Path],
 ) -> std::process::Output {
-    let mut cmd = Command::new(aoctl_path);
+    let mut cmd = Command::new(aoex_path);
     cmd.args(args);
     cmd.env_clear();
     cmd.env("AO_MODE", "human");
@@ -283,12 +283,12 @@ fn run_aoctl_at(
 #[test]
 fn plugin_path_resolves_without_execing() {
     let tmp = TempDir::new().unwrap();
-    let plugin_path = tmp.path().join("aoctl-foo");
+    let plugin_path = tmp.path().join("aoex-foo");
     // Note: write a plugin that would fail if actually run — proof
-    // that `aoctl plugin path` does not exec it.
+    // that `aoex plugin path` does not exec it.
     write_plugin(&plugin_path, "should-not-run", 99);
 
-    let out = run_aoctl(
+    let out = run_aoex(
         &["plugin", "path", "foo"],
         Some(tmp.path()),
         None,
@@ -301,27 +301,27 @@ fn plugin_path_resolves_without_execing() {
 
 #[test]
 fn plugin_path_for_missing_plugin_is_127() {
-    let out = run_aoctl(&["plugin", "path", "nope"], None, None, &[]);
+    let out = run_aoex(&["plugin", "path", "nope"], None, None, &[]);
     assert_eq!(out.status.code(), Some(127));
 }
 
 #[test]
 fn non_executable_file_is_not_a_plugin() {
     let tmp = TempDir::new().unwrap();
-    let not_exec = tmp.path().join("aoctl-foo");
+    let not_exec = tmp.path().join("aoex-foo");
     fs::write(&not_exec, "#!/bin/sh\necho nope\n").unwrap();
     // Deliberately leave without execute bit.
 
-    let out = run_aoctl(&["foo"], Some(tmp.path()), None, &[]);
+    let out = run_aoex(&["foo"], Some(tmp.path()), None, &[]);
     assert_eq!(out.status.code(), Some(127));
 }
 
 #[test]
 fn elapsed_flag_prints_timing_to_stderr() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-foo"), "ok", 0);
+    write_plugin(&tmp.path().join("aoex-foo"), "ok", 0);
 
-    let out = run_aoctl(&["--elapsed", "foo"], Some(tmp.path()), None, &[]);
+    let out = run_aoex(&["--elapsed", "foo"], Some(tmp.path()), None, &[]);
     assert!(out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
@@ -334,14 +334,14 @@ fn elapsed_flag_prints_timing_to_stderr() {
 // Agent-mode JSON help
 // ═══════════════════════════════════════════════════════════════════
 
-/// Same as run_aoctl but forces agent mode via AI_AGENT=1 so the
+/// Same as run_aoex but forces agent mode via AI_AGENT=1 so the
 /// dispatcher emits the JSON help schema.
-fn run_aoctl_agent(
+fn run_aoex_agent(
     args: &[&str],
     plugin_dir: Option<&Path>,
     path_dirs: &[&Path],
 ) -> std::process::Output {
-    let mut cmd = Command::new(aoctl_bin());
+    let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
     cmd.env("AI_AGENT", "1");
@@ -358,7 +358,7 @@ fn run_aoctl_agent(
 
 #[test]
 fn help_in_agent_mode_emits_valid_json() {
-    let out = run_aoctl_agent(&[], None, &[]);
+    let out = run_aoex_agent(&[], None, &[]);
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     let _parsed: serde_json::Value = serde_json::from_str(&stdout)
@@ -368,10 +368,10 @@ fn help_in_agent_mode_emits_valid_json() {
 #[test]
 fn json_help_reports_installed_plugins() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-obsv"), "ok", 0);
-    write_plugin(&tmp.path().join("aoctl-mftr"), "ok", 0);
+    write_plugin(&tmp.path().join("aoex-obsv"), "ok", 0);
+    write_plugin(&tmp.path().join("aoex-mftr"), "ok", 0);
 
-    let out = run_aoctl_agent(&["--help"], Some(tmp.path()), &[]);
+    let out = run_aoex_agent(&["--help"], Some(tmp.path()), &[]);
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout).unwrap();
@@ -386,7 +386,7 @@ fn json_help_reports_installed_plugins() {
 
 #[test]
 fn json_help_describes_plugin_subcommand_tree() {
-    let out = run_aoctl_agent(&[], None, &[]);
+    let out = run_aoex_agent(&[], None, &[]);
     let parsed: serde_json::Value =
         serde_json::from_str(&String::from_utf8_lossy(&out.stdout)).unwrap();
     // Dispatcher's own command tree is present
@@ -403,9 +403,9 @@ fn json_help_describes_plugin_subcommand_tree() {
 #[test]
 fn json_help_includes_well_known_plugins_with_install_status() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-mftr"), "ok", 0);
+    write_plugin(&tmp.path().join("aoex-mftr"), "ok", 0);
 
-    let out = run_aoctl_agent(&["--help"], Some(tmp.path()), &[]);
+    let out = run_aoex_agent(&["--help"], Some(tmp.path()), &[]);
     let parsed: serde_json::Value =
         serde_json::from_str(&String::from_utf8_lossy(&out.stdout)).unwrap();
     let well_known = parsed["well_known_plugins"]
@@ -418,7 +418,7 @@ fn json_help_includes_well_known_plugins_with_install_status() {
 
 #[test]
 fn json_help_includes_maturity_per_plugin() {
-    let out = run_aoctl_agent(&[], None, &[]);
+    let out = run_aoex_agent(&[], None, &[]);
     let parsed: serde_json::Value =
         serde_json::from_str(&String::from_utf8_lossy(&out.stdout)).unwrap();
     let well_known = parsed["well_known_plugins"].as_array().unwrap();
@@ -447,7 +447,7 @@ fn json_help_includes_maturity_per_plugin() {
 
 #[test]
 fn json_help_carries_search_order_metadata() {
-    let out = run_aoctl_agent(&[], None, &[]);
+    let out = run_aoex_agent(&[], None, &[]);
     let parsed: serde_json::Value =
         serde_json::from_str(&String::from_utf8_lossy(&out.stdout)).unwrap();
     let search = parsed["search_order"].as_array().expect("search_order array");
@@ -458,40 +458,40 @@ fn json_help_carries_search_order_metadata() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// End-to-end — dispatch to real aoctl-obsv and aoctl-mftr binaries
+// End-to-end — dispatch to real aoex-obsv and aoex-mftr binaries
 // ═══════════════════════════════════════════════════════════════════
 
-/// Locate a sibling cargo-built binary from the aoctl target dir.
-/// Cargo puts `aoctl-obsv`, `aoctl-mftr`, etc. in the same target dir
-/// as our `aoctl` test binary, so the parent of CARGO_BIN_EXE_aoctl
+/// Locate a sibling cargo-built binary from the aoex target dir.
+/// Cargo puts `aoex-obsv`, `aoex-mftr`, etc. in the same target dir
+/// as our `aoex` test binary, so the parent of CARGO_BIN_EXE_aoex
 /// contains them.
 fn sibling_bin(name: &str) -> Option<PathBuf> {
-    let me = aoctl_bin();
+    let me = aoex_bin();
     let parent = me.parent()?;
     let candidate = parent.join(name);
     if candidate.exists() { Some(candidate) } else { None }
 }
 
 #[test]
-fn dispatcher_can_invoke_real_aoctl_obsv() {
-    // Locate the real aoctl-obsv binary in the same target dir.
-    let obsv = match sibling_bin("aoctl-obsv") {
+fn dispatcher_can_invoke_real_aoex_obsv() {
+    // Locate the real aoex-obsv binary in the same target dir.
+    let obsv = match sibling_bin("aoex-obsv") {
         Some(p) => p,
         None => {
-            eprintln!("aoctl-obsv not built alongside aoctl; skipping");
+            eprintln!("aoex-obsv not built alongside aoex; skipping");
             return;
         }
     };
     // Place it in a tempdir as AO_PLUGIN_DIR.
     let tmp = TempDir::new().unwrap();
-    let dest = tmp.path().join("aoctl-obsv");
+    let dest = tmp.path().join("aoex-obsv");
     fs::copy(&obsv, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
-    // Ask the real aoctl-obsv binary via the dispatcher for its help schema.
-    let mut cmd = Command::new(aoctl_bin());
+    // Ask the real aoex-obsv binary via the dispatcher for its help schema.
+    let mut cmd = Command::new(aoex_bin());
     cmd.args(["obsv", "--help"]);
     cmd.env_clear();
     cmd.env("AI_AGENT", "1");
@@ -499,31 +499,31 @@ fn dispatcher_can_invoke_real_aoctl_obsv() {
     let out = cmd.output().expect("spawn");
 
     assert!(out.status.success(),
-        "aoctl obsv --help failed: stderr={:?}",
+        "aoex obsv --help failed: stderr={:?}",
         String::from_utf8_lossy(&out.stderr));
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("aoctl-obsv should emit JSON help in agent mode");
-    assert_eq!(parsed["name"], "aoctl-obsv");
+        .expect("aoex-obsv should emit JSON help in agent mode");
+    assert_eq!(parsed["name"], "aoex-obsv");
 }
 
 #[test]
-fn dispatcher_can_invoke_real_aoctl_mftr() {
-    let mftr = match sibling_bin("aoctl-mftr") {
+fn dispatcher_can_invoke_real_aoex_mftr() {
+    let mftr = match sibling_bin("aoex-mftr") {
         Some(p) => p,
         None => {
-            eprintln!("aoctl-mftr not built alongside aoctl; skipping");
+            eprintln!("aoex-mftr not built alongside aoex; skipping");
             return;
         }
     };
     let tmp = TempDir::new().unwrap();
-    let dest = tmp.path().join("aoctl-mftr");
+    let dest = tmp.path().join("aoex-mftr");
     fs::copy(&mftr, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
-    let mut cmd = Command::new(aoctl_bin());
+    let mut cmd = Command::new(aoex_bin());
     cmd.args(["mftr", "--help"]);
     cmd.env_clear();
     cmd.env("AI_AGENT", "1");
@@ -533,15 +533,15 @@ fn dispatcher_can_invoke_real_aoctl_mftr() {
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("aoctl-mftr should emit JSON help in agent mode");
-    assert_eq!(parsed["name"], "aoctl-mftr");
+        .expect("aoex-mftr should emit JSON help in agent mode");
+    assert_eq!(parsed["name"], "aoex-mftr");
 }
 
 #[test]
 fn exit_code_from_plugin_is_forwarded() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoctl-fail"), "boom", 7);
-    let out = run_aoctl(&["fail"], Some(tmp.path()), None, &[]);
+    write_plugin(&tmp.path().join("aoex-fail"), "boom", 7);
+    let out = run_aoex(&["fail"], Some(tmp.path()), None, &[]);
     assert_eq!(out.status.code(), Some(7),
         "expected dispatcher to forward exit 7 from plugin");
 }

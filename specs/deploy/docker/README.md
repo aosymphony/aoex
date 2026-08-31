@@ -1,4 +1,4 @@
-# aoctl — the container image
+# aoex — the container image
 
 `Dockerfile` builds the image; `docker-compose.run.yaml` runs it as a
 one-shot with subcommand args. Content only — build it with:

@@ -1,6 +1,6 @@
-# Standalone workspace for ao-aoctl — the AO family executor (`aoctl`).
+# Standalone workspace for ao-aoex — the AO family executor (`aoex`).
 # Split out of ao-base 2026-06-06 so the executor (the spine that
-# dispatches every `aoctl <verb>`) is its own repo, not buried in a
+# dispatches every `aoex <verb>`) is its own repo, not buried in a
 # Library. One member crate (api/); the only cross-repo edge is → ao-base
 # (base-cli-common, for the shared agent-mode / JSON-help CLI conventions).
 [workspace]

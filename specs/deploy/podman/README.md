@@ -1,4 +1,4 @@
-# aoctl — the rootless image
+# aoex — the rootless image
 
 `Containerfile` is a real file carrying the same content as the Dockerfile
 (a header says so), NOT a symlink: podman builds it on checkouts that do not

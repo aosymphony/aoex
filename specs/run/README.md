@@ -1,6 +1,6 @@
-# aoctl — the CLI surface, workflows and cards
+# aoex — the CLI surface, workflows and cards
 
-What `aoctl` itself can do, declared three ways:
+What `aoex` itself can do, declared three ways:
 
 | dir | holds | consumed by |
 |---|---|---|
