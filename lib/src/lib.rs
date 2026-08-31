@@ -120,7 +120,7 @@ pub const WELL_KNOWN_PLUGINS: &[WellKnownPlugin] = &[
 pub const AO_PLUGIN_DIR_ENV: &str = "AO_PLUGIN_DIR";
 
 /// The application-home root (deployment-layout doctrine,
-/// `ao/docs/md/deployment-layout.md`): when set, the platform install
+/// `ao-ao/docs/md/deployment-layout.md`): when set, the platform install
 /// dir is `$AO_HOME/bin` — one dispatch plane under one home
 /// (enterprise `/appl/ao`; the FHS default below when unset).
 pub const AO_HOME_ENV: &str = "AO_HOME";
