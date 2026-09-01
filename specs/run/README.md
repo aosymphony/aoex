@@ -6,6 +6,6 @@ What `aoex` itself can do, declared three ways:
 |---|---|---|
 | `cli/` | the full CLI surface spec | the router, the agent-mode dump, `check-wf-templates` |
 | `wf/` | workflow templates | `scripts/run.sh`, wfty/wfen |
-| `card/` | self-service cards | the catalog (ao-fndn), the self-service surface (ao-ssrv) |
+| `card/` | self-service cards | the catalog (ao-fndn), the self-service surface (ao-ctpl) |
 
 All three are GENERATED or hand-authored data, never scripts.
