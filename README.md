@@ -4,7 +4,7 @@
 is a kubectl-style dispatcher — it resolves the verb to an `aoex-<verb>`
 plugin binary and execs it with the remaining args passed through
 verbatim. It carries **zero product dependencies**: the verbs (`obsv`,
-`wfen`, `pkin`, `disc`, `extr`, …) are separate binaries discovered on disk,
+`wfen`, `pacm`, `disc`, `extr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoex` is how
 you drive it.

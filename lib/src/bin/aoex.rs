@@ -165,12 +165,12 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     let Some(package) = package else {
         eprintln!(
             "aoex {verb}: --package <family> is required in this general \
-             form (e.g. `aoex {verb} --package pkin`) — or name the \
-             family as the command word: `aoex pkin {verb} …`"
+             form (e.g. `aoex {verb} --package pacm`) — or name the \
+             family as the command word: `aoex pacm {verb} …`"
         );
         return EXIT_USAGE;
     };
-    // Accept the repo spelling (`ao-pkin`) as well as the family code.
+    // Accept the repo spelling (`ao-pacm`) as well as the family code.
     let family = package.strip_prefix("ao-").unwrap_or(package);
 
     let env = Env::from_process();

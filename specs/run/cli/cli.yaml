@@ -63,7 +63,7 @@ commands:
       package:
         help: |-
           The package to generate for (family code or repo name,
-          e.g. pkin or ao-pkin). Required in this general form — the one that
+          e.g. pacm or ao-pacm). Required in this general form — the one that
           works BEFORE the family is installed (the installation-time
           form); once installed, the family-scoped spelling
           `aoex <family> gen-specs-cli` names the family as the
@@ -96,7 +96,7 @@ commands:
     about_long: |-
       Generate a signing keypair and write the private key to a file,
       using the named package's own keygen implementation (e.g.
-      `--algorithm ed25519` | `ml-dsa-65` for ao-pkin; feed the file
+      `--algorithm ed25519` | `ml-dsa-65` for ao-pacm; feed the file
       to its `sign --key`). General: key material is installation and
       release engineering, not an application command — the family
       surfaces keep the implementation hidden and aoex fronts it.
