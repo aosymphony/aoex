@@ -20,7 +20,7 @@ name = "aoex"
 path = "src/bin/aoex.rs"
 
 [dependencies]
-base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v1.0.57" }
+base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v1.0.58" }
 serde_json = "1"
 
 [dev-dependencies]
