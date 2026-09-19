@@ -70,7 +70,7 @@ dependencies = [
 [[package]]
 name = "base-cli-common"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.58#411426dc2372d1441e7a98ebead91ccdf99b333d"
+source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.59#eff39ba2ab4cb75d2d450516b113ca10b9a51246"
 dependencies = [
  "base-registry",
  "clap",
@@ -83,7 +83,7 @@ dependencies = [
 [[package]]
 name = "base-registry"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.58#411426dc2372d1441e7a98ebead91ccdf99b333d"
+source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.59#eff39ba2ab4cb75d2d450516b113ca10b9a51246"
 dependencies = [
  "serde",
  "serde_yaml",
