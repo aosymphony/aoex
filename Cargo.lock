@@ -85,7 +85,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "base-cli-common"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.60#b39a2a02d6cff7e348791ffa604167a6f3f328ec"
+source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.61#3c8213c6a0338d1caf6e74b142a5b085d8a2609f"
 dependencies = [
  "base-registry",
  "clap",
@@ -99,7 +99,7 @@ dependencies = [
 [[package]]
 name = "base-registry"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.60#b39a2a02d6cff7e348791ffa604167a6f3f328ec"
+source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.61#3c8213c6a0338d1caf6e74b142a5b085d8a2609f"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -391,7 +391,7 @@ checksum = "6b947ae49db0d222b1dbc6b113ce7248a3fc3a6ca21b696717bfc000ba4484d8"
 [[package]]
 name = "msgh-lib"
 version = "0.1.0"
-source = "git+https://github.com/bs2910/ao-msgh.git?tag=v1.0.60#0e3a7e4af2052b38505a27fe186bc3a26a4723d3"
+source = "git+https://github.com/bs2910/ao-msgh.git?tag=v1.0.61#0e3a7e4af2052b38505a27fe186bc3a26a4723d3"
 dependencies = [
  "chrono",
  "serde",
