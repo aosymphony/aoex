@@ -20,6 +20,7 @@ fn main() -> ExitCode {
     // hand keeps the two modes cleanly separated.
     let argv: Vec<String> = std::env::args().collect();
     let elapsed_start = Instant::now();
+    load_estate_config();
 
     // argv[0] is our own name; drop it.
     let args: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
@@ -33,6 +34,44 @@ fn main() -> ExitCode {
 
     let result = run(&rest, elapsed, elapsed_start);
     ExitCode::from(result)
+}
+
+/// THE ESTATE'S ROOTS FROM ITS CONFIG (user-ruled 2026-09-27: "AO_DATA has
+/// to be defined during installation of ao and stored in the configs").
+/// The installation records AO_HOME and AO_DATA in `$AO_HOME/config/ao.env`;
+/// the dispatcher reads it — at `$AO_HOME`, else at a directory above this
+/// binary (it lives in `$AO_HOME/bin`, or `$AO_HOME/aoex/bin` resolved) — and
+/// sets each key the environment does not already carry, so every plugin
+/// it starts sees the estate's own roots. A value in the environment wins.
+fn load_estate_config() {
+    use std::path::PathBuf;
+    let mut homes: Vec<PathBuf> = Vec::new();
+    if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
+        homes.push(PathBuf::from(h));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        homes.extend(exe.ancestors().skip(1).map(PathBuf::from));
+    }
+    let Some(text) = homes
+        .iter()
+        .map(|h| h.join("config").join("ao.env"))
+        .find(|f| f.is_file())
+        .and_then(|f| std::fs::read_to_string(f).ok())
+    else {
+        return;
+    };
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some((k, v)) = line.split_once('=') {
+            let (k, v) = (k.trim(), v.trim().trim_matches('"'));
+            if k.starts_with("AO_") && std::env::var_os(k).map_or(true, |x| x.is_empty()) {
+                std::env::set_var(k, v);
+            }
+        }
+    }
 }
 
 /// Extract the `--elapsed`/`-e` flag from leading args. Returns
