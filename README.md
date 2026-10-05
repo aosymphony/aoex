@@ -9,7 +9,7 @@ so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoex` is how
 you drive it.
 
-> **product · platform** · surfaces: **CLI** (`aoex`) + **library**
+> **substrate · platform** · surfaces: **CLI** (`aoex`) + **library**
 
 ## Surfaces
 
