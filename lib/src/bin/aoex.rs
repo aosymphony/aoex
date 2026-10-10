@@ -21,6 +21,7 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().collect();
     let elapsed_start = Instant::now();
     load_estate_config();
+    load_session();
 
     // argv[0] is our own name; drop it.
     let args: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
@@ -71,6 +72,74 @@ fn load_estate_config() {
                 std::env::set_var(k, v);
             }
         }
+    }
+}
+
+/// THE CALLER'S COMMAND-LINE SESSION (user-ruled 2026-10-10: a
+/// command-line login). `aoex user login` keeps the session in the user's
+/// own file — `AO_SESSION_FILE`, else `$HOME/.config/ao/session`, mode 0600
+/// (the rule of ao-user's `session_file`). When the environment carries no
+/// AO_SESSION, the dispatcher hands the file's session to the plugin as
+/// AO_SESSION, so every command — and every run a workflow engine starts
+/// for it — knows who is asking. A file others may read is ignored (the
+/// session is a credential); AO_SESSION in the environment wins.
+fn load_session() {
+    if std::env::var_os("AO_SESSION").is_some_and(|s| !s.is_empty()) {
+        return;
+    }
+    if let Some(t) = session_from_file() {
+        std::env::set_var("AO_SESSION", t);
+    }
+}
+
+fn session_from_file() -> Option<String> {
+    let f = match std::env::var_os("AO_SESSION_FILE").filter(|f| !f.is_empty()) {
+        Some(f) => std::path::PathBuf::from(f),
+        None => std::path::PathBuf::from(std::env::var_os("HOME")?).join(".config").join("ao").join("session"),
+    };
+    let m = std::fs::metadata(&f).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if m.permissions().mode() & 0o077 != 0 {
+            eprintln!("aoex: {}: readable by others — ignored (remove it and `aoex user login` again)", f.display());
+            return None;
+        }
+    }
+    let _ = m;
+    let t = std::fs::read_to_string(&f).ok()?;
+    Some(t.trim().to_string()).filter(|t| !t.is_empty())
+}
+
+#[cfg(test)]
+mod session_tests {
+    // the dispatcher picks the session file up; AO_SESSION wins; a file
+    // others may read is ignored
+    #[test]
+    fn the_session_file_becomes_ao_session() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("session");
+        std::fs::write(&f, "tok-file\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        std::env::set_var("AO_SESSION_FILE", &f);
+        std::env::remove_var("AO_SESSION");
+        super::load_session();
+        assert_eq!(std::env::var("AO_SESSION").unwrap(), "tok-file");
+        std::env::set_var("AO_SESSION", "tok-env");
+        super::load_session();
+        assert_eq!(std::env::var("AO_SESSION").unwrap(), "tok-env");
+        std::env::remove_var("AO_SESSION");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert_eq!(super::session_from_file(), None);
+        }
+        std::env::remove_var("AO_SESSION_FILE");
     }
 }
 
