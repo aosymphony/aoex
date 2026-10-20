@@ -195,6 +195,23 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return general_command(args[0], &args[1..], elapsed, started);
     }
 
+    // D17 — BOTH PROVIDER FORMS (user-ruled 2026-10-19: "aoex prvd <family>
+    // or aoex <family> prvd should both be supported"): `aoex <family> prvd
+    // …` is `aoex prvd <family> …` — one rule here, no `prvd` subcommand in
+    // each family CLI, and it works for a family installed later.
+    let rewritten = match prvd_form(args) {
+        Some(Ok(a)) => Some(a),
+        Some(Err(m)) => {
+            eprintln!("aoex: {m}");
+            return EXIT_USAGE;
+        }
+        None => None,
+    };
+    let args: Vec<&str> = match &rewritten {
+        Some(a) => a.iter().map(String::as_str).collect(),
+        None => args.to_vec(),
+    };
+
     // Everything else: dispatch to a plugin.
     let plugin_name = args[0];
     let plugin_args = &args[1..];
@@ -233,6 +250,79 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
+}
+
+/// The verbs of `aoex prvd` (ao-prvd's `prvd_manifest::PRVD_VERBS`, kept
+/// equal by hand: the dispatcher depends on no family). The first word after
+/// `prvd` is a family id or one of these, so no family may be named like one.
+const PRVD_VERBS: &[&str] = &[
+    "help", "list", "show", "check", "connections", "points", "catalogue", "share", "unshare", "install",
+    "uninstall", "describe", "invoke", "status", "cancel", "logs",
+];
+
+/// D17: `aoex <family> prvd [args…]` → `aoex prvd <family> [args…]`
+/// (`ao-<family>` accepted). None = not this form; Err = a family id that
+/// equals a prvd verb (`aoex list prvd …` could not be told apart).
+fn prvd_form(args: &[&str]) -> Option<Result<Vec<String>, String>> {
+    if args.len() < 2 || args[1] != "prvd" || args[0] == "prvd" || args[0].starts_with('-') {
+        return None;
+    }
+    let family = args[0].strip_prefix("ao-").unwrap_or(args[0]);
+    if PRVD_VERBS.contains(&family) {
+        return Some(Err(format!(
+            "`{family}` is a prvd verb, not a family — no family may be named like one; \
+             did you mean `aoex prvd {family} …`?"
+        )));
+    }
+    let mut out = vec!["prvd".to_string(), family.to_string()];
+    out.extend(args[2..].iter().map(|a| a.to_string()));
+    Some(Ok(out))
+}
+
+#[cfg(test)]
+mod prvd_tests {
+    use super::{prvd_form, PRVD_VERBS};
+
+    #[test]
+    fn the_family_form_is_the_prvd_form() {
+        let ok = |a: &[&str]| prvd_form(a).unwrap().unwrap();
+        assert_eq!(ok(&["wfen", "prvd", "list", "--point", "wfen.runner"]), ["prvd", "wfen", "list", "--point", "wfen.runner"]);
+        assert_eq!(ok(&["ao-snap", "prvd"]), ["prvd", "snap"]);
+        assert_eq!(ok(&["sapi", "prvd", "show", "sap"]), ["prvd", "sapi", "show", "sap"]);
+        // not the form: plain dispatch, prvd itself, a family verb
+        assert!(prvd_form(&["prvd", "wfen", "list"]).is_none());
+        assert!(prvd_form(&["prvd", "prvd"]).is_none());
+        assert!(prvd_form(&["wfen", "run", "prvd"]).is_none());
+        assert!(prvd_form(&["wfen"]).is_none());
+    }
+
+    #[test]
+    fn a_family_named_like_a_prvd_verb_is_refused() {
+        let e = prvd_form(&["list", "prvd"]).unwrap().unwrap_err();
+        assert!(e.contains("is a prvd verb"), "{e}");
+        assert!(prvd_form(&["ao-check", "prvd"]).unwrap().is_err());
+    }
+
+    #[test]
+    fn no_well_known_family_is_named_like_a_prvd_verb() {
+        for p in aoex::WELL_KNOWN_PLUGINS {
+            assert!(!PRVD_VERBS.contains(&p.short), "family {} equals a prvd verb", p.short);
+        }
+    }
+
+    /// The fleet checkout beside this repo, when there is one: no
+    /// `aoex-<family>` package is named like a prvd verb.
+    #[test]
+    fn no_fleet_family_is_named_like_a_prvd_verb() {
+        let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Ok(rd) = std::fs::read_dir(&fleet) else { return };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if let Some(fam) = name.strip_prefix("ao-") {
+                assert!(!PRVD_VERBS.contains(&fam), "repository {name}: the family id equals a prvd verb");
+            }
+        }
+    }
 }
 
 /// One of aoex's own GENERAL commands (`gen-specs-cli`, `gen-man`, `keygen`):
@@ -399,6 +489,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex gen\\-specs\\-cli \\-\\-package <family>\n\
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
          aoex keygen \\-\\-package <family> [args]\n\
+         aoex <family> prvd [args...]\n\
          aoex \\-\\-version\n\
          .fi\n\
          .SH DESCRIPTION\n\
@@ -408,7 +499,9 @@ fn gen_own_man(args: &[&str]) -> u8 {
          gen\\-specs\\-cli, gen\\-man, keygen \\(em are implemented by the\n\
          dispatcher for every family by delegation to the family's\n\
          hidden verb of the same name; `\\-\\-package aoex` names the\n\
-         dispatcher itself.\n\
+         dispatcher itself. `aoex <family> prvd ...` is the same\n\
+         command as `aoex prvd <family> ...` \\(em the family's\n\
+         providers \\(em and a family named like a prvd verb is refused.\n\
          .SH PLUGIN SEARCH ORDER\n\
          .nf\n\
          1. ${}\n\
@@ -497,6 +590,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex gen-man --package <family>         (general: the family's man pages)");
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
     println!("    aoex <family> <general-cmd> [args]      (family-scoped spelling of the same)");
+    println!("    aoex <family> prvd [args]               (= aoex prvd <family> [args]: the family's providers)");
     println!("    aoex --version");
     println!();
     println!("PLUGINS:");

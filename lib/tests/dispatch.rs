@@ -545,3 +545,26 @@ fn exit_code_from_plugin_is_forwarded() {
     assert_eq!(out.status.code(), Some(7),
         "expected dispatcher to forward exit 7 from plugin");
 }
+
+/// D17 (user-ruled 2026-10-19): `aoex <family> prvd …` reaches aoex-prvd
+/// as `aoex-prvd <family> …` — the family's own binary is not called.
+#[test]
+fn the_family_prvd_form_reaches_aoex_prvd() {
+    let tmp = TempDir::new().unwrap();
+    write_plugin(&tmp.path().join("aoex-prvd"), "prvd", 0);
+    write_plugin(&tmp.path().join("aoex-wfen"), "wfen", 0);
+    let a = run_aoex(&["wfen", "prvd", "list", "--point", "wfen.runner"], Some(tmp.path()), None, &[]);
+    assert!(a.status.success(), "exit = {:?}", a.status.code());
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "prvd wfen list --point wfen.runner");
+    let b = run_aoex(&["prvd", "wfen", "list", "--point", "wfen.runner"], Some(tmp.path()), None, &[]);
+    assert_eq!(a.stdout, b.stdout, "both forms are one command");
+    let c = run_aoex(&["ao-wfen", "prvd"], Some(tmp.path()), None, &[]);
+    assert_eq!(String::from_utf8_lossy(&c.stdout).trim(), "prvd wfen");
+    // a family verb that is not prvd still goes to the family
+    let d = run_aoex(&["wfen", "list"], Some(tmp.path()), None, &[]);
+    assert_eq!(String::from_utf8_lossy(&d.stdout).trim(), "wfen list");
+    // a family named like a prvd verb: refused, usage
+    let e = run_aoex(&["check", "prvd"], Some(tmp.path()), None, &[]);
+    assert_eq!(e.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&e.stderr).contains("is a prvd verb"));
+}

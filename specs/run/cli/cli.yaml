@@ -25,7 +25,11 @@ about_long: |-
   therefore THE form during installation; and the family-scoped form
   `aoex <family> <general-cmd> …` (the family named as aoex's
   command word — no parameter needed), available once the family is
-  installed and dispatchable.
+  installed and dispatchable. The PROVIDER form (D17, user-ruled
+  2026-10-19): `aoex <family> prvd …` is rewritten to `aoex prvd
+  <family> …` before dispatch — one implementation, aoex-prvd, the
+  family's own binary not called; a family named like a prvd verb is
+  refused.
 commands:
   plugin:
     about: Inspect the plugin estate

@@ -9,6 +9,7 @@ aoex plugin path <name>
 aoex gen\-specs\-cli \-\-package <family>
 aoex gen\-man \-\-package <family> [\-\-out <dir>]
 aoex keygen \-\-package <family> [args]
+aoex <family> prvd [args...]
 aoex \-\-version
 .fi
 .SH DESCRIPTION
@@ -18,7 +19,9 @@ aoex\-<family> and executes it with the remaining arguments
 gen\-specs\-cli, gen\-man, keygen \(em are implemented by the
 dispatcher for every family by delegation to the family's
 hidden verb of the same name; `\-\-package aoex` names the
-dispatcher itself.
+dispatcher itself. `aoex <family> prvd ...` is the same
+command as `aoex prvd <family> ...` \(em the family's
+providers \(em and a family named like a prvd verb is refused.
 .SH PLUGIN SEARCH ORDER
 .nf
 1. $AO_PLUGIN_DIR

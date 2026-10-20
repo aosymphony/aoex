@@ -16,7 +16,11 @@ you drive it.
 - **CLI** — the `aoex` binary: `aoex <verb> …` dispatches; `aoex plugin
   list` shows discovered + well-known verbs; `aoex plugin path <verb>`
   prints the resolved binary. Agent mode (JSON help/output) is
-  auto-detected via the shared `base-cli-common` conventions.
+  auto-detected via the shared `base-cli-common` conventions. The
+  provider form (D17, user-ruled 2026-10-19): `aoex <family> prvd …` is
+  rewritten to `aoex-prvd <family> …` before dispatch — the family's
+  providers, one implementation (`aoex-prvd`); a family named like a
+  prvd verb (`list`, `check`, …) is refused.
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
