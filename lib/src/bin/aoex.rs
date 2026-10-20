@@ -195,6 +195,16 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return general_command(args[0], &args[1..], elapsed, started);
     }
 
+    // THE ESTATE VERBS (user-ruled 2026-10-20: "no aoex install <family>;
+    // for example aoex install prot; aoex install|uninstall|... ao is
+    // invalid. aoex.sh install <family> (including ao) is valid"):
+    // `aoex install|uninstall|update|verify <family> [args…]` runs the ao
+    // family's card of that name with FAMILY=<family>, through the
+    // workflow engine — the card is the implementation.
+    if ESTATE_VERBS.contains(&args[0]) {
+        return estate_verb(args[0], &args[1..], elapsed, started);
+    }
+
     // D17 — BOTH PROVIDER FORMS (user-ruled 2026-10-19: "aoex prvd <family>
     // or aoex <family> prvd should both be supported"): `aoex <family> prvd
     // …` is `aoex prvd <family> …` — one rule here, no `prvd` subcommand in
@@ -250,6 +260,242 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
+}
+
+/// THE ESTATE VERBS — aoex's own top-level words for the ao family's estate
+/// cards (`specs/run/wf/base/<verb>.yaml` of ao-ao). The word after `aoex`
+/// is a family id or one of these, so no family may be named like one.
+const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify"];
+
+/// `aoex <verb> <family> [args…]` — the estate card `<verb>` of the ao
+/// family run by the workflow engine (`aoex wfen workflow run --file
+/// <card>`, recorded like every run) with FAMILY=<family> and the args as
+/// DEPLOY_CATEGORY (default `host`). The platform family itself is refused:
+/// it is installed from its checkout (`scripts/aoex.sh <verb> ao`), and the
+/// dispatcher is part of it.
+fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    let Some(&first) = args.first() else {
+        eprintln!("aoex {verb}: which family? — `aoex {verb} <family> [category…]` (e.g. `aoex {verb} prot host`)");
+        return EXIT_USAGE;
+    };
+    if first == "-h" || first == "--help" || first == "help" {
+        print_estate_help(verb);
+        return 0;
+    }
+    let family = first.strip_prefix("ao-").unwrap_or(first);
+    if family == "ao" {
+        eprintln!("aoex {verb}: {}", ao_refusal(verb));
+        return EXIT_USAGE;
+    }
+    let ao = match ao_plane(verb) {
+        Ok(a) => a,
+        Err(m) => {
+            eprintln!("aoex {verb}: {m}");
+            return EXIT_USAGE;
+        }
+    };
+    let known = known_families(&ao.repos);
+    if !known.iter().any(|k| k == family) {
+        eprintln!(
+            "aoex {verb}: `{family}` is not a family of this fleet ({}); the families: {}",
+            ao.repos.display(),
+            known.join(", ")
+        );
+        return EXIT_USAGE;
+    }
+    let env = Env::from_process();
+    let Some(wfen) = resolve(&env, "wfen") else {
+        eprintln!(
+            "aoex {verb}: the workflow engine is not installed (aoex-wfen) — the {verb} card runs on it\n\
+             searched: ${envvar} (unset or no match), {install}, $PATH",
+            envvar = aoex::AO_PLUGIN_DIR_ENV,
+            install = env.effective_install_dir().display(),
+        );
+        return EXIT_PLUGIN_NOT_FOUND;
+    };
+    let category = if args.len() > 1 { args[1..].join(" ") } else { "host".to_string() };
+    let status = Command::new(&wfen.path)
+        .args(estate_engine_args(&ao.card, family, &category))
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status();
+    let code = match status {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoex {verb}: failed to exec {}: {}", wfen.path.display(), e);
+            return 1;
+        }
+    };
+    if elapsed {
+        eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+    }
+    code
+}
+
+/// The refusal of `aoex <verb> ao`.
+fn ao_refusal(verb: &str) -> String {
+    format!(
+        "the platform family is installed from its checkout: `scripts/aoex.sh {verb} ao` \
+         (`aoex {verb} <family>` is for the other families; aoex itself is part of ao)"
+    )
+}
+
+/// The engine's command line for an estate card.
+fn estate_engine_args(card: &std::path::Path, family: &str, category: &str) -> Vec<String> {
+    vec![
+        "workflow".into(),
+        "run".into(),
+        "--file".into(),
+        card.display().to_string(),
+        "--param".into(),
+        format!("FAMILY={family}"),
+        "--param".into(),
+        format!("DEPLOY_CATEGORY={category}"),
+    ]
+}
+
+/// The ao family's plane: its fleet registry and the estate card.
+struct AoPlane {
+    repos: std::path::PathBuf,
+    card: std::path::PathBuf,
+}
+
+/// WHERE THE AO FAMILY IS: its installed subtree (`$AO_HOME/ao`, else an
+/// `ao/` beside a directory above this binary — it lives in `$AO_HOME/bin`
+/// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT/ao-ao`).
+/// The first that carries both REPOS.toml and the card wins.
+fn ao_plane(verb: &str) -> Result<AoPlane, String> {
+    use std::path::PathBuf;
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
+        dirs.push(PathBuf::from(h).join("ao"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        dirs.extend(exe.ancestors().skip(1).map(|a| a.join("ao")));
+    }
+    if let Some(f) = std::env::var_os("AO_FLEET_ROOT").filter(|f| !f.is_empty()) {
+        dirs.push(PathBuf::from(f).join("ao-ao"));
+    }
+    for d in &dirs {
+        let repos = d.join("REPOS.toml");
+        let card = d.join("specs").join("run").join("wf").join("base").join(format!("{verb}.yaml"));
+        if repos.is_file() && card.is_file() {
+            return Ok(AoPlane { repos, card });
+        }
+    }
+    Err(format!(
+        "the ao family's `{verb}` card is not found (searched {}) — install the platform family first, \
+         from its checkout: `scripts/aoex.sh install ao`",
+        dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", ")
+    ))
+}
+
+/// THE FLEET'S FAMILIES, from the fleet registry (ao-ao/REPOS.toml, which
+/// the ao install ships as `$AO_HOME/ao/REPOS.toml`): every `[repo.ao-<id>]`
+/// that is neither retired nor embedded (an embedded substrate is compiled
+/// into others and never installed), and not ao itself (the platform family,
+/// installed from its checkout).
+fn known_families(repos: &std::path::Path) -> Vec<String> {
+    let text = std::fs::read_to_string(repos).unwrap_or_default();
+    parse_families(&text)
+}
+
+fn parse_families(text: &str) -> Vec<String> {
+    fn flush(cur: &mut Option<(String, bool)>, out: &mut Vec<String>) {
+        if let Some((f, excluded)) = cur.take() {
+            if !excluded && f != "ao" {
+                out.push(f);
+            }
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut cur: Option<(String, bool)> = None; // (family, excluded)
+    for line in text.lines() {
+        let l = line.split('#').next().unwrap_or("").trim();
+        if l.starts_with('[') {
+            flush(&mut cur, &mut out);
+            cur = l
+                .strip_prefix("[repo.ao-")
+                .and_then(|r| r.strip_suffix(']'))
+                .map(|f| (f.trim().to_string(), false));
+            continue;
+        }
+        let Some((_, excluded)) = cur.as_mut() else { continue };
+        let Some((k, v)) = l.split_once('=') else { continue };
+        let (k, v) = (k.trim(), v.trim());
+        if (k == "retired" && v == "true") || (k == "position" && v.contains("\"embedded\"")) {
+            *excluded = true;
+        }
+    }
+    flush(&mut cur, &mut out);
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn print_estate_help(verb: &str) {
+    println!("usage: aoex {verb} <family> [category…]");
+    println!();
+    println!("  Runs the ao family's `{verb}` card (specs/run/wf/base/{verb}.yaml) through the");
+    println!("  workflow engine with FAMILY=<family>: the card calls the family's deploy driver");
+    println!("  (`scripts/aoex.sh <family> {verb} <category…>`). The category (and any driver");
+    println!("  options after it) default to `host`. The run is recorded like every engine run.");
+    println!();
+    println!("  `aoex {verb} ao` is refused: {}", ao_refusal(verb));
+}
+
+#[cfg(test)]
+mod estate_tests {
+    use super::{estate_engine_args, parse_families, ESTATE_VERBS};
+
+    #[test]
+    fn the_registry_names_the_installable_families() {
+        let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-wfty]\nretired = true\n\
+                 [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
+                 [repo.ao-pacm]\nposition = [\"product\"]\n[other]\nretired = true\n";
+        assert_eq!(parse_families(t), ["pacm", "prot"]);
+    }
+
+    #[test]
+    fn the_engine_runs_the_card_with_the_family() {
+        let a = estate_engine_args(std::path::Path::new("/a/ao/specs/run/wf/base/install.yaml"), "prot", "host all");
+        assert_eq!(
+            a,
+            ["workflow", "run", "--file", "/a/ao/specs/run/wf/base/install.yaml", "--param", "FAMILY=prot", "--param", "DEPLOY_CATEGORY=host all"]
+        );
+    }
+
+    #[test]
+    fn no_well_known_family_is_named_like_an_estate_verb() {
+        for p in aoex::WELL_KNOWN_PLUGINS {
+            assert!(!ESTATE_VERBS.contains(&p.short), "family {} equals an estate verb", p.short);
+        }
+    }
+
+    /// THE GATE (like the prvd one): no fleet family — no `ao-<id>` checkout
+    /// beside this repo, no `[repo.ao-<id>]` in the fleet registry — may be
+    /// named install | uninstall | update | verify: `aoex install …` could
+    /// no longer reach it.
+    #[test]
+    fn no_fleet_family_is_named_like_an_estate_verb() {
+        let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        if let Ok(rd) = std::fs::read_dir(&fleet) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if let Some(fam) = name.strip_prefix("ao-") {
+                    assert!(!ESTATE_VERBS.contains(&fam), "repository {name}: the family id equals an estate verb");
+                }
+            }
+        }
+        if let Ok(t) = std::fs::read_to_string(fleet.join("ao-ao").join("REPOS.toml")) {
+            for l in t.lines() {
+                if let Some(fam) = l.trim().strip_prefix("[repo.ao-").and_then(|r| r.strip_suffix(']')) {
+                    assert!(!ESTATE_VERBS.contains(&fam), "REPOS.toml: family {fam} equals an estate verb");
+                }
+            }
+        }
+    }
 }
 
 /// The verbs of `aoex prvd` (ao-prvd's `prvd_manifest::PRVD_VERBS`, kept
@@ -459,6 +705,17 @@ fn print_help() {
     print_help_text(&env);
 }
 
+/// The DESCRIPTION of the four estate verbs' man pages.
+const ESTATE_MAN: &str = "Estate verb: run the ao family's card of this name\n\
+     (specs/run/wf/base/<verb>.yaml) through the workflow engine\n\
+     (aoex wfen workflow run \\-\\-file <card>) with FAMILY=<family>;\n\
+     the card calls the family's deploy driver, scripts/aoex.sh\n\
+     <family> <verb> <category...>. The category and any driver\n\
+     options after it default to host. The run is recorded like every\n\
+     engine run. The family must be one of the fleet registry\n\
+     (REPOS.toml); `ao` is refused \\(em the platform family is\n\
+     installed from its checkout: `scripts/aoex.sh <verb> ao`.";
+
 /// `aoex gen-man --package aoex --out <dir>`: the dispatcher's OWN
 /// man page, from the same surface `--help` prints — the source stays
 /// the single definition, hand-rolled because aoex carries no clap.
@@ -490,6 +747,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
          aoex keygen \\-\\-package <family> [args]\n\
          aoex <family> prvd [args...]\n\
+         aoex install|uninstall|update|verify <family> [category...]\n\
          aoex \\-\\-version\n\
          .fi\n\
          .SH DESCRIPTION\n\
@@ -502,6 +760,10 @@ fn gen_own_man(args: &[&str]) -> u8 {
          dispatcher itself. `aoex <family> prvd ...` is the same\n\
          command as `aoex prvd <family> ...` \\(em the family's\n\
          providers \\(em and a family named like a prvd verb is refused.\n\
+         The ESTATE verbs install, uninstall, update and verify run the\n\
+         ao family's card of that name through the workflow engine with\n\
+         FAMILY=<family>; `aoex install ao` is refused \\(em the platform\n\
+         family is installed from its checkout: `scripts/aoex.sh install ao`.\n\
          .SH PLUGIN SEARCH ORDER\n\
          .nf\n\
          1. ${}\n\
@@ -516,7 +778,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 4] = [
+    let verbs: [(&str, &str, &str); 8] = [
         (
             "plugin",
             "aoex plugin list\naoex plugin path <name>",
@@ -546,6 +808,26 @@ fn gen_own_man(args: &[&str]) -> u8 {
             "General command: generate a signing keypair using the named\n\
              package's own keygen implementation, by delegation.",
         ),
+        (
+            "install",
+            "aoex install <family> [category...]",
+            ESTATE_MAN,
+        ),
+        (
+            "uninstall",
+            "aoex uninstall <family> [category...]",
+            ESTATE_MAN,
+        ),
+        (
+            "update",
+            "aoex update <family> [category...]",
+            ESTATE_MAN,
+        ),
+        (
+            "verify",
+            "aoex verify <family> [category...]",
+            ESTATE_MAN,
+        ),
     ];
     let mut count = 0usize;
     if let Err(e) = std::fs::create_dir_all(out)
@@ -557,10 +839,11 @@ fn gen_own_man(args: &[&str]) -> u8 {
     count += 1;
     for (verb, synopsis, desc) in verbs {
         let title = format!("AOEX-{}", verb.to_uppercase());
+        let kind = if ESTATE_VERBS.contains(&verb) { "aoex estate verb" } else { "aoex general command" };
         let page = format!(
             ".TH {title} 1 \"\" \"aoex {}\" \"AO Platform\"\n\
              .SH NAME\n\
-             aoex\\-{verb} \\- {verb} (aoex general command)\n\
+             aoex\\-{verb} \\- {verb} ({kind})\n\
              .SH SYNOPSIS\n.nf\n{synopsis}\n.fi\n\
              .SH DESCRIPTION\n{desc}\n\
              .SH SEE ALSO\naoex(1).\n",
@@ -591,6 +874,11 @@ fn print_help_text(env: &Env) {
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
     println!("    aoex <family> <general-cmd> [args]      (family-scoped spelling of the same)");
     println!("    aoex <family> prvd [args]               (= aoex prvd <family> [args]: the family's providers)");
+    println!("    aoex install <family> [category…]       (estate: the ao card `install` for the family; default host)");
+    println!("    aoex uninstall <family> [category…]     (estate: the ao card `uninstall`)");
+    println!("    aoex update <family> [category…]        (estate: the ao card `update`)");
+    println!("    aoex verify <family> [category…]        (estate: the ao card `verify`)");
+    println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
     println!("    aoex --version");
     println!();
     println!("PLUGINS:");
@@ -674,8 +962,12 @@ fn print_help_json(env: &Env) {
                         "help": "Print wall-clock elapsed time at the end."
                     }
                 ],
-                "subcommands": ["plugin"]
+                "subcommands": ["plugin", "install", "uninstall", "update", "verify"]
             },
+            "install": estate_json("install"),
+            "uninstall": estate_json("uninstall"),
+            "update": estate_json("update"),
+            "verify": estate_json("verify"),
             "plugin": {
                 "path": ["plugin"],
                 "description": "Introspect installed plugins.",
@@ -717,6 +1009,20 @@ fn print_help_json(env: &Env) {
     });
     let s = serde_json::to_string_pretty(&schema).unwrap_or_else(|_| "{}".into());
     println!("{s}");
+}
+
+/// One estate verb in the agent-mode help.
+fn estate_json(verb: &str) -> serde_json::Value {
+    serde_json::json!({
+        "path": [verb],
+        "description": format!(
+            "Run the ao family's `{verb}` card through the workflow engine for <family> \
+             (positional; then the category, default host). `ao` is refused: {}",
+            ao_refusal(verb)
+        ),
+        "flags": [],
+        "subcommands": []
+    })
 }
 
 fn source_tag(s: &Source) -> &'static str {

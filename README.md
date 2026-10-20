@@ -21,6 +21,20 @@ you drive it.
   rewritten to `aoex-prvd <family> …` before dispatch — the family's
   providers, one implementation (`aoex-prvd`); a family named like a
   prvd verb (`list`, `check`, …) is refused.
+- **Estate verbs** (user-ruled 2026-10-20) — `aoex install <family>
+  [category…]`, and `uninstall`, `update`, `verify` the same way:
+  `aoex install prot` runs the ao family's `install` card
+  (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/ao`, else
+  `$AO_FLEET_ROOT/ao-ao`) through the workflow engine — `aoex wfen
+  workflow run --file <card> --param FAMILY=prot --param
+  DEPLOY_CATEGORY=host` — so the run is recorded like every engine run;
+  the card calls the family's deploy driver. The family must be one of
+  the fleet registry (`REPOS.toml`; retired and embedded families are
+  not installable). **`aoex install ao` is refused** (exit 2): the
+  platform family is installed from its checkout, with the driver's
+  verb-first form `scripts/aoex.sh install ao` — which takes every
+  family, ao included. No family may be named like an estate verb (a
+  test gates it, as it gates the prvd verbs).
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s

@@ -1,0 +1,19 @@
+.TH AOEX-INSTALL 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-install \- install (aoex estate verb)
+.SH SYNOPSIS
+.nf
+aoex install <family> [category...]
+.fi
+.SH DESCRIPTION
+Estate verb: run the ao family's card of this name
+(specs/run/wf/base/<verb>.yaml) through the workflow engine
+(aoex wfen workflow run \-\-file <card>) with FAMILY=<family>;
+the card calls the family's deploy driver, scripts/aoex.sh
+<family> <verb> <category...>. The category and any driver
+options after it default to host. The run is recorded like every
+engine run. The family must be one of the fleet registry
+(REPOS.toml); `ao` is refused \(em the platform family is
+installed from its checkout: `scripts/aoex.sh <verb> ao`.
+.SH SEE ALSO
+aoex(1).

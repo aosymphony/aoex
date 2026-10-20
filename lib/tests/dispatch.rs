@@ -568,3 +568,79 @@ fn the_family_prvd_form_reaches_aoex_prvd() {
     assert_eq!(e.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&e.stderr).contains("is a prvd verb"));
 }
+
+/// THE ESTATE VERBS (user-ruled 2026-10-20): `aoex install <family> …` runs
+/// the ao family's `install` card through the workflow engine with
+/// FAMILY=<family>; `aoex install ao` is refused; an unknown family is
+/// refused naming the known ones.
+fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Output {
+    let mut cmd = Command::new(aoex_bin());
+    cmd.args(args);
+    cmd.env_clear();
+    cmd.env("AO_MODE", "human");
+    cmd.env("AO_PLUGIN_DIR", plugins);
+    cmd.env("AO_HOME", ao_home);
+    spawn_retrying(&mut cmd)
+}
+
+fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
+    let plugins = tmp.join("plugins");
+    let home = tmp.join("home");
+    let base = home.join("ao/specs/run/wf/base");
+    fs::create_dir_all(&plugins).unwrap();
+    fs::create_dir_all(&base).unwrap();
+    for v in ["install", "uninstall", "update", "verify"] {
+        fs::write(base.join(format!("{v}.yaml")), format!("name: {v}\n")).unwrap();
+    }
+    fs::write(
+        home.join("ao/REPOS.toml"),
+        "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n\
+         [repo.ao-base]\nposition = [\"embedded\"]\n[repo.ao-wfty]\nretired = true\n",
+    )
+    .unwrap();
+    write_plugin(&plugins.join("aoex-wfen"), "wfen", 0);
+    write_plugin(&plugins.join("aoex-prot"), "prot", 0);
+    (plugins, home)
+}
+
+#[test]
+fn the_estate_verb_runs_the_ao_card_through_the_engine() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    let card = home.join("ao/specs/run/wf/base/install.yaml");
+    let a = run_estate(&["install", "prot"], &plugins, &home);
+    assert!(a.status.success(), "exit = {:?} {}", a.status.code(), String::from_utf8_lossy(&a.stderr));
+    assert_eq!(
+        String::from_utf8_lossy(&a.stdout).trim(),
+        format!("wfen workflow run --file {} --param FAMILY=prot --param DEPLOY_CATEGORY=host", card.display())
+    );
+    // the args pass through as the category; ao-<family> is accepted
+    let b = run_estate(&["verify", "ao-prot", "host", "all"], &plugins, &home);
+    assert!(String::from_utf8_lossy(&b.stdout).contains("verify.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host all"));
+}
+
+#[test]
+fn the_estate_verb_refuses_ao_and_unknown_families() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    for v in ["install", "uninstall", "update", "verify"] {
+        let a = run_estate(&[v, "ao", "host"], &plugins, &home);
+        assert_eq!(a.status.code(), Some(2), "{v} ao");
+        let e = String::from_utf8_lossy(&a.stderr);
+        assert!(e.contains(&format!("the platform family is installed from its checkout: `scripts/aoex.sh {v} ao`")), "{e}");
+        assert!(a.stdout.is_empty(), "the engine is not called for ao");
+    }
+    for fam in ["nosuch", "base", "wfty"] {
+        let b = run_estate(&["install", fam], &plugins, &home);
+        assert_eq!(b.status.code(), Some(2), "{fam}");
+        let e = String::from_utf8_lossy(&b.stderr);
+        assert!(e.contains("is not a family of this fleet") && e.contains("the families: prot"), "{e}");
+    }
+    let c = run_estate(&["install"], &plugins, &home);
+    assert_eq!(c.status.code(), Some(2));
+    let h = run_estate(&["install", "--help"], &plugins, &home);
+    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex install <family>"));
+    // listed in the help
+    let top = run_estate(&["--help"], &plugins, &home);
+    assert!(String::from_utf8_lossy(&top.stdout).contains("aoex install <family>"));
+}

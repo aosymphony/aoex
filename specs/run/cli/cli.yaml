@@ -29,7 +29,12 @@ about_long: |-
   2026-10-19): `aoex <family> prvd …` is rewritten to `aoex prvd
   <family> …` before dispatch — one implementation, aoex-prvd, the
   family's own binary not called; a family named like a prvd verb is
-  refused.
+  refused. The ESTATE verbs (user-ruled 2026-10-20): `aoex
+  install|uninstall|update|verify <family> [category…]` run the ao
+  family's card of that name through the workflow engine with
+  FAMILY=<family>; `aoex install ao` is refused — the platform family
+  is installed from its checkout (`scripts/aoex.sh install ao`); no
+  family may be named like an estate verb.
 commands:
   plugin:
     about: Inspect the plugin estate
@@ -116,3 +121,67 @@ commands:
         value: PACKAGE
         required: true
         short: 'p'
+  install:
+    about: Install a family on this host's AO estate (the ao card `install`)
+    about_long: |-
+      Estate verb: run the ao family's `install` card
+      (specs/run/wf/base/install.yaml) through the workflow engine — `aoex
+      wfen workflow run --file <card>` — with FAMILY=<family>; the card
+      calls the family's deploy driver (`scripts/aoex.sh <family> install
+      <category…>`), and the run is recorded like every engine run. The
+      family must be one of the fleet registry (REPOS.toml, shipped as
+      $AO_HOME/ao/REPOS.toml). `aoex install ao` is refused: the platform
+      family is installed from its checkout — `scripts/aoex.sh install ao`.
+    positionals:
+    - name: family
+      required: true
+    - name: category
+      required: false
+  uninstall:
+    about: Uninstall a family on this host's AO estate (the ao card `uninstall`)
+    about_long: |-
+      Estate verb: run the ao family's `uninstall` card
+      (specs/run/wf/base/uninstall.yaml) through the workflow engine — `aoex
+      wfen workflow run --file <card>` — with FAMILY=<family>; the card
+      calls the family's deploy driver (`scripts/aoex.sh <family> uninstall
+      <category…>`), and the run is recorded like every engine run. The
+      family must be one of the fleet registry (REPOS.toml, shipped as
+      $AO_HOME/ao/REPOS.toml). `aoex uninstall ao` is refused: the platform
+      family is installed from its checkout — `scripts/aoex.sh uninstall ao`.
+    positionals:
+    - name: family
+      required: true
+    - name: category
+      required: false
+  update:
+    about: Update a family on this host's AO estate (the ao card `update`)
+    about_long: |-
+      Estate verb: run the ao family's `update` card
+      (specs/run/wf/base/update.yaml) through the workflow engine — `aoex
+      wfen workflow run --file <card>` — with FAMILY=<family>; the card
+      calls the family's deploy driver (`scripts/aoex.sh <family> update
+      <category…>`), and the run is recorded like every engine run. The
+      family must be one of the fleet registry (REPOS.toml, shipped as
+      $AO_HOME/ao/REPOS.toml). `aoex update ao` is refused: the platform
+      family is installed from its checkout — `scripts/aoex.sh update ao`.
+    positionals:
+    - name: family
+      required: true
+    - name: category
+      required: false
+  verify:
+    about: Verify a family on this host's AO estate (the ao card `verify`)
+    about_long: |-
+      Estate verb: run the ao family's `verify` card
+      (specs/run/wf/base/verify.yaml) through the workflow engine — `aoex
+      wfen workflow run --file <card>` — with FAMILY=<family>; the card
+      calls the family's deploy driver (`scripts/aoex.sh <family> verify
+      <category…>`), and the run is recorded like every engine run. The
+      family must be one of the fleet registry (REPOS.toml, shipped as
+      $AO_HOME/ao/REPOS.toml). `aoex verify ao` is refused: the platform
+      family is installed from its checkout — `scripts/aoex.sh verify ao`.
+    positionals:
+    - name: family
+      required: true
+    - name: category
+      required: false
