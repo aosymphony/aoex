@@ -1,0 +1,47 @@
+# THE SETTINGS CATALOGUE of the family aoex — the format is the fleet's
+# (owned by ao-cfgs, `cfgs-lib`; described in ao-cfgs docs/md/
+# configuration.md). `aoex cfgs help aoex` shows it; `aoex cfgs set <key>
+# <value>` changes a setting in the file it lives in; the fgui Configs
+# window lists it with every family's. (2026-10-21)
+#
+# aoex.runs.control lives in `$AO_HOME/config/aoex/runs.env` (store env-file;
+# a value in the process environment wins). The rule it feeds is wfen's
+# (ao-wfen docs/md/architecture.md, "the control of a run").
+family: aoex
+sections:
+  - id: runs
+    title: runs
+    help: >-
+      Under whose control this family's runs go — the workload engine wlen
+      (its top-level steps take slots) or the workflow engine wfen directly.
+settings:
+  - key: aoex.runs.control
+    section: runs
+    scope: estate
+    store: env-file
+    file: config/aoex/runs.env
+    env: AO_AOEX_RUNS_CONTROL
+    label: run control
+    type: enum
+    values:
+      - { value: default, meaning: "the fleet default — wfen's setting wfen.runs.workload (wlen unless it says wfen)" }
+      - { value: wlen, meaning: "under the workload engine: each top-level step of a run of aoex takes a slot of wlen's local partition; a step the engine runs in itself (a command resolved by its card, typed at a shell too) holds one slot as a whole; nested steps run in their parent's slot" }
+      - { value: wfen, meaning: "directly under the workflow engine: no step of a run of aoex goes to wlen (a step naming runner ssh, slurm, htcondor or wlen still does)" }
+    default: default
+    help: >-
+      Every run of the family aoex — a command typed at a shell, a card run by
+      `aoex wfen run --file`, a queued request, a schedule's, a stored
+      command's, a GUI's — is under the control of the workload engine wlen
+      or directly under the workflow engine wfen (user-ruled 2026-10-21: "all
+      runs must be under control of wlen or directly under control of wfen.
+      this must be configurable for every family"). Read by every wfen run
+      of aoex from the environment (AO_AOEX_RUNS_CONTROL), then from
+      $AO_HOME/config/aoex/runs.env. Under wlen with wlen not reachable (not
+      installed, tiny mode, no cluster config, no local partition) the run
+      goes on directly and says so once (WFEN4006W); its run record says the
+      control used (wlen · wfen · wfen-fallback · wfen-standing). A
+      `standing: true` card or step always runs directly.
+    examples:
+      - { value: default, gives: "as the fleet default says (wlen out of the box)" }
+      - { value: wfen, gives: "aoex's runs never take wlen slots" }
+    applies: [next-command, "restart:ao-wfen.service"]
