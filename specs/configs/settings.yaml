@@ -38,7 +38,8 @@ settings:
       a slot (a command resolved by its card holds one as a whole, its
       stages inside it); nested steps run in their parent's slot; standing
       steps run on wlen's `standing` partition, never in `batch`'s slots.
-      No wlen at all: the steps are refused (WFEN4008E). Read by every wfen
+      wlen is the default workload engine and part of every install — there
+      is always one, the resident scheduler or a spawned one. Read by every wfen
       run of aoex from the environment (AO_AOEX_WL_LAUNCH), then from
       $AO_HOME/config/aoex/runs.env; the retired AO_AOEX_RUNS_CONTROL (wlen → daemon, wfen
       → spawn) is read once more and reported. The run record says how
