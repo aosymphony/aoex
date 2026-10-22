@@ -48,3 +48,38 @@ settings:
       - { value: default, gives: "as the fleet default says (daemon, spawned where no daemon runs)" }
       - { value: spawn, gives: "aoex's steps always spawn wlen, never wait for the resident scheduler" }
     applies: [next-command, "restart:ao-wfen.service"]
+  - key: aoex.runs.wl-fast
+    section: runs
+    scope: estate
+    store: env-file
+    file: config/aoex/runs.env
+    env: AO_AOEX_WL_FAST
+    label: wl-fast
+    type: enum
+    values:
+      - { value: default, meaning: "the fleet default — wfen's setting wfen.runs.wl-fast-default (auto unless it says yes or no)" }
+      - { value: "yes", meaning: "every step of aoex's runs that wlen can run fast is a fast run (aoex-wlen run --fast): admission against the node's overload and soft limits, no job record, no slot — standing steps too" }
+      - { value: "no", meaning: "every step of aoex's runs is a full wlen job: a record, an id, a slot of a partition" }
+    default: default
+    help: >-
+      WHAT wlen DOES for every run of the family aoex — orthogonal to
+      wl-launch, which says how wlen is reached (user-ruled 2026-10-22:
+      "there must be simple/tiny way to use wlen if the complete slurm alike
+      functionality is not used at all (to make the call to wlen as fast as
+      possible)"; "in the fast version only the cpu, memory or io use is
+      controlled to avoid overloading"). Automatic (the fleet default auto):
+      a step or a typed command is FAST — `aoex-wlen run --fast`, still a
+      wlen process, spawned or reading the resident scheduler's sample —
+      unless it needs the scheduler: a runner ssh, slurm, htcondor or wlen,
+      a named partition (WLEN_PARTITION), a resource request (WLEN_CORES,
+      WLEN_MEM_MIB, WLEN_ENFORCEMENT other than off), a wlen policy
+      (AO_POLICY_WLEN), `standing: true` or a serve / watch command. A fast
+      step takes no slot; wlen admits it against the node's cpu, memory and
+      io pressure (the thresholds are wlen's wlen.fast.* settings) and
+      becomes its command. Read from the environment (AO_AOEX_WL_FAST),
+      then from $AO_HOME/config/aoex/runs.env. The run record says it
+      (wl_fast true · false).
+    examples:
+      - { value: default, gives: "automatic: fast unless a step needs the scheduler (the fleet default auto)" }
+      - { value: "no", gives: "every step of aoex takes a slot and leaves a job record, as before the fast path" }
+    applies: [next-command, "restart:ao-wfen.service"]
