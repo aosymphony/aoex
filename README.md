@@ -35,8 +35,8 @@ you drive it.
   verb-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate verb (a
   test gates it, as it gates the prvd verbs).
-  **Several families in one call** (2026-10-25, replacing the retired
-  `aoex inst`): `aoex install pacm prot wfen [category…]` — every leading
+  **Several families in one call** (2026-10-25; it replaces the
+  installer family, retired and removed the same day): `aoex install pacm prot wfen [category…]` — every leading
   word that names a family is one, the rest is the category — or
   `aoex install --all`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
