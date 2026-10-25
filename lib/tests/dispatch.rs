@@ -595,7 +595,7 @@ fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
     fs::write(
         home.join("ao/REPOS.toml"),
         "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n\
-         [repo.ao-base]\nposition = [\"embedded\"]\n[repo.ao-wfty]\nretired = true\n",
+         [repo.ao-base]\nposition = [\"embedded\"]\n[repo.ao-gone]\nretired = true\n",
     )
     .unwrap();
     write_plugin(&plugins.join("aoex-wfen"), "wfen", 0);
@@ -630,7 +630,7 @@ fn the_estate_verb_refuses_ao_and_unknown_families() {
         assert!(e.contains(&format!("the platform family is installed from its checkout: `scripts/aoex.sh {v} ao`")), "{e}");
         assert!(a.stdout.is_empty(), "the engine is not called for ao");
     }
-    for fam in ["nosuch", "base", "wfty"] {
+    for fam in ["nosuch", "base", "gone"] {
         let b = run_estate(&["install", fam], &plugins, &home);
         assert_eq!(b.status.code(), Some(2), "{fam}");
         let e = String::from_utf8_lossy(&b.stderr);

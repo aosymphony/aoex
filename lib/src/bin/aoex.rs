@@ -451,7 +451,7 @@ mod estate_tests {
 
     #[test]
     fn the_registry_names_the_installable_families() {
-        let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-wfty]\nretired = true\n\
+        let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
                  [repo.ao-pacm]\nposition = [\"product\"]\n[other]\nretired = true\n";
         assert_eq!(parse_families(t), ["pacm", "prot"]);
