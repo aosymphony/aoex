@@ -267,25 +267,29 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 /// is a family id or one of these, so no family may be named like one.
 const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify"];
 
-/// `aoex <verb> <family> [args…]` — the estate card `<verb>` of the ao
+/// `aoex <verb> <family>… [category…]` — the estate card `<verb>` of the ao
 /// family run by the workflow engine (`aoex wfen workflow run --file
 /// <card>`, recorded like every run) with FAMILY=<family> and the args as
 /// DEPLOY_CATEGORY (default `host`). The platform family itself is refused:
 /// it is installed from its checkout (`scripts/aoex.sh <verb> ao`), and the
 /// dispatcher is part of it.
+///
+/// SEVERAL FAMILIES IN ONE CALL (user 2026-10-25: "remove inst and add
+/// multi-family install to aoex install" — what `aoex inst` offered):
+/// every leading word that names a family of the fleet is a family, the
+/// rest is the category; `--all` takes every installable family. They run
+/// one card each, in dependency order (family-deps.yaml `require-all`:
+/// what a family needs first — reversed for uninstall), and stop at the
+/// first failure unless `--keep-going`. Each family's own closure is still
+/// the driver's (`--install-deps`, default true).
 fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let Some(&first) = args.first() else {
-        eprintln!("aoex {verb}: which family? — `aoex {verb} <family> [category…]` (e.g. `aoex {verb} prot host`)");
+        eprintln!("aoex {verb}: which family? — `aoex {verb} <family>… [category…]` (e.g. `aoex {verb} prot host`, `aoex {verb} pacm prot`, `aoex {verb} --all`)");
         return EXIT_USAGE;
     };
     if first == "-h" || first == "--help" || first == "help" {
         print_estate_help(verb);
         return 0;
-    }
-    let family = first.strip_prefix("ao-").unwrap_or(first);
-    if family == "ao" {
-        eprintln!("aoex {verb}: {}", ao_refusal(verb));
-        return EXIT_USAGE;
     }
     let ao = match ao_plane(verb) {
         Ok(a) => a,
@@ -295,14 +299,15 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         }
     };
     let known = known_families(&ao.repos);
-    if !known.iter().any(|k| k == family) {
-        eprintln!(
-            "aoex {verb}: `{family}` is not a family of this fleet ({}); the families: {}",
-            ao.repos.display(),
-            known.join(", ")
-        );
-        return EXIT_USAGE;
-    }
+    let sel = match select_families(verb, args, &known) {
+        Ok(s) => s,
+        Err(m) => {
+            eprintln!("aoex {verb}: {m}");
+            return EXIT_USAGE;
+        }
+    };
+    let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
+    let families = dependency_order(&sel.families, &deps, verb == "uninstall");
     let env = Env::from_process();
     let Some(wfen) = resolve(&env, "wfen") else {
         eprintln!(
@@ -313,24 +318,154 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         );
         return EXIT_PLUGIN_NOT_FOUND;
     };
-    let category = if args.len() > 1 { args[1..].join(" ") } else { "host".to_string() };
-    let status = Command::new(&wfen.path)
-        .args(estate_engine_args(&ao.card, family, &category))
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
-    let code = match status {
-        Ok(s) => s.code().unwrap_or(1) as u8,
-        Err(e) => {
-            eprintln!("aoex {verb}: failed to exec {}: {}", wfen.path.display(), e);
-            return 1;
+    let category = if sel.category.is_empty() { "host".to_string() } else { sel.category.join(" ") };
+    let many = families.len() > 1;
+    let (mut ok, mut failed, mut first_code): (Vec<String>, Vec<String>, u8) = (Vec::new(), Vec::new(), 0);
+    for (i, family) in families.iter().enumerate() {
+        if many {
+            eprintln!("aoex {verb}: [{}/{}] {family}", i + 1, families.len());
         }
-    };
+        let status = Command::new(&wfen.path)
+            .args(estate_engine_args(&ao.card, family, &category))
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit())
+            .status();
+        let code = match status {
+            Ok(s) => s.code().unwrap_or(1) as u8,
+            Err(e) => {
+                eprintln!("aoex {verb}: failed to exec {}: {}", wfen.path.display(), e);
+                1
+            }
+        };
+        if code == 0 {
+            ok.push(family.clone());
+        } else {
+            failed.push(family.clone());
+            if first_code == 0 {
+                first_code = code;
+            }
+            if !sel.keep_going {
+                break;
+            }
+        }
+    }
+    if many {
+        let not_run: Vec<&String> = families.iter().filter(|f| !ok.contains(f) && !failed.contains(f)).collect();
+        eprintln!(
+            "aoex {verb}: {} famil{} — ok: {}{}{}",
+            families.len(),
+            if families.len() == 1 { "y" } else { "ies" },
+            if ok.is_empty() { "none".to_string() } else { ok.join(" ") },
+            if failed.is_empty() { String::new() } else { format!("; failed: {}", failed.join(" ")) },
+            if not_run.is_empty() {
+                String::new()
+            } else {
+                format!("; not run: {} (--keep-going runs them)", not_run.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" "))
+            }
+        );
+    }
     if elapsed {
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
-    code
+    first_code
+}
+
+/// What an estate call names: its families, the category (with any driver
+/// options), whether to go on after a failure.
+#[derive(Debug, PartialEq)]
+struct Selection {
+    families: Vec<String>,
+    category: Vec<String>,
+    keep_going: bool,
+}
+
+/// Leading words that name a known family (an `ao-` prefix is allowed) are
+/// families; `--all` takes them all; `--keep-going` anywhere before the
+/// category; the first other word starts the category. `ao` is refused (it
+/// installs from its checkout), an unknown first word too.
+fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Selection, String> {
+    let mut sel = Selection { families: Vec::new(), category: Vec::new(), keep_going: false };
+    let mut all = false;
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i];
+        match a {
+            "--all" => all = true,
+            "--keep-going" => sel.keep_going = true,
+            _ => {
+                let f = a.strip_prefix("ao-").unwrap_or(a);
+                if f == "ao" {
+                    return Err(ao_refusal(verb));
+                }
+                if known.iter().any(|k| k == f) {
+                    if !sel.families.iter().any(|x| x == f) {
+                        sel.families.push(f.to_string());
+                    }
+                } else {
+                    break;
+                }
+            }
+        }
+        i += 1;
+    }
+    sel.category = args[i..].iter().map(|s| s.to_string()).collect();
+    if all {
+        if !sel.families.is_empty() {
+            return Err("--all takes every family — name families or --all, not both".into());
+        }
+        sel.families = known.to_vec();
+    }
+    if sel.families.is_empty() {
+        let first = args.iter().find(|a| !a.starts_with("--")).copied().unwrap_or("");
+        return Err(format!("`{first}` is not a family of this fleet; the families: {}", known.join(", ")));
+    }
+    Ok(sel)
+}
+
+/// family-deps.yaml's `require-all` per family (a line reader for the two
+/// keys this needs: `- family: X` and `  require-all: [a, b]`).
+fn parse_require_all(text: &str) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut cur: Option<String> = None;
+    for line in text.lines() {
+        let l = line.split('#').next().unwrap_or("").trim_end();
+        if let Some(f) = l.trim_start().strip_prefix("- family:") {
+            cur = Some(f.trim().to_string());
+        } else if let (Some(f), Some(v)) = (cur.as_ref(), l.trim_start().strip_prefix("require-all:")) {
+            let list = v.trim().trim_start_matches('[').trim_end_matches(']');
+            out.insert(f.clone(), list.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect());
+        }
+    }
+    out
+}
+
+/// The selected families in dependency order — a family after every
+/// selected family it requires (ties keep the caller's order); reversed for
+/// uninstall. Families the file does not know keep their place.
+fn dependency_order(sel: &[String], deps: &std::collections::BTreeMap<String, Vec<String>>, reverse: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    fn visit(f: &str, sel: &[String], deps: &std::collections::BTreeMap<String, Vec<String>>, out: &mut Vec<String>, stack: &mut Vec<String>) {
+        if out.iter().any(|x| x == f) || stack.iter().any(|x| x == f) {
+            return;
+        }
+        stack.push(f.to_string());
+        for d in deps.get(f).into_iter().flatten() {
+            if d != f && sel.iter().any(|s| s == d) {
+                visit(d, sel, deps, out, stack);
+            }
+        }
+        stack.pop();
+        out.push(f.to_string());
+    }
+    let mut stack = Vec::new();
+    for f in sel {
+        visit(f, sel, deps, &mut out, &mut stack);
+    }
+    if reverse {
+        out.reverse();
+    }
+    out
 }
 
 /// The refusal of `aoex <verb> ao`.
@@ -359,6 +494,13 @@ fn estate_engine_args(card: &std::path::Path, family: &str, category: &str) -> V
 struct AoPlane {
     repos: std::path::PathBuf,
     card: std::path::PathBuf,
+}
+
+impl AoPlane {
+    /// family-deps.yaml beside the registry (`<ao>/specs/deploy/`).
+    fn family_deps(&self) -> std::path::PathBuf {
+        self.repos.with_file_name("specs").join("deploy").join("family-deps.yaml")
+    }
 }
 
 /// WHERE THE AO FAMILY IS: its installed subtree (`$AO_HOME/ao`, else an
@@ -435,19 +577,53 @@ fn parse_families(text: &str) -> Vec<String> {
 }
 
 fn print_estate_help(verb: &str) {
-    println!("usage: aoex {verb} <family> [category…]");
+    println!("usage: aoex {verb} <family>… [category…] | aoex {verb} --all [category…]   [--keep-going]");
     println!();
     println!("  Runs the ao family's `{verb}` card (specs/run/wf/base/{verb}.yaml) through the");
     println!("  workflow engine with FAMILY=<family>: the card calls the family's deploy driver");
     println!("  (`scripts/aoex.sh <family> {verb} <category…>`). The category (and any driver");
     println!("  options after it) default to `host`. The run is recorded like every engine run.");
     println!();
+    println!();
+    println!("  Several families run one card each, in dependency order (family-deps.yaml;");
+    println!("  reversed for uninstall), and stop at the first failure unless --keep-going;");
+    println!("  --all takes every installable family. Each family still brings its own");
+    println!("  closure (the driver's --install-deps, default true).");
+    println!();
     println!("  `aoex {verb} ao` is refused: {}", ao_refusal(verb));
 }
 
 #[cfg(test)]
 mod estate_tests {
-    use super::{estate_engine_args, parse_families, ESTATE_VERBS};
+    use super::{dependency_order, estate_engine_args, parse_families, parse_require_all, select_families, ESTATE_VERBS};
+
+    fn v(x: &[&str]) -> Vec<String> {
+        x.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn leading_families_then_the_category() {
+        let known = v(&["pacm", "prot", "wfen"]);
+        let s = select_families("install", &["prot", "ao-pacm", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pacm"]), v(&["host", "all"]), false));
+        let s = select_families("install", &["prot", "host"], &known).unwrap();
+        assert_eq!((s.families, s.category), (v(&["prot"]), v(&["host"])), "one family as before");
+        let s = select_families("install", &["--all", "--keep-going"], &known).unwrap();
+        assert_eq!((s.families, s.keep_going), (known.clone(), true));
+        assert!(select_families("install", &["--all", "prot"], &known).is_err());
+        assert!(select_families("install", &["ao"], &known).unwrap_err().contains("checkout"));
+        assert!(select_families("install", &["nosuch"], &known).unwrap_err().contains("not a family"));
+    }
+
+    #[test]
+    fn dependencies_first_and_reversed_for_uninstall() {
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pacm, prot, wfen]\n- family: pacm\n  require-all: [ao, pacm, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
+        assert_eq!(deps["prot"], v(&["ao", "pacm", "prot", "wfen"]));
+        let sel = v(&["prot", "pacm", "wfen"]);
+        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pacm", "prot"]));
+        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pacm", "wfen"]));
+        assert_eq!(dependency_order(&v(&["prot", "x"]), &deps, false), v(&["prot", "x"]), "unknown keeps its place");
+    }
 
     #[test]
     fn the_registry_names_the_installable_families() {
@@ -714,7 +890,11 @@ const ESTATE_MAN: &str = "Estate verb: run the ao family's card of this name\n\
      options after it default to host. The run is recorded like every\n\
      engine run. The family must be one of the fleet registry\n\
      (REPOS.toml); `ao` is refused \\(em the platform family is\n\
-     installed from its checkout: `scripts/aoex.sh <verb> ao`.";
+     installed from its checkout: `scripts/aoex.sh <verb> ao`.\n\
+     Several families (every leading word that names one) or \\-\\-all\n\
+     run one card each, in dependency order (family\\-deps.yaml;\n\
+     reversed for uninstall), stopping at the first failure unless\n\
+     \\-\\-keep\\-going; each family still brings its own closure.";
 
 /// `aoex gen-man --package aoex --out <dir>`: the dispatcher's OWN
 /// man page, from the same surface `--help` prints — the source stays
@@ -747,7 +927,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
          aoex keygen \\-\\-package <family> [args]\n\
          aoex <family> prvd [args...]\n\
-         aoex install|uninstall|update|verify <family> [category...]\n\
+         aoex install|uninstall|update|verify <family>... | --all [category...]\n\
          aoex \\-\\-version\n\
          .fi\n\
          .SH DESCRIPTION\n\
@@ -810,22 +990,22 @@ fn gen_own_man(args: &[&str]) -> u8 {
         ),
         (
             "install",
-            "aoex install <family> [category...]",
+            "aoex install <family>... | --all [category...] [--keep-going]",
             ESTATE_MAN,
         ),
         (
             "uninstall",
-            "aoex uninstall <family> [category...]",
+            "aoex uninstall <family>... | --all [category...] [--keep-going]",
             ESTATE_MAN,
         ),
         (
             "update",
-            "aoex update <family> [category...]",
+            "aoex update <family>... | --all [category...] [--keep-going]",
             ESTATE_MAN,
         ),
         (
             "verify",
-            "aoex verify <family> [category...]",
+            "aoex verify <family>... | --all [category...] [--keep-going]",
             ESTATE_MAN,
         ),
     ];
@@ -874,7 +1054,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
     println!("    aoex <family> <general-cmd> [args]      (family-scoped spelling of the same)");
     println!("    aoex <family> prvd [args]               (= aoex prvd <family> [args]: the family's providers)");
-    println!("    aoex install <family> [category…]       (estate: the ao card `install` for the family; default host)");
+    println!("    aoex install <family>… [category…]      (estate: the ao card `install` per family, dependency order; --all; default host)");
     println!("    aoex uninstall <family> [category…]     (estate: the ao card `uninstall`)");
     println!("    aoex update <family> [category…]        (estate: the ao card `update`)");
     println!("    aoex verify <family> [category…]        (estate: the ao card `verify`)");

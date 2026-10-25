@@ -35,6 +35,14 @@ you drive it.
   verb-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate verb (a
   test gates it, as it gates the prvd verbs).
+  **Several families in one call** (2026-10-25, replacing the retired
+  `aoex inst`): `aoex install pacm prot wfen [category…]` — every leading
+  word that names a family is one, the rest is the category — or
+  `aoex install --all`; one card per family in dependency order
+  (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
+  failure unless `--keep-going`, with a summary line (ok / failed / not
+  run). Each family still brings its own closure (the driver's
+  `--install-deps`, default true).
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s

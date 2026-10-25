@@ -620,6 +620,35 @@ fn the_estate_verb_runs_the_ao_card_through_the_engine() {
 }
 
 #[test]
+fn several_families_run_in_dependency_order_and_uninstall_reverses() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    fs::write(
+        home.join("ao/REPOS.toml"),
+        "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n[repo.ao-pacm]\noffering = \"product\"\n",
+    )
+    .unwrap();
+    fs::create_dir_all(home.join("ao/specs/deploy")).unwrap();
+    fs::write(
+        home.join("ao/specs/deploy/family-deps.yaml"),
+        "families:\n- family: prot\n  require-all: [ao, pacm, prot]\n- family: pacm\n  require-all: [ao, pacm]\n",
+    )
+    .unwrap();
+    let fams = |out: &std::process::Output| -> Vec<String> {
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|l| l.split("FAMILY=").nth(1).map(|r| r.split_whitespace().next().unwrap_or("").to_string()))
+            .collect()
+    };
+    let a = run_estate(&["install", "prot", "pacm", "host"], &plugins, &home);
+    assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
+    assert_eq!(fams(&a), ["pacm", "prot"], "pacm first: prot requires it");
+    assert!(String::from_utf8_lossy(&a.stderr).contains("2 families — ok: pacm prot"));
+    let b = run_estate(&["uninstall", "--all"], &plugins, &home);
+    assert_eq!(fams(&b), ["prot", "pacm"], "reversed");
+}
+
+#[test]
 fn the_estate_verb_refuses_ao_and_unknown_families() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());

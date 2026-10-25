@@ -3,7 +3,7 @@
 aoex\-verify \- verify (aoex estate verb)
 .SH SYNOPSIS
 .nf
-aoex verify <family> [category...]
+aoex verify <family>... | --all [category...] [--keep-going]
 .fi
 .SH DESCRIPTION
 Estate verb: run the ao family's card of this name
@@ -15,5 +15,9 @@ options after it default to host. The run is recorded like every
 engine run. The family must be one of the fleet registry
 (REPOS.toml); `ao` is refused \(em the platform family is
 installed from its checkout: `scripts/aoex.sh <verb> ao`.
+Several families (every leading word that names one) or \-\-all
+run one card each, in dependency order (family\-deps.yaml;
+reversed for uninstall), stopping at the first failure unless
+\-\-keep\-going; each family still brings its own closure.
 .SH SEE ALSO
 aoex(1).
