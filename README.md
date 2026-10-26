@@ -4,7 +4,7 @@
 is a kubectl-style dispatcher — it resolves the verb to an `aoex-<verb>`
 plugin binary and execs it with the remaining args passed through
 verbatim. It carries **zero product dependencies**: the verbs (`obsv`,
-`wfen`, `pacm`, `disc`, `extr`, …) are separate binaries discovered on disk,
+`wfen`, `pkmg`, `disc`, `extr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoex` is how
 you drive it.
@@ -36,7 +36,7 @@ you drive it.
   family, ao included. No family may be named like an estate verb (a
   test gates it, as it gates the prvd verbs).
   **Several families in one call** (2026-10-25; it replaces the
-  installer family, retired and removed the same day): `aoex install pacm prot wfen [category…]` — every leading
+  installer family, retired and removed the same day): `aoex install pkmg prot wfen [category…]` — every leading
   word that names a family is one, the rest is the category — or
   `aoex install --all`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first

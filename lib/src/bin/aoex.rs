@@ -284,7 +284,7 @@ const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify"];
 /// the driver's (`--install-deps`, default true).
 fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let Some(&first) = args.first() else {
-        eprintln!("aoex {verb}: which family? — `aoex {verb} <family>… [category…]` (e.g. `aoex {verb} prot host`, `aoex {verb} pacm prot`, `aoex {verb} --all`)");
+        eprintln!("aoex {verb}: which family? — `aoex {verb} <family>… [category…]` (e.g. `aoex {verb} prot host`, `aoex {verb} pkmg prot`, `aoex {verb} --all`)");
         return EXIT_USAGE;
     };
     if first == "-h" || first == "--help" || first == "help" {
@@ -603,9 +603,9 @@ mod estate_tests {
 
     #[test]
     fn leading_families_then_the_category() {
-        let known = v(&["pacm", "prot", "wfen"]);
-        let s = select_families("install", &["prot", "ao-pacm", "host", "all"], &known).unwrap();
-        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pacm"]), v(&["host", "all"]), false));
+        let known = v(&["pkmg", "prot", "wfen"]);
+        let s = select_families("install", &["prot", "ao-pkmg", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
         let s = select_families("install", &["prot", "host"], &known).unwrap();
         assert_eq!((s.families, s.category), (v(&["prot"]), v(&["host"])), "one family as before");
         let s = select_families("install", &["--all", "--keep-going"], &known).unwrap();
@@ -617,11 +617,11 @@ mod estate_tests {
 
     #[test]
     fn dependencies_first_and_reversed_for_uninstall() {
-        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pacm, prot, wfen]\n- family: pacm\n  require-all: [ao, pacm, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
-        assert_eq!(deps["prot"], v(&["ao", "pacm", "prot", "wfen"]));
-        let sel = v(&["prot", "pacm", "wfen"]);
-        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pacm", "prot"]));
-        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pacm", "wfen"]));
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot, wfen]\n- family: pkmg\n  require-all: [ao, pkmg, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
+        assert_eq!(deps["prot"], v(&["ao", "pkmg", "prot", "wfen"]));
+        let sel = v(&["prot", "pkmg", "wfen"]);
+        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pkmg", "prot"]));
+        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pkmg", "wfen"]));
         assert_eq!(dependency_order(&v(&["prot", "x"]), &deps, false), v(&["prot", "x"]), "unknown keeps its place");
     }
 
@@ -629,8 +629,8 @@ mod estate_tests {
     fn the_registry_names_the_installable_families() {
         let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
-                 [repo.ao-pacm]\nposition = [\"product\"]\n[other]\nretired = true\n";
-        assert_eq!(parse_families(t), ["pacm", "prot"]);
+                 [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n";
+        assert_eq!(parse_families(t), ["pkmg", "prot"]);
     }
 
     #[test]
@@ -785,12 +785,12 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     let Some(package) = package else {
         eprintln!(
             "aoex {verb}: --package <family> is required in this general \
-             form (e.g. `aoex {verb} --package pacm`) — or name the \
-             family as the command word: `aoex pacm {verb} …`"
+             form (e.g. `aoex {verb} --package pkmg`) — or name the \
+             family as the command word: `aoex pkmg {verb} …`"
         );
         return EXIT_USAGE;
     };
-    // Accept the repo spelling (`ao-pacm`) as well as the family code.
+    // Accept the repo spelling (`ao-pkmg`) as well as the family code.
     let family = package.strip_prefix("ao-").unwrap_or(package);
 
     let env = Env::from_process();

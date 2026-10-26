@@ -625,13 +625,13 @@ fn several_families_run_in_dependency_order_and_uninstall_reverses() {
     let (plugins, home) = estate_plane(tmp.path());
     fs::write(
         home.join("ao/REPOS.toml"),
-        "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n[repo.ao-pacm]\noffering = \"product\"\n",
+        "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n[repo.ao-pkmg]\noffering = \"product\"\n",
     )
     .unwrap();
     fs::create_dir_all(home.join("ao/specs/deploy")).unwrap();
     fs::write(
         home.join("ao/specs/deploy/family-deps.yaml"),
-        "families:\n- family: prot\n  require-all: [ao, pacm, prot]\n- family: pacm\n  require-all: [ao, pacm]\n",
+        "families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n- family: pkmg\n  require-all: [ao, pkmg]\n",
     )
     .unwrap();
     let fams = |out: &std::process::Output| -> Vec<String> {
@@ -640,12 +640,12 @@ fn several_families_run_in_dependency_order_and_uninstall_reverses() {
             .filter_map(|l| l.split("FAMILY=").nth(1).map(|r| r.split_whitespace().next().unwrap_or("").to_string()))
             .collect()
     };
-    let a = run_estate(&["install", "prot", "pacm", "host"], &plugins, &home);
+    let a = run_estate(&["install", "prot", "pkmg", "host"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
-    assert_eq!(fams(&a), ["pacm", "prot"], "pacm first: prot requires it");
-    assert!(String::from_utf8_lossy(&a.stderr).contains("2 families — ok: pacm prot"));
+    assert_eq!(fams(&a), ["pkmg", "prot"], "pkmg first: prot requires it");
+    assert!(String::from_utf8_lossy(&a.stderr).contains("2 families — ok: pkmg prot"));
     let b = run_estate(&["uninstall", "--all"], &plugins, &home);
-    assert_eq!(fams(&b), ["prot", "pacm"], "reversed");
+    assert_eq!(fams(&b), ["prot", "pkmg"], "reversed");
 }
 
 #[test]
