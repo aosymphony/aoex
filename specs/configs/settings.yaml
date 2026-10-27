@@ -1,23 +1,16 @@
 # THE SETTINGS CATALOGUE of the family aoex — the format is the fleet's
 # (owned by ao-cfgs, `cfgs-lib`; described in ao-cfgs docs/md/
 # configuration.md). `aoex cfgs help aoex` shows it; `aoex cfgs set <key>
-# <value>` changes a setting in the file it lives in; the fgui Configs
+# <value>` changes a setting in the file it lives in; the fgui Configuration
 # window lists it with every family's. (2026-10-21)
 #
 # aoex.runs.wl-launch lives in `$AO_HOME/config/aoex/runs.env` (store env-file;
 # a value in the process environment wins). The rule it feeds is wfen's
 # (ao-wfen docs/md/architecture.md, "the control of a run").
 family: aoex
-sections:
-  - id: runs
-    title: runs
-    help: >-
-      How this family's runs reach the workload engine wlen — every step of
-      every run is under its resource management, by its resident scheduler
-      (daemon) or by a wlen spawned per step.
 settings:
   - key: aoex.runs.wl-launch
-    section: runs
+    group: runs
     scope: estate
     store: env-file
     file: config/aoex/runs.env
@@ -49,7 +42,7 @@ settings:
       - { value: spawn, gives: "aoex's steps always spawn wlen, never wait for the resident scheduler" }
     applies: [next-command, "restart:ao-wfen.service"]
   - key: aoex.runs.wl-fast
-    section: runs
+    group: runs
     scope: estate
     store: env-file
     file: config/aoex/runs.env
