@@ -205,6 +205,16 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return estate_verb(args[0], &args[1..], elapsed, started);
     }
 
+    // THE TRANSLATE COMMAND of the platform family (user 2026-10-26: "put
+    // all translation work into a translate command of ao which could be
+    // run on demand for different languages and options"): ao's verbs are
+    // top-level, so it is `aoex translate …` — the ao driver's verb
+    // (`scripts/aoex.sh ao translate …`), which runs a real run (`--yes`)
+    // through the workflow engine with the card ao/translate.
+    if args[0] == AO_TRANSLATE {
+        return translate_verb(&args[1..], elapsed, started);
+    }
+
     // D17 — BOTH PROVIDER FORMS (user-ruled 2026-10-19: "aoex prvd <family>
     // or aoex <family> prvd should both be supported"): `aoex <family> prvd
     // …` is `aoex prvd <family> …` — one rule here, no `prvd` subcommand in
@@ -468,6 +478,61 @@ fn dependency_order(sel: &[String], deps: &std::collections::BTreeMap<String, Ve
     out
 }
 
+/// The ao family's translate command word.
+const AO_TRANSLATE: &str = "translate";
+
+/// `aoex translate [options]` → the ao plane's driver `scripts/aoex.sh ao
+/// translate [options]` (the plane: `$AO_HOME/ao`, an `ao/` above this
+/// binary, or the checkout `$AO_FLEET_ROOT/ao-ao` — the first that carries
+/// the card `translate`).
+fn translate_verb(args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    let ao = match ao_plane(AO_TRANSLATE) {
+        Ok(a) => a,
+        Err(m) => {
+            eprintln!("aoex translate: {m}");
+            return EXIT_USAGE;
+        }
+    };
+    let driver = translate_driver(&ao);
+    if !driver.is_file() {
+        eprintln!("aoex translate: the ao driver {} is missing — reinstall the platform family", driver.display());
+        return EXIT_USAGE;
+    }
+    // the driver acts for the ao repo it lives in, wherever the caller stands
+    let repo = driver.parent().and_then(|d| d.parent()).map(|d| d.to_path_buf()).unwrap_or_default();
+    let status = Command::new("bash")
+        .arg(&driver)
+        .args(translate_driver_args(args))
+        .env("AO_REPO_ROOT", &repo)
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status();
+    let code = match status {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoex translate: failed to exec {}: {e}", driver.display());
+            1
+        }
+    };
+    if elapsed {
+        eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+    }
+    code
+}
+
+/// The ao driver beside the plane's registry: `<ao>/scripts/aoex.sh`.
+fn translate_driver(ao: &AoPlane) -> std::path::PathBuf {
+    ao.repos.with_file_name("scripts").join("aoex.sh")
+}
+
+/// The driver's command line: `ao translate <the caller's options>`.
+fn translate_driver_args(args: &[&str]) -> Vec<String> {
+    let mut v = vec!["ao".to_string(), AO_TRANSLATE.to_string()];
+    v.extend(args.iter().map(|a| a.to_string()));
+    v
+}
+
 /// The refusal of `aoex <verb> ao`.
 fn ao_refusal(verb: &str) -> String {
     format!(
@@ -631,6 +696,17 @@ mod estate_tests {
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
                  [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n";
         assert_eq!(parse_families(t), ["pkmg", "prot"]);
+    }
+
+    #[test]
+    fn translate_goes_to_the_ao_driver() {
+        let ao = super::AoPlane { repos: "/a/ao/REPOS.toml".into(), card: "/a/ao/specs/run/wf/base/translate.yaml".into() };
+        assert_eq!(super::translate_driver(&ao), std::path::PathBuf::from("/a/ao/scripts/aoex.sh"));
+        assert_eq!(super::translate_driver_args(&["--estimate", "--set", "all"]), ["ao", "translate", "--estimate", "--set", "all"]);
+        // no family may be named like the ao command word
+        for p in aoex::WELL_KNOWN_PLUGINS {
+            assert_ne!(p.short, super::AO_TRANSLATE, "family {} equals ao's translate command", p.short);
+        }
     }
 
     #[test]
@@ -958,7 +1034,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 8] = [
+    let verbs: [(&str, &str, &str); 9] = [
         (
             "plugin",
             "aoex plugin list\naoex plugin path <name>",
@@ -1008,6 +1084,25 @@ fn gen_own_man(args: &[&str]) -> u8 {
             "aoex verify <family>... | --all [category...] [--keep-going]",
             ESTATE_MAN,
         ),
+        (
+            "translate",
+            "aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]\n\
+             \x20              [--lang CODE,...|--set NAME] [--engine claude|deepl]\n\
+             \x20              [--estimate|--dry-run|--yes] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]\n\
+             \x20              [--rules [--rule NAME]] [--status] [--review]\n\
+             aoex translate --patent <family|general> --office de|ep|us [--estimate|--dry-run|--yes]",
+            "The platform family's TRANSLATE command: all translation work of the\n\
+             fleet, on demand \\(em the runtime messages, the GUI texts and the\n\
+             documents into any language (a code, or a set of\n\
+             language-sets.yaml), by claude or deepl. \\-\\-estimate prints the\n\
+             cost per kind, language and engine and sends nothing; without\n\
+             \\-\\-yes a run stops after the estimate. A real run goes through\n\
+             the workflow engine (the ao card `translate`) and appends its cost\n\
+             to $AO_DATA/lang/costs.jsonl. \\-\\-rules applies the translation\n\
+             rules of the message catalogue window; \\-\\-status shows per kind\n\
+             and language what is missing, machine-translated, reviewed and\n\
+             approved. Patents only with \\-\\-patent, never in all.",
+        ),
     ];
     let mut count = 0usize;
     if let Err(e) = std::fs::create_dir_all(out)
@@ -1019,7 +1114,13 @@ fn gen_own_man(args: &[&str]) -> u8 {
     count += 1;
     for (verb, synopsis, desc) in verbs {
         let title = format!("AOEX-{}", verb.to_uppercase());
-        let kind = if ESTATE_VERBS.contains(&verb) { "aoex estate verb" } else { "aoex general command" };
+        let kind = if ESTATE_VERBS.contains(&verb) {
+            "aoex estate verb"
+        } else if verb == AO_TRANSLATE {
+            "the ao family's command"
+        } else {
+            "aoex general command"
+        };
         let page = format!(
             ".TH {title} 1 \"\" \"aoex {}\" \"AO Platform\"\n\
              .SH NAME\n\
@@ -1059,6 +1160,8 @@ fn print_help_text(env: &Env) {
     println!("    aoex update <family> [category…]        (estate: the ao card `update`)");
     println!("    aoex verify <family> [category…]        (estate: the ao card `verify`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
+    println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
+    println!("                                            --estimate|--dry-run|--yes, --rules, --status; a --yes run is recorded)");
     println!("    aoex --version");
     println!();
     println!("PLUGINS:");
