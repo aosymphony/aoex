@@ -212,7 +212,7 @@ commands:
         value: FAMILY
       page:
         help: Only this document (docs kind)
-        value: STEM
+        value: PAGE
       lang:
         help: Target language codes (comma-separated)
         value: CODE
@@ -221,7 +221,7 @@ commands:
         value: NAME
       engine:
         help: The translation engine
-        value: ENGINE
+        value: TRANSLATION_ENGINE
         possible_values: [claude, deepl]
       estimate:
         help: Print the cost per kind, language and engine; send nothing
@@ -231,10 +231,10 @@ commands:
         help: Run after the estimate (a real run, recorded by the engine)
       budget-chars:
         help: Stop once this many characters were sent
-        value: N
+        value: BUDGET_CHARS
       out-dir:
-        help: Where the translations go
-        value: auto|checkout|overlay|DIR
+        help: Where the translations go (auto, checkout, overlay or a directory)
+        value: TRANSLATION_OUT
       rules:
         help: Apply the translation rules of the message catalogue window
       rule:
@@ -245,8 +245,9 @@ commands:
       review:
         help: The review pass
       patent:
-        help: A patent's office versions (never part of all)
-        value: FAMILY|general
+        help: A patent's office versions — a family or general (never part of all)
+        value: PATENT
       office:
         help: The patent office (with --patent)
-        value: de|ep|us
+        value: OFFICE
+        possible_values: [de, ep, us]
