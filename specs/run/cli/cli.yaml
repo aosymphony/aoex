@@ -185,3 +185,68 @@ commands:
       required: true
     - name: category
       required: false
+  translate:
+    about: Translate the fleet's texts (the ao card `translate`)
+    about_long: |-
+      The platform family's TRANSLATE command: all translation work of
+      the fleet, on demand — the runtime messages, the GUI texts and
+      the documents into any language (a code, or a set of
+      language-sets.yaml), by claude or deepl. aoex hands the call to
+      the ao driver (`scripts/aoex.sh ao translate …` of the plane:
+      $AO_HOME/ao, an `ao/` above this binary, or the checkout
+      $AO_FLEET_ROOT/ao-ao). `--estimate` prints the cost per kind,
+      language and engine and sends nothing; without `--yes` a run
+      stops after the estimate. A real run goes through the workflow
+      engine (the ao card `translate`) and appends its cost to
+      $AO_DATA/lang/costs.jsonl. `--rules` applies the translation
+      rules of the message catalogue window; `--status` shows per kind
+      and language what is missing, machine-translated, reviewed and
+      approved. Patents only with `--patent`, never in `all`.
+    parameters:
+      kind:
+        help: What to translate (comma-separated)
+        value: KIND
+        possible_values: [messages, gui, docs, all]
+      family:
+        help: Only this family's texts
+        value: FAMILY
+      page:
+        help: Only this document (docs kind)
+        value: STEM
+      lang:
+        help: Target language codes (comma-separated)
+        value: CODE
+      set:
+        help: A language set of language-sets.yaml (e.g. all)
+        value: NAME
+      engine:
+        help: The translation engine
+        value: ENGINE
+        possible_values: [claude, deepl]
+      estimate:
+        help: Print the cost per kind, language and engine; send nothing
+      dry-run:
+        help: Show what would be translated; send nothing
+      'yes':
+        help: Run after the estimate (a real run, recorded by the engine)
+      budget-chars:
+        help: Stop once this many characters were sent
+        value: N
+      out-dir:
+        help: Where the translations go
+        value: auto|checkout|overlay|DIR
+      rules:
+        help: Apply the translation rules of the message catalogue window
+      rule:
+        help: Only this rule (with --rules)
+        value: NAME
+      status:
+        help: Per kind and language what is missing, machine-translated, reviewed, approved
+      review:
+        help: The review pass
+      patent:
+        help: A patent's office versions (never part of all)
+        value: FAMILY|general
+      office:
+        help: The patent office (with --patent)
+        value: de|ep|us

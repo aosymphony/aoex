@@ -1,0 +1,25 @@
+.TH AOEX-TRANSLATE 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-translate \- translate (the ao family's command)
+.SH SYNOPSIS
+.nf
+aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]
+               [--lang CODE,...|--set NAME] [--engine claude|deepl]
+               [--estimate|--dry-run|--yes] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]
+               [--rules [--rule NAME]] [--status] [--review]
+aoex translate --patent <family|general> --office de|ep|us [--estimate|--dry-run|--yes]
+.fi
+.SH DESCRIPTION
+The platform family's TRANSLATE command: all translation work of the
+fleet, on demand \(em the runtime messages, the GUI texts and the
+documents into any language (a code, or a set of
+language-sets.yaml), by claude or deepl. \-\-estimate prints the
+cost per kind, language and engine and sends nothing; without
+\-\-yes a run stops after the estimate. A real run goes through
+the workflow engine (the ao card `translate`) and appends its cost
+to $AO_DATA/lang/costs.jsonl. \-\-rules applies the translation
+rules of the message catalogue window; \-\-status shows per kind
+and language what is missing, machine-translated, reviewed and
+approved. Patents only with \-\-patent, never in all.
+.SH SEE ALSO
+aoex(1).
