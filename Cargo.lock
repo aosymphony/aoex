@@ -85,7 +85,6 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "base-cli-common"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.73#bc8e9cc46c04503474ab22d2acff4b21c10feabb"
 dependencies = [
  "base-registry",
  "clap",
@@ -99,7 +98,6 @@ dependencies = [
 [[package]]
 name = "base-registry"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ao-base.git?tag=v1.0.73#bc8e9cc46c04503474ab22d2acff4b21c10feabb"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -391,7 +389,6 @@ checksum = "6b947ae49db0d222b1dbc6b113ce7248a3fc3a6ca21b696717bfc000ba4484d8"
 [[package]]
 name = "msgh-lib"
 version = "0.1.0"
-source = "git+https://github.com/bs2910/ao-msgh.git?tag=v1.0.73#ed404222e85e527052c5b90116964e5f90d22ecf"
 dependencies = [
  "chrono",
  "serde",
