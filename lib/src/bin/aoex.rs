@@ -755,7 +755,7 @@ mod estate_tests {
 /// `prvd` is a family id or one of these, so no family may be named like one.
 const PRVD_VERBS: &[&str] = &[
     "help", "list", "show", "check", "connections", "points", "catalogue", "share", "unshare", "install",
-    "uninstall", "describe", "invoke", "status", "cancel", "logs",
+    "uninstall", "describe", "invoke", "status", "cancel", "logs", "secret",
 ];
 
 /// D17: `aoex <family> prvd [args…]` → `aoex prvd <family> [args…]`
