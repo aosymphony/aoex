@@ -17,11 +17,11 @@ you drive it.
   list` shows discovered + well-known verbs; `aoex plugin path <verb>`
   prints the resolved binary. Agent mode (JSON help/output) is
   auto-detected via the shared `base-cli-common` conventions. The
-  provider form (D17, user-ruled 2026-10-19): `aoex <family> prvd …` is
+  provider form (D17): `aoex <family> prvd …` is
   rewritten to `aoex-prvd <family> …` before dispatch — the family's
   providers, one implementation (`aoex-prvd`); a family named like a
   prvd verb (`list`, `check`, …) is refused.
-- **Estate verbs** (user-ruled 2026-10-20) — `aoex install <family>
+- **Estate verbs** — `aoex install <family>
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the ao family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/ao`, else
@@ -35,8 +35,7 @@ you drive it.
   verb-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate verb (a
   test gates it, as it gates the prvd verbs).
-  **Several families in one call** (2026-10-25; it replaces the
-  installer family, retired and removed the same day): `aoex install pkmg prot wfen [category…]` — every leading
+  **Several families in one call**: `aoex install pkmg prot wfen [category…]` — every leading
   word that names a family is one, the rest is the category — or
   `aoex install --all`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
@@ -117,5 +116,5 @@ HOW the Rust graph above is wired mechanically: `ao-aoex` resolves
 `base-cli-common` from `ao-base` by git tag; a gitignored
 `.cargo/config.toml` `[patch]` redirects it at the working
 `../ao-base` checkout for co-development (standalone clones fetch the
-tag). Split out of `ao-base` on 2026-06-06 so the executor is its own
-repo rather than a binary buried in a Library.
+tag). The executor is its own repo rather than a binary buried in a
+Library.
