@@ -1194,7 +1194,7 @@ fn print_help_text(env: &Env) {
 /// Plugins' own `--help-json` output is NOT recursively fetched
 /// here (that would launch a subprocess per plugin per help call,
 /// which is unnecessarily expensive); agents can follow up with
-/// `AI_AGENT=1 aoex <plugin> --help` to get each plugin's schema.
+/// `aoex <plugin> --help --output json` to get each plugin's schema.
 fn print_help_json(env: &Env) {
     let plugins: Vec<serde_json::Value> = list_plugins(env)
         .into_iter()
