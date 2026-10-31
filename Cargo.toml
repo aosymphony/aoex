@@ -1,8 +1,9 @@
 # Standalone workspace for ao-aoex — the AO family executor (`aoex`).
 # Split out of ao-base 2026-06-06 so the executor (the spine that
 # dispatches every `aoex <verb>`) is its own repo, not buried in a
-# Library. One member crate (api/); the only cross-repo edge is → ao-base
-# (base-cli-common, for the shared agent-mode / JSON-help CLI conventions).
+# Library. One member crate (api/); cross-repo edges → ao-base
+# (base-cli-common, the shared agent-mode / JSON-help CLI conventions) and
+# → ao-user (user-lib, the command-line session file).
 [workspace]
 resolver = "2"
 members = ["lib"]
