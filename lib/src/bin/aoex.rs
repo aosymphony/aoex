@@ -594,8 +594,10 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
 /// THE FLEET'S FAMILIES, from the fleet registry (ao-ao/REPOS.toml, which
 /// the ao install ships as `$AO_HOME/ao/REPOS.toml`): every `[repo.ao-<id>]`
 /// that is neither retired nor embedded (an embedded substrate is compiled
-/// into others and never installed), and not ao itself (the platform family,
-/// installed from its checkout).
+/// into others and never installed) nor fleet tooling (`fleet-tooling =
+/// true`, 2026-10-31: ghub-mirr, the GitHub mirror — outside the classes, no
+/// family), and not ao itself (the platform family, installed from its
+/// checkout).
 fn known_families(repos: &std::path::Path) -> Vec<String> {
     let text = std::fs::read_to_string(repos).unwrap_or_default();
     parse_families(&text)
@@ -624,7 +626,10 @@ fn parse_families(text: &str) -> Vec<String> {
         let Some((_, excluded)) = cur.as_mut() else { continue };
         let Some((k, v)) = l.split_once('=') else { continue };
         let (k, v) = (k.trim(), v.trim());
-        if (k == "retired" && v == "true") || (k == "position" && v.contains("\"embedded\"")) {
+        if (k == "retired" && v == "true")
+            || (k == "fleet-tooling" && v == "true")
+            || (k == "position" && v.contains("\"embedded\""))
+        {
             *excluded = true;
         }
     }
@@ -687,8 +692,10 @@ mod estate_tests {
     fn the_registry_names_the_installable_families() {
         let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
-                 [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n";
-        assert_eq!(parse_families(t), ["pkmg", "prot"]);
+                 [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n\
+                 [repo.ao-ghub-mirr]\nfleet-tooling = true\n[repo.ao-parq]\noffering = \"utility\"\n";
+        // fleet tooling is no family; a utility is installable like any other
+        assert_eq!(parse_families(t), ["parq", "pkmg", "prot"]);
     }
 
     #[test]
