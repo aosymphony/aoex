@@ -77,7 +77,7 @@ fn load_estate_config() {
 
 /// THE CALLER'S COMMAND-LINE SESSION. `aoex user login` keeps the session
 /// in ao-user's session file — `AO_SESSION_FILE`, else
-/// `$AO_HOME/config/user/session`, mode 0600; the location, and the
+/// `~/.ao/session` (per person), mode 0600; the location, and the
 /// one-time move of a session an older release kept in
 /// `~/.config/ao/session`, are ao-user's (`user_lib::read_session_file`).
 /// When the environment carries no AO_SESSION, the dispatcher hands the
