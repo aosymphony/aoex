@@ -51,6 +51,9 @@ fn run_aoex(
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    // no on-demand install from a test of something else (it would ask the
+    // install module of whatever aoex-ao is next to the binary)
+    cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     // assert_cmd-style tests capture stdout via a pipe, which AO's
     // agent-mode auto-detection reads as "piped → agent mode → JSON".
     // Our existing text-help assertions expect the prose form, so
@@ -265,6 +268,9 @@ fn run_aoex_at(
     let mut cmd = Command::new(aoex_path);
     cmd.args(args);
     cmd.env_clear();
+    // no on-demand install from a test of something else (it would ask the
+    // install module of whatever aoex-ao is next to the binary)
+    cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AO_MODE", "human");
     if let Some(p) = plugin_dir {
         cmd.env("AO_PLUGIN_DIR", p);
@@ -344,6 +350,9 @@ fn run_aoex_agent(
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    // no on-demand install from a test of something else (it would ask the
+    // install module of whatever aoex-ao is next to the binary)
+    cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
     if let Some(p) = plugin_dir {
         cmd.env("AO_PLUGIN_DIR", p);
@@ -494,6 +503,9 @@ fn dispatcher_can_invoke_real_aoex_obsv() {
     let mut cmd = Command::new(aoex_bin());
     cmd.args(["obsv", "--help"]);
     cmd.env_clear();
+    // no on-demand install from a test of something else (it would ask the
+    // install module of whatever aoex-ao is next to the binary)
+    cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
     cmd.env("AO_PLUGIN_DIR", tmp.path());
     let out = cmd.output().expect("spawn");
@@ -526,6 +538,9 @@ fn dispatcher_can_invoke_real_aoex_mftr() {
     let mut cmd = Command::new(aoex_bin());
     cmd.args(["mftr", "--help"]);
     cmd.env_clear();
+    // no on-demand install from a test of something else (it would ask the
+    // install module of whatever aoex-ao is next to the binary)
+    cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
     cmd.env("AO_PLUGIN_DIR", tmp.path());
     let out = cmd.output().expect("spawn");
@@ -577,6 +592,9 @@ fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Ou
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    // no on-demand install from a test of something else (it would ask the
+    // install module of whatever aoex-ao is next to the binary)
+    cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AO_MODE", "human");
     cmd.env("AO_PLUGIN_DIR", plugins);
     cmd.env("AO_HOME", ao_home);
@@ -600,7 +618,78 @@ fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
     .unwrap();
     write_plugin(&plugins.join("aoex-wfen"), "wfen", 0);
     write_plugin(&plugins.join("aoex-prot"), "prot", 0);
+    // the install gate admits (a stand-in for the install module)
+    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\nexit 0\n");
     (plugins, home)
+}
+
+fn write_script(path: &Path, body: &str) {
+    fs::write(path, body).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// ON-DEMAND INSTALL (2026-10-31): a family with no command is handed to the
+/// install module (`aoex-ao install on-demand <family>`); on 0 the command
+/// runs, unchanged; on 3 the call stops with 3; on 127 it is "plugin not found".
+fn run_plain(args: &[&str], plugins: &Path) -> std::process::Output {
+    let mut cmd = Command::new(aoex_bin());
+    cmd.args(args);
+    cmd.env_clear();
+    cmd.env("AO_MODE", "human");
+    cmd.env("AO_PLUGIN_DIR", plugins);
+    cmd.env("AO_HOME", plugins.join("no-home"));
+    spawn_retrying(&mut cmd)
+}
+
+#[test]
+fn a_family_not_installed_is_installed_on_demand_and_the_call_goes_on() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    // the module "installs" prot by writing its command, which echoes its args
+    write_script(
+        &plugins.join("aoex-ao"),
+        &format!(
+            "#!/bin/sh\n[ \"$1 $2\" = \"install on-demand\" ] || exit 9\ncase \"$3\" in\n prot) printf '#!/bin/sh\\necho prot-ran \"$@\"\\n' > {p}/aoex-prot; chmod +x {p}/aoex-prot; exit 0 ;;\n eamp) echo refused >&2; exit 3 ;;\n *) exit 127 ;;\nesac\n",
+            p = plugins.display()
+        ),
+    );
+    let a = run_plain(&["prot", "--help", "x"], &plugins);
+    assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "prot-ran --help x", "the command line is unchanged");
+    let b = run_plain(&["eamp", "list"], &plugins);
+    assert_eq!(b.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&b.stderr).contains("refused"));
+    let c = run_plain(&["nosuch"], &plugins);
+    assert_eq!(c.status.code(), Some(127));
+    assert!(String::from_utf8_lossy(&c.stderr).contains("plugin not found: aoex-nosuch"));
+}
+
+#[test]
+fn the_install_gate_refuses_before_the_engine_runs() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"install admit --quiet\" ] && echo \"refused $4\" >&2 && exit 3\nexit 9\n");
+    let a = run_estate(&["install", "prot"], &plugins, &home);
+    assert_eq!(a.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&a.stderr).contains("refused prot"));
+    assert!(a.stdout.is_empty(), "the engine is not called");
+}
+
+#[test]
+fn families_and_licence_reach_the_install_module() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"module $*\"\n");
+    let a = run_plain(&["families", "available", "--class", "suite"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "module families available --class suite");
+    let b = run_plain(&["licence", "show"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "module licence show");
 }
 
 #[test]

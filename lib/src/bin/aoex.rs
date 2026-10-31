@@ -198,6 +198,14 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return estate_verb(args[0], &args[1..], elapsed, started);
     }
 
+    // THE INSTALL MODULE'S OWN WORDS (2026-10-31): `aoex families …` (what
+    // can be installed, by class and purpose; what is installed) and `aoex
+    // licence …` (the edition's licence) are the install module's commands —
+    // today family ao's (`aoex-ao families|licence …`), later dvop's.
+    if INSTALL_WORDS.contains(&args[0]) {
+        return install_module_word(args[0], &args[1..], elapsed, started);
+    }
+
     // THE TRANSLATE COMMAND of the platform family (user 2026-10-26: "put
     // all translation work into a translate command of ao which could be
     // run on demand for different languages and options"): ao's verbs are
@@ -230,14 +238,32 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let plugin_args = &args[1..];
 
     let env = Env::from_process();
-    let Some(resolved) = resolve(&env, plugin_name) else {
-        eprintln!(
-            "aoex: plugin not found: aoex-{plugin_name}\n\
-             searched: ${envvar} (unset or no match), {install}, $PATH",
-            envvar = aoex::AO_PLUGIN_DIR_ENV,
-            install = env.effective_install_dir().display(),
-        );
-        return EXIT_PLUGIN_NOT_FOUND;
+    // ON-DEMAND INSTALL (user-ruled 2026-10-31: "if, for example, prot is
+    // selected and a command is run, then an installation can take place"):
+    // a family not installed is handed to the install module, which installs
+    // it and its closure when the edition, the licence and the setting
+    // ao.install.on-demand allow — then the call goes on unchanged.
+    let resolved = match resolve(&env, plugin_name) {
+        Some(r) => r,
+        None => match on_demand(&env, plugin_name) {
+            OnDemand::Installed => match resolve(&Env::from_process(), plugin_name) {
+                Some(r) => r,
+                None => {
+                    eprintln!("aoex: {plugin_name} was installed, but aoex-{plugin_name} is still not found");
+                    return EXIT_PLUGIN_NOT_FOUND;
+                }
+            },
+            OnDemand::Stop(code) => return code,
+            OnDemand::NotAFamily => {
+                eprintln!(
+                    "aoex: plugin not found: aoex-{plugin_name}\n\
+                     searched: ${envvar} (unset or no match), {install}, $PATH",
+                    envvar = aoex::AO_PLUGIN_DIR_ENV,
+                    install = env.effective_install_dir().display(),
+                );
+                return EXIT_PLUGIN_NOT_FOUND;
+            }
+        },
     };
 
     let status = Command::new(&resolved.path)
@@ -263,6 +289,88 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
+}
+
+/// THE FAMILY THAT OWNS INSTALLING — its command `aoex-<owner>` carries the
+/// install module (ao-ao lib/install): the gate, on-demand install, `families`
+/// and `licence`. Today the platform family; the devops family (dvop) later —
+/// this one word moves.
+const INSTALL_OWNER: &str = "ao";
+
+/// The install module's top-level words (no family may be named like one).
+const INSTALL_WORDS: &[&str] = &["families", "licence"];
+
+/// Exit code of a refused install (the module's).
+const EXIT_REFUSED: u8 = 3;
+
+fn install_module(env: &Env) -> Option<aoex::Resolved> {
+    resolve(env, INSTALL_OWNER)
+}
+
+/// `aoex families|licence …` → `aoex-<owner> families|licence …`.
+fn install_module_word(word: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    let env = Env::from_process();
+    let Some(m) = install_module(&env) else {
+        eprintln!("aoex {word}: the install module (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao`");
+        return EXIT_PLUGIN_NOT_FOUND;
+    };
+    let code = match Command::new(&m.path).arg(word).args(args).status() {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoex {word}: failed to exec {}: {e}", m.path.display());
+            1
+        }
+    };
+    if elapsed {
+        eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+    }
+    code
+}
+
+/// The gate of `aoex install`: 0 admitted, else the module's code.
+fn admit(families: &[String]) -> u8 {
+    let env = Env::from_process();
+    let Some(m) = install_module(&env) else {
+        eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao`");
+        return EXIT_REFUSED;
+    };
+    match Command::new(&m.path).args(["install", "admit", "--quiet"]).args(families).status() {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoex install: failed to exec {}: {e}", m.path.display());
+            EXIT_REFUSED
+        }
+    }
+}
+
+enum OnDemand {
+    Installed,
+    Stop(u8),
+    NotAFamily,
+}
+
+/// A word that could name a family (lower-case letters and digits).
+fn family_like(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 16 && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
+/// `aoex <family> …` with no `aoex-<family>`: ask the install module
+/// (`aoex-<owner> install on-demand <family>`). Its exit: 0 installed, 127
+/// not a family (the classic not-found), anything else stops the call with
+/// that code (3: refused or declined — it said why).
+fn on_demand(env: &Env, name: &str) -> OnDemand {
+    if !family_like(name) || name == INSTALL_OWNER || std::env::var_os("AO_ON_DEMAND_ACTIVE").is_some() {
+        return OnDemand::NotAFamily;
+    }
+    let Some(m) = install_module(env) else { return OnDemand::NotAFamily };
+    match Command::new(&m.path).args(["install", "on-demand", name]).env("AO_ON_DEMAND_ACTIVE", name).status() {
+        Ok(s) => match s.code().unwrap_or(1) {
+            0 => OnDemand::Installed,
+            127 => OnDemand::NotAFamily,
+            c => OnDemand::Stop(c.clamp(1, 255) as u8),
+        },
+        Err(_) => OnDemand::NotAFamily,
+    }
 }
 
 /// THE ESTATE VERBS — aoex's own top-level words for the ao family's estate
@@ -311,6 +419,15 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
     };
     let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
     let families = dependency_order(&sel.families, &deps, verb == "uninstall");
+    // THE INSTALL GATE (2026-10-31): an install goes ahead only for what the
+    // edition and the licence allow — the install module says, by name, what
+    // is refused and how to obtain it.
+    if verb == "install" {
+        let code = admit(&families);
+        if code != 0 {
+            return code;
+        }
+    }
     let env = Env::from_process();
     let Some(wfen) = resolve(&env, "wfen") else {
         eprintln!(
@@ -658,7 +775,7 @@ fn print_estate_help(verb: &str) {
 
 #[cfg(test)]
 mod estate_tests {
-    use super::{dependency_order, estate_engine_args, parse_families, parse_require_all, select_families, ESTATE_VERBS};
+    use super::{dependency_order, estate_engine_args, parse_families, parse_require_all, select_families, ESTATE_VERBS, INSTALL_WORDS};
 
     fn v(x: &[&str]) -> Vec<String> {
         x.iter().map(|s| s.to_string()).collect()
@@ -729,6 +846,19 @@ mod estate_tests {
     /// beside this repo, no `[repo.ao-<id>]` in the fleet registry — may be
     /// named install | uninstall | update | verify: `aoex install …` could
     /// no longer reach it.
+    #[test]
+    fn no_family_is_named_like_an_install_word() {
+        let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        if let Ok(t) = std::fs::read_to_string(fleet.join("ao-ao").join("REPOS.toml")) {
+            for l in t.lines() {
+                if let Some(fam) = l.trim().strip_prefix("[repo.ao-").and_then(|r| r.strip_suffix(']')) {
+                    assert!(!INSTALL_WORDS.contains(&fam), "REPOS.toml: family {fam} equals an install word");
+                }
+            }
+        }
+        assert!(super::family_like("prot") && !super::family_like("Prot") && !super::family_like("a-b") && !super::family_like(""));
+    }
+
     #[test]
     fn no_fleet_family_is_named_like_an_estate_verb() {
         let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1160,9 +1290,15 @@ fn print_help_text(env: &Env) {
     println!("    aoex update <family> [category…]        (estate: the ao card `update`)");
     println!("    aoex verify <family> [category…]        (estate: the ao card `verify`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
+    println!("    aoex families available [--class C] [--purpose W]   (what can be installed, by class and purpose; installed; closure <f>)");
+    println!("    aoex licence show|verify [<file>]|install <file>|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate|--dry-run|--yes, --rules, --status; a --yes run is recorded)");
     println!("    aoex --version");
+    println!();
+    println!("ON DEMAND: `aoex <family> …` for a family not installed installs it and its closure first, when the");
+    println!("    edition and licence allow it and ao.install.on-demand says so (ask | auto | never; ask without a");
+    println!("    terminal = never) — the command line is unchanged; the install is a recorded run.");
     println!();
     println!("PLUGINS:");
     println!();
