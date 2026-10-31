@@ -1,6 +1,7 @@
 # ao-aoex family-executor crate (`aoex`) — the api/ member of the
-# ao-aoex workspace. The only cross-repo edge is → ao-base
-# (base-cli-common, for the shared agent-mode / JSON-help CLI conventions).
+# ao-aoex workspace. Cross-repo edges: → ao-base (base-cli-common, for the
+# shared agent-mode / JSON-help CLI conventions) and → ao-user (user-lib,
+# the command-line session file).
 [package]
 name = "aoex"
 readme.workspace = true
@@ -22,6 +23,9 @@ path = "src/bin/aoex.rs"
 [dependencies]
 base-cli-common = { git = "https://github.com/bs2910/ao-base.git", tag = "v1.0.73" }
 serde_json = "1"
+# the command-line session file: its location and its migration are
+# ao-user's (`user_lib::read_session_file`); no LDAP/OIDC in the dispatcher
+user-lib = { git = "https://github.com/bs2910/ao-user.git", tag = "v1.0.73", default-features = false }
 
 [dev-dependencies]
 # For writing temporary plugin binaries (shell scripts) into a

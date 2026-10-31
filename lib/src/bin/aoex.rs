@@ -75,14 +75,16 @@ fn load_estate_config() {
     }
 }
 
-/// THE CALLER'S COMMAND-LINE SESSION (user-ruled 2026-10-10: a
-/// command-line login). `aoex user login` keeps the session in the user's
-/// own file — `AO_SESSION_FILE`, else `$HOME/.config/ao/session`, mode 0600
-/// (the rule of ao-user's `session_file`). When the environment carries no
-/// AO_SESSION, the dispatcher hands the file's session to the plugin as
-/// AO_SESSION, so every command — and every run a workflow engine starts
-/// for it — knows who is asking. A file others may read is ignored (the
-/// session is a credential); AO_SESSION in the environment wins.
+/// THE CALLER'S COMMAND-LINE SESSION. `aoex user login` keeps the session
+/// in ao-user's session file — `AO_SESSION_FILE`, else
+/// `$AO_HOME/config/user/session`, mode 0600; the location, and the
+/// one-time move of a session an older release kept in
+/// `~/.config/ao/session`, are ao-user's (`user_lib::read_session_file`).
+/// When the environment carries no AO_SESSION, the dispatcher hands the
+/// file's session to the plugin as AO_SESSION, so every command — and every
+/// run a workflow engine starts for it — knows who is asking. A file others
+/// may read is ignored (the session is a credential); AO_SESSION in the
+/// environment wins.
 fn load_session() {
     if std::env::var_os("AO_SESSION").is_some_and(|s| !s.is_empty()) {
         return;
@@ -93,22 +95,13 @@ fn load_session() {
 }
 
 fn session_from_file() -> Option<String> {
-    let f = match std::env::var_os("AO_SESSION_FILE").filter(|f| !f.is_empty()) {
-        Some(f) => std::path::PathBuf::from(f),
-        None => std::path::PathBuf::from(std::env::var_os("HOME")?).join(".config").join("ao").join("session"),
-    };
-    let m = std::fs::metadata(&f).ok()?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if m.permissions().mode() & 0o077 != 0 {
-            eprintln!("aoex: {}: readable by others — ignored (remove it and `aoex user login` again)", f.display());
-            return None;
+    match user_lib::read_session_file() {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("aoex: {e} — ignored (`aoex user login` again)");
+            None
         }
     }
-    let _ = m;
-    let t = std::fs::read_to_string(&f).ok()?;
-    Some(t.trim().to_string()).filter(|t| !t.is_empty())
 }
 
 #[cfg(test)]
