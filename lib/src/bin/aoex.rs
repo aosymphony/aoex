@@ -461,13 +461,28 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         return EXIT_PLUGIN_NOT_FOUND;
     };
     let category = if sel.category.is_empty() { "host".to_string() } else { sel.category.join(" ") };
+    // A DRY RUN: the families in their order (the closure the call makes),
+    // then each family's card previewed by the engine — nothing installed
+    if sel.dry_run {
+        println!(
+            "DRY RUN — aoex {verb}: {} famil{} in {} order: {} (category {category})",
+            families.len(),
+            if families.len() == 1 { "y" } else { "ies" },
+            if verb == "uninstall" { "reverse dependency" } else { "dependency" },
+            families.join(" ")
+        );
+    }
     let many = families.len() > 1;
     let (mut ok, mut failed, mut first_code): (Vec<String>, Vec<String>, u8) = (Vec::new(), Vec::new(), 0);
     for (i, family) in families.iter().enumerate() {
         if many {
             eprintln!("aoex {verb}: [{}/{}] {family}", i + 1, families.len());
         }
-        let status = Command::new(&wfen.path)
+        let mut engine = Command::new(&wfen.path);
+        if sel.dry_run {
+            engine.env("AO_DRY_RUN", "1");
+        }
+        let status = engine
             .args(estate_engine_args(&ao.card, family, &category))
             .stdin(Stdio::inherit())
             .stdout(Stdio::inherit())
@@ -520,6 +535,9 @@ struct Selection {
     families: Vec<String>,
     category: Vec<String>,
     keep_going: bool,
+    /// `--dry-run`: the families in their order and each one's card
+    /// previewed by the engine (`AO_DRY_RUN=1`) — nothing installed
+    dry_run: bool,
 }
 
 /// Leading words that name a known family (an `ao-` prefix is allowed) are
@@ -527,7 +545,7 @@ struct Selection {
 /// category; the first other word starts the category. `ao` is refused (it
 /// installs from its checkout), an unknown first word too.
 fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Selection, String> {
-    let mut sel = Selection { families: Vec::new(), category: Vec::new(), keep_going: false };
+    let mut sel = Selection { families: Vec::new(), category: Vec::new(), keep_going: false, dry_run: false };
     let mut all = false;
     let mut i = 0;
     while i < args.len() {
@@ -535,6 +553,16 @@ fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Select
         match a {
             "--all" => all = true,
             "--keep-going" => sel.keep_going = true,
+            // THE DRY RUN (ao-ao docs/md/dry-run.md): `--dry-run`, `--dry-run
+            // true|false`, `--dry-run=…`
+            "--dry-run" | "--dry-run=true" => {
+                sel.dry_run = true;
+                if matches!(args.get(i + 1).copied(), Some("true" | "false")) {
+                    sel.dry_run = args[i + 1] == "true";
+                    i += 1;
+                }
+            }
+            "--dry-run=false" => sel.dry_run = false,
             _ => {
                 let f = a.strip_prefix("ao-").unwrap_or(a);
                 if f == "ao" {
@@ -800,7 +828,8 @@ fn parse_families(text: &str) -> Vec<String> {
 }
 
 fn print_estate_help(verb: &str) {
-    println!("usage: aoex {verb} <family>… [category…] | aoex {verb} --all [category…]   [--keep-going]");
+    println!("usage: aoex {verb} <family>… [category…] | aoex {verb} --all [category…]   [--keep-going] [--dry-run]");
+    println!("  --dry-run: the families in their order, and each one's card previewed by the workflow engine — nothing installed");
     println!();
     println!("  Runs the devops family's (dvop) `{verb}` card (specs/run/wf/base/{verb}.yaml) through the");
     println!("  workflow engine with FAMILY=<family>: the card calls the family's deploy driver");
@@ -836,6 +865,13 @@ mod estate_tests {
         assert!(select_families("install", &["--all", "prot"], &known).is_err());
         assert!(select_families("install", &["ao"], &known).unwrap_err().contains("checkout"));
         assert!(select_families("install", &["nosuch"], &known).unwrap_err().contains("not a family"));
+        // the dry run's switch, every form, among the leading words
+        let s = select_families("install", &["--dry-run", "prot", "host"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.dry_run), (v(&["prot"]), v(&["host"]), true));
+        let s = select_families("uninstall", &["--dry-run", "true", "prot"], &known).unwrap();
+        assert!(s.dry_run && s.families == v(&["prot"]));
+        let s = select_families("update", &["--dry-run=false", "prot"], &known).unwrap();
+        assert!(!s.dry_run);
     }
 
     #[test]
@@ -1239,22 +1275,22 @@ fn gen_own_man(args: &[&str]) -> u8 {
         ),
         (
             "install",
-            "aoex install <family>... | --all [category...] [--keep-going]",
+            "aoex install <family>... | --all [category...] [--keep-going] [--dry-run]",
             ESTATE_MAN,
         ),
         (
             "uninstall",
-            "aoex uninstall <family>... | --all [category...] [--keep-going]",
+            "aoex uninstall <family>... | --all [category...] [--keep-going] [--dry-run]",
             ESTATE_MAN,
         ),
         (
             "update",
-            "aoex update <family>... | --all [category...] [--keep-going]",
+            "aoex update <family>... | --all [category...] [--keep-going] [--dry-run]",
             ESTATE_MAN,
         ),
         (
             "verify",
-            "aoex verify <family>... | --all [category...] [--keep-going]",
+            "aoex verify <family>... | --all [category...] [--keep-going] [--dry-run]",
             ESTATE_MAN,
         ),
         (

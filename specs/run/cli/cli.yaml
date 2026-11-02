@@ -137,6 +137,19 @@ commands:
       required: true
     - name: category
       required: false
+    parameters:
+      dry-run:
+        help: |-
+          true = a DRY RUN: the families in their order (the closure the
+          call makes) and each one's card previewed by the workflow engine
+          (resolved, admitted, every step listed or its own dry run run) —
+          nothing installed; false (default) = the run
+        type: enum
+        value: DRY_RUN
+        default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
   uninstall:
     about: Uninstall a family on this host's AO estate (the ao card `uninstall`)
     about_long: |-
@@ -153,6 +166,19 @@ commands:
       required: true
     - name: category
       required: false
+    parameters:
+      dry-run:
+        help: |-
+          true = a DRY RUN: the families in their order (the closure the
+          call makes) and each one's card previewed by the workflow engine
+          (resolved, admitted, every step listed or its own dry run run) —
+          nothing installed; false (default) = the run
+        type: enum
+        value: DRY_RUN
+        default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
   update:
     about: Update a family on this host's AO estate (the ao card `update`)
     about_long: |-
@@ -169,6 +195,19 @@ commands:
       required: true
     - name: category
       required: false
+    parameters:
+      dry-run:
+        help: |-
+          true = a DRY RUN: the families in their order (the closure the
+          call makes) and each one's card previewed by the workflow engine
+          (resolved, admitted, every step listed or its own dry run run) —
+          nothing installed; false (default) = the run
+        type: enum
+        value: DRY_RUN
+        default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
   verify:
     about: Verify a family on this host's AO estate (the ao card `verify`)
     about_long: |-
