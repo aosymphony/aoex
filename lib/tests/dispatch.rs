@@ -762,3 +762,38 @@ fn the_estate_verb_refuses_ao_and_unknown_families() {
     let top = run_estate(&["--help"], &plugins, &home);
     assert!(String::from_utf8_lossy(&top.stdout).contains("aoex install <family>"));
 }
+
+/// THE INSTALL OWNER IS dvop (the rename round, phase R3): with both there
+/// the module is aoex-dvop; aoex-ao only where dvop is not installed yet.
+#[test]
+fn the_install_module_is_dvop_and_aoex_ao_the_fallback() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"ao $*\"\n");
+    let a = run_plain(&["families", "installed"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ao families installed", "the fallback");
+    write_script(&plugins.join("aoex-dvop"), "#!/bin/sh\necho \"dvop $*\"\n");
+    let b = run_plain(&["families", "installed"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "dvop families installed", "dvop first");
+    let c = run_plain(&["licence", "show"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&c.stdout).trim(), "dvop licence show");
+}
+
+/// THE ESTATE CARDS ARE dvop's (`$AO_HOME/dvop/specs/run/wf/base/<verb>.yaml`)
+/// when dvop is installed; ao's (an estate before the split) otherwise. The
+/// registry stays ao's.
+#[test]
+fn the_estate_verb_runs_dvops_card_when_dvop_is_installed() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    let base = home.join("dvop/specs/run/wf/base");
+    fs::create_dir_all(&base).unwrap();
+    fs::write(base.join("install.yaml"), "name: install\n").unwrap();
+    let a = run_estate(&["install", "prot"], &plugins, &home);
+    assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
+    assert!(String::from_utf8_lossy(&a.stdout).contains(&format!("--file {} ", base.join("install.yaml").display())), "{}", String::from_utf8_lossy(&a.stdout));
+    // no dvop card for verify here: ao's
+    let b = run_estate(&["verify", "prot"], &plugins, &home);
+    assert!(String::from_utf8_lossy(&b.stdout).contains(&format!("--file {} ", home.join("ao/specs/run/wf/base/verify.yaml").display())), "{}", String::from_utf8_lossy(&b.stdout));
+}
