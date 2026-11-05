@@ -654,14 +654,14 @@ fn a_family_not_installed_is_installed_on_demand_and_the_call_goes_on() {
     write_script(
         &plugins.join("aoex-ao"),
         &format!(
-            "#!/bin/sh\n[ \"$1 $2\" = \"install on-demand\" ] || exit 9\ncase \"$3\" in\n prot) printf '#!/bin/sh\\necho prot-ran \"$@\"\\n' > {p}/aoex-prot; chmod +x {p}/aoex-prot; exit 0 ;;\n eams) echo refused >&2; exit 3 ;;\n *) exit 127 ;;\nesac\n",
+            "#!/bin/sh\n[ \"$1 $2\" = \"install on-demand\" ] || exit 9\ncase \"$3\" in\n prot) printf '#!/bin/sh\\necho prot-ran \"$@\"\\n' > {p}/aoex-prot; chmod +x {p}/aoex-prot; exit 0 ;;\n eamp) echo refused >&2; exit 3 ;;\n *) exit 127 ;;\nesac\n",
             p = plugins.display()
         ),
     );
     let a = run_plain(&["prot", "--help", "x"], &plugins);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
     assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "prot-ran --help x", "the command line is unchanged");
-    let b = run_plain(&["eams", "list"], &plugins);
+    let b = run_plain(&["eamp", "list"], &plugins);
     assert_eq!(b.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&b.stderr).contains("refused"));
     let c = run_plain(&["nosuch"], &plugins);
