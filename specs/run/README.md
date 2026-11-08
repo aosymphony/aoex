@@ -1,11 +1,10 @@
-# aoex — the CLI surface, workflows and cards
+# aoex — the CLI surface and the workflows
 
-What `aoex` itself can do, declared three ways:
+What `aoex` itself can do, declared two ways:
 
 | dir | holds | consumed by |
 |---|---|---|
 | `cli/` | the full CLI surface spec | the router, the agent-mode dump, `check-wf-templates` |
-| `wf/` | workflow templates | `scripts/run.sh`, wfen |
-| `card/` | self-service cards | the catalog (ao-fndn), the self-service surface (ao-ctpl) |
+| `wf/` | workflow templates | `scripts/aoex.sh run`, wfen |
 
-All three are GENERATED or hand-authored data, never scripts.
+Both are GENERATED or hand-authored data, never scripts.
