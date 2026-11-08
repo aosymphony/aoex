@@ -23,9 +23,9 @@ you drive it.
   prvd verb (`list`, `check`, …) is refused.
 - **Estate verbs** — `aoex install <family>
   [category…]`, and `uninstall`, `update`, `verify` the same way:
-  `aoex install prot` runs the devops family's (dvop) `install` card
-  (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/dvop`, else
-  `$AO_FLEET_ROOT/ao-dvop`; family ao's where dvop is not installed yet)
+  `aoex install prot` runs the sdlc family's `install` card
+  (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
+  `$AO_FLEET_ROOT/ao-sdlc`; family ao's where sdlc is not installed yet)
   through the workflow engine — `aoex wfen
   workflow run --file <card> --param FAMILY=prot --param
   DEPLOY_CATEGORY=host` — so the run is recorded like every engine run;
@@ -44,10 +44,10 @@ you drive it.
   run). Each family still brings its own closure (the driver's
   `--install-deps`, default true).
 - **The install module's words** — `aoex families …` and `aoex licence …`
-  run `aoex-dvop families|licence …` (the devops family; `aoex-ao` where
-  dvop is not installed yet, decided per search place), and so do the
+  run `aoex-sdlc families|licence …` (the sdlc family; `aoex-ao` where
+  sdlc is not installed yet, decided per search place), and so do the
   install gate of `aoex install` and the on-demand install of a family
-  that is not installed (`aoex-dvop install admit | on-demand`).
+  that is not installed (`aoex-sdlc install admit | on-demand`).
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s

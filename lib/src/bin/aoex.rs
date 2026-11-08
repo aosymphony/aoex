@@ -201,10 +201,16 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // THE INSTALL MODULE'S OWN WORDS (2026-10-31): `aoex families …` (what
     // can be installed, by class and purpose; what is installed) and `aoex
     // licence …` (the edition's licence) are the install module's commands —
-    // the devops family's (`aoex-dvop families|licence …`; aoex-ao where dvop
+    // the sdlc family's (`aoex-sdlc families|licence …`; aoex-ao where sdlc
     // is not installed yet).
     if INSTALL_WORDS.contains(&args[0]) {
         return install_module_word(args[0], &args[1..], elapsed, started);
+    }
+
+    // A RENAMED FAMILY is refused by its old name, with the new one.
+    if let Some((old, new)) = RENAMED_FAMILIES.iter().find(|(o, _)| *o == args[0]) {
+        eprintln!("aoex {old}: the family {old} was renamed to {new} — `aoex {new} {}`", args[1..].join(" "));
+        return 2;
     }
 
     // THE TRANSLATE COMMAND of the platform family (user 2026-10-26: "put
@@ -293,15 +299,24 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 }
 
 /// THE FAMILY THAT OWNS INSTALLING — its command `aoex-<owner>` carries the
-/// install module (ao-dvop lib/install, crate dvop-install): the gate,
-/// on-demand install, `families` and `licence`. The devops family since the
+/// install module (ao-sdlc lib/install, crate sdlc-install): the gate,
+/// on-demand install, `families` and `licence`. The sdlc family since the
 /// rename round, phase R3 (2026-10-31; the platform family's before).
-const INSTALL_OWNER: &str = "dvop";
+const INSTALL_OWNER: &str = "sdlc";
 
-/// Where the install module was before dvop — an estate whose ao predates
-/// the split (or whose closure has not brought dvop yet) still has it in
+/// Where the install module was before sdlc — an estate whose ao predates
+/// the split (or whose closure has not brought sdlc yet) still has it in
 /// `aoex-ao`, because ao bootstraps everything.
 const INSTALL_FALLBACK: &str = "ao";
+
+/// The install module's name before the rename dvop → sdlc (USER
+/// 2026-11-08): for ONE release an estate whose sdlc is not installed yet
+/// still finds `aoex-dvop`, so it can install sdlc (and anything else).
+const INSTALL_LEGACY: &str = "dvop";
+
+/// FAMILIES RENAMED: `aoex <old> …` is refused by name, pointing at the new
+/// one (no alias — a family has one name).
+const RENAMED_FAMILIES: &[(&str, &str)] = &[("dvop", "sdlc")];
 
 /// The install module's top-level words (no family may be named like one).
 const INSTALL_WORDS: &[&str] = &["families", "licence"];
@@ -309,10 +324,11 @@ const INSTALL_WORDS: &[&str] = &["families", "licence"];
 /// Exit code of a refused install (the module's).
 const EXIT_REFUSED: u8 = 3;
 
-/// The install module: aoex-dvop, else aoex-ao — decided PER SEARCH PLACE,
+/// The install module: aoex-sdlc, else aoex-dvop (its name before
+/// 2026-11-08, one release), else aoex-ao — decided PER SEARCH PLACE,
 /// so an `$AO_PLUGIN_DIR` (or install dir) that holds the fallback wins over
-/// a dvop found later in the search (a development build directory beside
-/// the dispatcher holds every binary of the fleet); in the same place dvop
+/// a sdlc found later in the search (a development build directory beside
+/// the dispatcher holds every binary of the fleet); in the same place sdlc
 /// wins.
 fn install_module(env: &Env) -> Option<aoex::Resolved> {
     fn rank(s: &aoex::Source) -> u8 {
@@ -323,10 +339,13 @@ fn install_module(env: &Env) -> Option<aoex::Resolved> {
             aoex::Source::Path => 3,
         }
     }
-    match (resolve(env, INSTALL_OWNER), resolve(env, INSTALL_FALLBACK)) {
-        (Some(o), Some(f)) => Some(if rank(&f.source) < rank(&o.source) { f } else { o }),
-        (o, f) => o.or(f),
-    }
+    // the lowest rank wins; in the same place the earlier name wins
+    [INSTALL_OWNER, INSTALL_LEGACY, INSTALL_FALLBACK]
+        .iter()
+        .filter_map(|n| resolve(env, n))
+        .enumerate()
+        .min_by_key(|(i, r)| (rank(&r.source), *i))
+        .map(|(_, r)| r)
 }
 
 /// `aoex families|licence …` → `aoex-<owner> families|licence …`.
@@ -395,8 +414,8 @@ fn on_demand(env: &Env, name: &str) -> OnDemand {
     }
 }
 
-/// THE ESTATE VERBS — aoex's own top-level words for the devops family's (dvop) estate
-/// cards (`specs/run/wf/base/<verb>.yaml` of ao-dvop; ao-ao's before the rename round, phase R3). The word after `aoex`
+/// THE ESTATE VERBS — aoex's own top-level words for the sdlc family's estate
+/// cards (`specs/run/wf/base/<verb>.yaml` of ao-sdlc; ao-ao's before the rename round, phase R3). The word after `aoex`
 /// is a family id or one of these, so no family may be named like one.
 const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify"];
 
@@ -716,7 +735,7 @@ fn estate_engine_args(card: &std::path::Path, family: &str, category: &str) -> V
 }
 
 /// The ao family's plane: its fleet registry and the card (an estate verb's
-/// is the devops family's).
+/// is the sdlc family's).
 struct AoPlane {
     repos: std::path::PathBuf,
     card: std::path::PathBuf,
@@ -730,12 +749,13 @@ impl AoPlane {
 }
 
 /// The families whose card `verb` is, in the order they are looked for: the
-/// ESTATE VERBS' cards are the devops family's since the rename round, phase
-/// R3 (dvop's `specs/run/wf/base/<verb>.yaml`), family ao's before it (an
-/// estate whose dvop is not installed yet); every other card is ao's.
+/// ESTATE VERBS' cards are the sdlc family's since the rename round, phase
+/// R3 (sdlc's `specs/run/wf/base/<verb>.yaml`), family ao's before it (an
+/// estate whose sdlc is not installed yet); every other card is ao's.
 fn card_owners(verb: &str) -> &'static [&'static str] {
     if ESTATE_VERBS.contains(&verb) {
-        &["dvop", "ao"]
+        // dvop: sdlc's name before 2026-11-08, for one release
+        &["sdlc", "dvop", "ao"]
     } else {
         &["ao"]
     }
@@ -744,7 +764,7 @@ fn card_owners(verb: &str) -> &'static [&'static str] {
 /// WHERE THE AO FAMILY IS: its installed subtree (`$AO_HOME/ao`, else an
 /// `ao/` beside a directory above this binary — it lives in `$AO_HOME/bin`
 /// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT/ao-ao`).
-/// The first that carries REPOS.toml and, beside it, the card (dvop's, else
+/// The first that carries REPOS.toml and, beside it, the card (sdlc's, else
 /// ao's — `card_owners`) wins.
 fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     use std::path::PathBuf;
@@ -773,7 +793,7 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     }
     Err(format!(
         "the `{verb}` card ({}) is not found (searched {}) — install the platform family first, \
-         from its checkout: `scripts/aoex.sh install ao` (its closure brings dvop)",
+         from its checkout: `scripts/aoex.sh install ao` (its closure brings sdlc)",
         card_owners(verb).join(" or "),
         searched.join(", ")
     ))
@@ -831,7 +851,7 @@ fn print_estate_help(verb: &str) {
     println!("usage: aoex {verb} <family>… [category…] | aoex {verb} --all [category…]   [--keep-going] [--dry-run]");
     println!("  --dry-run: the families in their order, and each one's card previewed by the workflow engine — nothing installed");
     println!();
-    println!("  Runs the devops family's (dvop) `{verb}` card (specs/run/wf/base/{verb}.yaml) through the");
+    println!("  Runs the sdlc family's `{verb}` card (specs/run/wf/base/{verb}.yaml) through the");
     println!("  workflow engine with FAMILY=<family>: the card calls the family's deploy driver");
     println!("  (`scripts/aoex.sh <family> {verb} <category…>`). The category (and any driver");
     println!("  options after it) default to `host`. The run is recorded like every engine run.");
@@ -1167,7 +1187,7 @@ fn print_help() {
 }
 
 /// The DESCRIPTION of the four estate verbs' man pages.
-const ESTATE_MAN: &str = "Estate verb: run the devops family's (dvop) card of this name\n\
+const ESTATE_MAN: &str = "Estate verb: run the sdlc family's card of this name\n\
      (specs/run/wf/base/<verb>.yaml) through the workflow engine\n\
      (aoex wfen workflow run \\-\\-file <card>) with FAMILY=<family>;\n\
      the card calls the family's deploy driver, scripts/aoex.sh\n\
@@ -1226,7 +1246,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          command as `aoex prvd <family> ...` \\(em the family's\n\
          providers \\(em and a family named like a prvd verb is refused.\n\
          The ESTATE verbs install, uninstall, update and verify run the\n\
-         devops family's (dvop) card of that name through the workflow engine with\n\
+         sdlc family's card of that name through the workflow engine with\n\
          FAMILY=<family>; `aoex install ao` is refused \\(em the platform\n\
          family is installed from its checkout: `scripts/aoex.sh install ao`.\n\
          .SH PLUGIN SEARCH ORDER\n\
@@ -1364,10 +1384,10 @@ fn print_help_text(env: &Env) {
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
     println!("    aoex <family> <general-cmd> [args]      (family-scoped spelling of the same)");
     println!("    aoex <family> prvd [args]               (= aoex prvd <family> [args]: the family's providers)");
-    println!("    aoex install <family>… [category…]      (estate: the dvop card `install` per family, dependency order; --all; default host)");
-    println!("    aoex uninstall <family> [category…]     (estate: the dvop card `uninstall`)");
-    println!("    aoex update <family> [category…]        (estate: the dvop card `update`)");
-    println!("    aoex verify <family> [category…]        (estate: the dvop card `verify`)");
+    println!("    aoex install <family>… [category…]      (estate: the sdlc card `install` per family, dependency order; --all; default host)");
+    println!("    aoex uninstall <family> [category…]     (estate: the sdlc card `uninstall`)");
+    println!("    aoex update <family> [category…]        (estate: the sdlc card `update`)");
+    println!("    aoex verify <family> [category…]        (estate: the sdlc card `verify`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
     println!("    aoex families available [--class C] [--purpose W]   (what can be installed, by class and purpose; installed; closure <f>)");
     println!("    aoex licence show|verify [<file>]|install <file>|keys   (the edition's licence)");
@@ -1514,7 +1534,7 @@ fn estate_json(verb: &str) -> serde_json::Value {
     serde_json::json!({
         "path": [verb],
         "description": format!(
-            "Run the devops family's (dvop) `{verb}` card through the workflow engine for <family> \
+            "Run the sdlc family's `{verb}` card through the workflow engine for <family> \
              (positional; then the category, default host). `ao` is refused: {}",
             ao_refusal(verb)
         ),

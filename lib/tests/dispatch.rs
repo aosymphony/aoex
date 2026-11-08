@@ -763,28 +763,61 @@ fn the_estate_verb_refuses_ao_and_unknown_families() {
     assert!(String::from_utf8_lossy(&top.stdout).contains("aoex install <family>"));
 }
 
-/// THE INSTALL OWNER IS dvop (the rename round, phase R3): with both there
-/// the module is aoex-dvop; aoex-ao only where dvop is not installed yet.
+/// THE INSTALL OWNER IS sdlc (the rename round, phase R3): with both there
+/// the module is aoex-sdlc; aoex-ao only where sdlc is not installed yet.
 #[test]
-fn the_install_module_is_dvop_and_aoex_ao_the_fallback() {
+fn the_install_module_is_sdlc_and_aoex_ao_the_fallback() {
     let tmp = TempDir::new().unwrap();
     let plugins = tmp.path().join("plugins");
     fs::create_dir_all(&plugins).unwrap();
     write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"ao $*\"\n");
     let a = run_plain(&["families", "installed"], &plugins);
     assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ao families installed", "the fallback");
-    write_script(&plugins.join("aoex-dvop"), "#!/bin/sh\necho \"dvop $*\"\n");
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"sdlc $*\"\n");
     let b = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "dvop families installed", "dvop first");
+    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "sdlc families installed", "sdlc first");
     let c = run_plain(&["licence", "show"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&c.stdout).trim(), "dvop licence show");
+    assert_eq!(String::from_utf8_lossy(&c.stdout).trim(), "sdlc licence show");
 }
 
-/// THE ESTATE CARDS ARE dvop's (`$AO_HOME/dvop/specs/run/wf/base/<verb>.yaml`)
-/// when dvop is installed; ao's (an estate before the split) otherwise. The
+/// THE ESTATE CARDS ARE sdlc's (`$AO_HOME/sdlc/specs/run/wf/base/<verb>.yaml`)
+/// when sdlc is installed; ao's (an estate before the split) otherwise. The
 /// registry stays ao's.
 #[test]
-fn the_estate_verb_runs_dvops_card_when_dvop_is_installed() {
+fn the_estate_verb_runs_sdlcs_card_when_sdlc_is_installed() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    let base = home.join("sdlc/specs/run/wf/base");
+    fs::create_dir_all(&base).unwrap();
+    fs::write(base.join("install.yaml"), "name: install\n").unwrap();
+    let a = run_estate(&["install", "prot"], &plugins, &home);
+    assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
+    assert!(String::from_utf8_lossy(&a.stdout).contains(&format!("--file {} ", base.join("install.yaml").display())), "{}", String::from_utf8_lossy(&a.stdout));
+    // no sdlc card for verify here: ao's
+    let b = run_estate(&["verify", "prot"], &plugins, &home);
+    assert!(String::from_utf8_lossy(&b.stdout).contains(&format!("--file {} ", home.join("ao/specs/run/wf/base/verify.yaml").display())), "{}", String::from_utf8_lossy(&b.stdout));
+}
+
+/// THE RENAME dvop → sdlc (USER 2026-11-08), for ONE release: an estate
+/// whose sdlc is not installed yet still has aoex-dvop and its cards — the
+/// install module and the estate cards are found there (sdlc first, then
+/// dvop, then ao), so the estate can still install sdlc.
+#[test]
+fn the_old_install_module_dvop_is_the_second_choice_for_one_release() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"ao $*\"\n");
+    write_script(&plugins.join("aoex-dvop"), "#!/bin/sh\necho \"dvop $*\"\n");
+    let a = run_plain(&["families", "installed"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "dvop families installed", "dvop before ao");
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"sdlc $*\"\n");
+    let b = run_plain(&["families", "installed"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "sdlc families installed", "sdlc before dvop");
+}
+
+#[test]
+fn the_estate_verb_runs_the_old_dvop_card_when_sdlc_is_not_installed() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
     let base = home.join("dvop/specs/run/wf/base");
@@ -793,7 +826,18 @@ fn the_estate_verb_runs_dvops_card_when_dvop_is_installed() {
     let a = run_estate(&["install", "prot"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
     assert!(String::from_utf8_lossy(&a.stdout).contains(&format!("--file {} ", base.join("install.yaml").display())), "{}", String::from_utf8_lossy(&a.stdout));
-    // no dvop card for verify here: ao's
-    let b = run_estate(&["verify", "prot"], &plugins, &home);
-    assert!(String::from_utf8_lossy(&b.stdout).contains(&format!("--file {} ", home.join("ao/specs/run/wf/base/verify.yaml").display())), "{}", String::from_utf8_lossy(&b.stdout));
+}
+
+/// `aoex dvop …` is refused by name: the family is sdlc now (no alias).
+#[test]
+fn the_old_family_name_dvop_is_refused_with_the_new_one() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-dvop"), "#!/bin/sh\necho \"dvop $*\"\n");
+    let a = run_plain(&["dvop", "gate", "list"], &plugins);
+    assert_eq!(a.status.code(), Some(2));
+    let e = String::from_utf8_lossy(&a.stderr);
+    assert!(e.contains("renamed to sdlc") && e.contains("aoex sdlc gate list"), "{e}");
+    assert!(a.stdout.is_empty(), "the old binary is not run");
 }
