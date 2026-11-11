@@ -377,7 +377,7 @@ fn help_in_agent_mode_emits_valid_json() {
 #[test]
 fn json_help_reports_installed_plugins() {
     let tmp = TempDir::new().unwrap();
-    write_plugin(&tmp.path().join("aoex-obsv"), "ok", 0);
+    write_plugin(&tmp.path().join("aoex-lens"), "ok", 0);
     write_plugin(&tmp.path().join("aoex-mftr"), "ok", 0);
 
     let out = run_aoex_agent(&["--help"], Some(tmp.path()), &[]);
@@ -389,7 +389,7 @@ fn json_help_reports_installed_plugins() {
         .as_array().expect("installed_plugins array");
     let names: Vec<&str> = installed.iter()
         .filter_map(|p| p["name"].as_str()).collect();
-    assert!(names.contains(&"obsv"), "expected obsv in {names:?}");
+    assert!(names.contains(&"lens"), "expected lens in {names:?}");
     assert!(names.contains(&"mftr"), "expected mftr in {names:?}");
 }
 
@@ -444,7 +444,7 @@ fn json_help_includes_maturity_per_plugin() {
     let find = |short: &str| well_known.iter()
         .find(|p| p["short"] == short)
         .unwrap_or_else(|| panic!("short {short:?} not in JSON help"));
-    assert_eq!(find("obsv")["maturity"], "shipped");
+    assert_eq!(find("lens")["maturity"], "shipped");
     assert_eq!(find("mftr")["maturity"], "shipped");
     assert_eq!(find("wfen")["maturity"], "shipped");
     assert_eq!(find("prot")["maturity"], "shipped");
@@ -467,11 +467,11 @@ fn json_help_carries_search_order_metadata() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// End-to-end — dispatch to real aoex-obsv and aoex-mftr binaries
+// End-to-end — dispatch to real aoex-lens and aoex-mftr binaries
 // ═══════════════════════════════════════════════════════════════════
 
 /// Locate a sibling cargo-built binary from the aoex target dir.
-/// Cargo puts `aoex-obsv`, `aoex-mftr`, etc. in the same target dir
+/// Cargo puts `aoex-lens`, `aoex-mftr`, etc. in the same target dir
 /// as our `aoex` test binary, so the parent of CARGO_BIN_EXE_aoex
 /// contains them.
 fn sibling_bin(name: &str) -> Option<PathBuf> {
@@ -482,26 +482,26 @@ fn sibling_bin(name: &str) -> Option<PathBuf> {
 }
 
 #[test]
-fn dispatcher_can_invoke_real_aoex_obsv() {
-    // Locate the real aoex-obsv binary in the same target dir.
-    let obsv = match sibling_bin("aoex-obsv") {
+fn dispatcher_can_invoke_real_aoex_lens() {
+    // Locate the real aoex-lens binary in the same target dir.
+    let lens = match sibling_bin("aoex-lens") {
         Some(p) => p,
         None => {
-            eprintln!("aoex-obsv not built alongside aoex; skipping");
+            eprintln!("aoex-lens not built alongside aoex; skipping");
             return;
         }
     };
     // Place it in a tempdir as AO_PLUGIN_DIR.
     let tmp = TempDir::new().unwrap();
-    let dest = tmp.path().join("aoex-obsv");
-    fs::copy(&obsv, &dest).unwrap();
+    let dest = tmp.path().join("aoex-lens");
+    fs::copy(&lens, &dest).unwrap();
     let mut perms = fs::metadata(&dest).unwrap().permissions();
     perms.set_mode(0o755);
     fs::set_permissions(&dest, perms).unwrap();
 
-    // Ask the real aoex-obsv binary via the dispatcher for its help schema.
+    // Ask the real aoex-lens binary via the dispatcher for its help schema.
     let mut cmd = Command::new(aoex_bin());
-    cmd.args(["obsv", "--help"]);
+    cmd.args(["lens", "--help"]);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
@@ -511,12 +511,12 @@ fn dispatcher_can_invoke_real_aoex_obsv() {
     let out = cmd.output().expect("spawn");
 
     assert!(out.status.success(),
-        "aoex obsv --help failed: stderr={:?}",
+        "aoex lens --help failed: stderr={:?}",
         String::from_utf8_lossy(&out.stderr));
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("aoex-obsv should emit JSON help in agent mode");
-    assert_eq!(parsed["name"], "aoex-obsv");
+        .expect("aoex-lens should emit JSON help in agent mode");
+    assert_eq!(parsed["name"], "aoex-lens");
 }
 
 #[test]
