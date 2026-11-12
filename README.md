@@ -64,6 +64,17 @@ you drive it.
    me" (so `./target/debug/aoex wfen` finds `./target/debug/aoex-wfen`).
 4. **`$PATH`.**
 
+## Suites
+
+A suite is a collection of products; its commands are the merge of all its products' commands (user 2026-11-12):
+
+- `aoex <suite> <command> …` runs the product that has the command; `aoex <suite> <product> <command> …` names the product.
+- A suite in the suite is followed down to its products.
+- A command two products have is refused, naming both.
+- `aoex <suite>` lists the merged commands with their products.
+- A suite that still has a command of its own (an old install, a suite that holds code) keeps its own commands; the others go to its products.
+- Membership is the registry's (`offering = "suite"`, the members' `suite =` in `REPOS.toml`); a product's commands are its spec's (`specs/run/cli/cli.yaml`).
+
 ## Layout
 
 Layout follows [`../ao-ao/LAYOUT-conventions.md`](../ao-ao/LAYOUT-conventions.md).

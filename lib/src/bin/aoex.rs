@@ -240,6 +240,17 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         None => args.to_vec(),
     };
 
+    // A SUITE: its products' commands, merged (see `suite_dispatch`)
+    match suite_dispatch(&Env::from_process(), &args) {
+        // the member's call — a family like any other, and maybe a suite itself
+        Ok(Some(member)) => {
+            let member: Vec<&str> = member.iter().map(String::as_str).collect();
+            return run(&member, elapsed, started);
+        }
+        Ok(None) => {}
+        Err(code) => return code,
+    }
+
     // Everything else: dispatch to a plugin.
     let plugin_name = args[0];
     let plugin_args = &args[1..];
@@ -1563,5 +1574,287 @@ fn print_plugin_group(env: &Env, maturity: aoex::PluginMaturity) {
             None => "[not installed]".to_string(),
         };
         println!("    {:<5} {:<22} {}", p.short, p.long, status);
+    }
+}
+
+// ── SUITES ────────────────────────────────────────────────────────────────
+//
+// A SUITE IS A COLLECTION OF PRODUCTS (user 2026-11-12: "a suite is a
+// collection of products. the commands of a suite is the merge of all
+// commands of all contained products"; 2026-11-11: "suites are the envelope
+// over products, other suites"). `aoex <suite> <verb> …` runs the member
+// that owns the verb; `aoex <suite> <member> …` names the member; a suite
+// in the suite is followed down. A verb two members own is refused, naming
+// them. A suite that still has a command of its own (an old install, a
+// suite that holds code) keeps its own verbs. Membership is the registry's
+// (`suite = "<suite>"` on the member, `offering = "suite"` on the suite);
+// a member's verbs are its command spec's (`specs/run/cli/cli.yaml`).
+
+/// The fleet registry: `$AO_HOME/ao/REPOS.toml`, else an `ao/` beside a
+/// directory above this binary, else `$AO_FLEET_ROOT/ao-ao/REPOS.toml`.
+fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
+    use std::path::PathBuf;
+    let mut bases: Vec<(PathBuf, bool)> = Vec::new();
+    if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
+        bases.push((PathBuf::from(h), false));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        bases.extend(exe.ancestors().skip(1).map(|a| (a.to_path_buf(), false)));
+    }
+    if let Some(f) = std::env::var_os("AO_FLEET_ROOT").filter(|f| !f.is_empty()) {
+        bases.push((PathBuf::from(f), true));
+    }
+    bases
+}
+
+fn family_dir(base: &std::path::Path, fleet: bool, fam: &str) -> std::path::PathBuf {
+    if fleet {
+        base.join(format!("ao-{fam}"))
+    } else {
+        base.join(fam)
+    }
+}
+
+/// The suites of the registry and their direct members, in registry order.
+fn parse_suites(text: &str) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut suites: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let mut members: Vec<(String, String)> = Vec::new();
+    let mut cur: Option<String> = None;
+    let val = |l: &str, key: &str| -> Option<String> {
+        let (k, v) = l.split_once('=')?;
+        (k.trim() == key).then(|| v.trim().trim_matches('"').to_string())
+    };
+    for line in text.lines() {
+        let l = line.split('#').next().unwrap_or("").trim();
+        if l.starts_with('[') {
+            cur = l.strip_prefix("[repo.ao-").and_then(|r| r.strip_suffix(']')).map(str::to_string);
+            continue;
+        }
+        let Some(f) = &cur else { continue };
+        if val(l, "offering").as_deref() == Some("suite") {
+            suites.entry(f.clone()).or_default();
+        }
+        if let Some(s) = val(l, "suite").filter(|s| !s.is_empty()) {
+            members.push((s, f.clone()));
+        }
+    }
+    for (s, m) in members {
+        if let Some(v) = suites.get_mut(&s) {
+            if !v.contains(&m) {
+                v.push(m);
+            }
+        }
+    }
+    suites
+}
+
+/// The top-level verbs of a command spec (`commands:`' keys).
+fn spec_verbs(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if !line.starts_with(' ') && !line.is_empty() && !line.starts_with('#') {
+            inside = line.trim_end() == "commands:";
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("  ") {
+            if rest.starts_with(|c: char| c.is_ascii_lowercase()) {
+                if let Some(k) = rest.strip_suffix(':').or_else(|| rest.split_once(':').map(|(k, _)| k)) {
+                    if !k.contains(' ') {
+                        out.push(k.to_string());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// What `aoex <suite> <word> …` does.
+#[derive(Debug, PartialEq)]
+enum SuiteRoute {
+    /// run `aoex <member> <rest…>` (the word kept unless it named the member)
+    Member { member: String, keep_word: bool },
+    /// the suite's own command handles it
+    Own,
+    /// the suite's merged command list
+    List,
+    /// refused, with the reason
+    Refuse(String),
+}
+
+/// THE DECISION, pure: `members` the suite's products with their verbs (a
+/// nested suite already expanded into its products), `own` the suite's own
+/// command's verbs when it has one.
+fn suite_route(suite: &str, word: Option<&str>, members: &[(String, Vec<String>)], nested: &[String], own: Option<&[String]>) -> SuiteRoute {
+    let Some(w) = word else { return if own.is_some() { SuiteRoute::Own } else { SuiteRoute::List } };
+    if own.is_none() && matches!(w, "help" | "--help" | "-h" | "commands") {
+        return SuiteRoute::List;
+    }
+    if members.iter().any(|(m, _)| m == w) || nested.iter().any(|n| n == w) {
+        return SuiteRoute::Member { member: w.to_string(), keep_word: false };
+    }
+    if own.is_some_and(|v| v.iter().any(|x| x == w)) || (own.is_some() && w.starts_with('-')) {
+        return SuiteRoute::Own;
+    }
+    let owners: Vec<&str> = members.iter().filter(|(_, v)| v.iter().any(|x| x == w)).map(|(m, _)| m.as_str()).collect();
+    match owners.as_slice() {
+        [one] => SuiteRoute::Member { member: (*one).to_string(), keep_word: true },
+        [] if own.is_some() => SuiteRoute::Own,
+        [] => SuiteRoute::Refuse(format!(
+            "aoex {suite} {w}: no product of the suite {suite} has the command {w} — `aoex {suite}` lists the suite's commands"
+        )),
+        many => SuiteRoute::Refuse(format!(
+            "aoex {suite} {w}: {w} is a command of {} — name the product: {}",
+            many.join(" and "),
+            many.iter().map(|m| format!("`aoex {suite} {m} {w} …`")).collect::<Vec<_>>().join(" or ")
+        )),
+    }
+}
+
+/// The suite's products with their verbs, nested suites expanded (a cycle
+/// is cut); `nested` gets the suites met inside.
+fn suite_products(suite: &str, suites: &std::collections::BTreeMap<String, Vec<String>>, verbs: &dyn Fn(&str) -> Vec<String>, seen: &mut Vec<String>, nested: &mut Vec<String>) -> Vec<(String, Vec<String>)> {
+    seen.push(suite.to_string());
+    let mut out = Vec::new();
+    for m in suites.get(suite).cloned().unwrap_or_default() {
+        if seen.contains(&m) {
+            continue;
+        }
+        if suites.contains_key(&m) {
+            nested.push(m.clone());
+            out.extend(suite_products(&m, suites, verbs, seen, nested));
+        } else {
+            out.push((m.clone(), verbs(&m)));
+        }
+    }
+    out
+}
+
+/// `aoex <suite> …` → the argument list to dispatch instead (a member's),
+/// `Ok(None)` = dispatch as usual (no suite, or the suite's own command),
+/// `Err(code)` = said and done (the list printed, or refused).
+fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
+    let name = args[0];
+    let bases = registry_bases();
+    let Some(text) = bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, "ao").join("REPOS.toml")).ok()) else {
+        return Ok(None);
+    };
+    let suites = parse_suites(&text);
+    if !suites.contains_key(name) {
+        return Ok(None);
+    }
+    let verbs = |fam: &str| -> Vec<String> {
+        bases
+            .iter()
+            .find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, fam).join("specs/run/cli/cli.yaml")).ok())
+            .map(|t| spec_verbs(&t))
+            .unwrap_or_default()
+    };
+    let mut nested = Vec::new();
+    let members = suite_products(name, &suites, &verbs, &mut Vec::new(), &mut nested);
+    let own_verbs = resolve(env, name).map(|_| verbs(name));
+    match suite_route(name, args.get(1).copied(), &members, &nested, own_verbs.as_deref()) {
+        SuiteRoute::Own => Ok(None),
+        SuiteRoute::Member { member, keep_word } => {
+            let rest = if keep_word { &args[1..] } else { &args[2..] };
+            Ok(Some(std::iter::once(member).chain(rest.iter().map(|s| s.to_string())).collect()))
+        }
+        SuiteRoute::List => {
+            println!("{name} — a suite: the merged commands of its products ({})", members.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>().join(", "));
+            let mut all: Vec<(&str, &str)> = members.iter().flat_map(|(m, v)| v.iter().map(move |x| (x.as_str(), m.as_str()))).collect();
+            all.sort();
+            for (v, m) in &all {
+                let shared = all.iter().filter(|(x, _)| x == v).count() > 1;
+                println!("  {v:<16} {m}{}", if shared { "   (also another product's: `aoex <suite> <product> <command>`)" } else { "" });
+            }
+            Err(0)
+        }
+        SuiteRoute::Refuse(m) => {
+            eprintln!("{m}");
+            Err(EXIT_USAGE)
+        }
+    }
+}
+
+#[cfg(test)]
+mod suite_tests {
+    use super::*;
+
+    const REG: &str = r#"
+[repo.ao-obsv]
+offering = "suite"
+[repo.ao-lens]
+offering = "product"
+suite = "obsv"
+[repo.ao-moni]
+offering = "product"
+suite = "obsv"
+[repo.ao-ops]
+offering = "suite"
+[repo.ao-prot]
+suite = "ops"   # a product of ops
+"#;
+
+    fn m(v: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
+        v.iter().map(|(a, b)| (a.to_string(), b.iter().map(|x| x.to_string()).collect())).collect()
+    }
+
+    #[test]
+    fn the_registry_names_the_suites_and_their_members() {
+        let s = parse_suites(REG);
+        assert_eq!(s["obsv"], vec!["lens", "moni"]);
+        assert_eq!(s["ops"], vec!["prot"]);
+        assert!(!s.contains_key("lens"));
+    }
+
+    #[test]
+    fn a_spec_gives_its_top_level_verbs() {
+        let t = "family: lens\nparameters:\n  agent: {}\ncommands:\n  alert:\n    about: x\n    commands:\n      list: {}\n  runs:\n    about: y\nextensions: {}\n";
+        assert_eq!(spec_verbs(t), vec!["alert", "runs"]);
+    }
+
+    #[test]
+    fn a_suites_commands_are_its_products_merged() {
+        let ms = m(&[("lens", &["alert", "runs", "policy"]), ("moni", &["check", "policy"])]);
+        // a verb one product owns goes to it, unchanged
+        assert_eq!(suite_route("obsv", Some("runs"), &ms, &[], None), SuiteRoute::Member { member: "lens".into(), keep_word: true });
+        assert_eq!(suite_route("obsv", Some("check"), &ms, &[], None), SuiteRoute::Member { member: "moni".into(), keep_word: true });
+        // naming the product
+        assert_eq!(suite_route("obsv", Some("moni"), &ms, &[], None), SuiteRoute::Member { member: "moni".into(), keep_word: false });
+        // two owners: refused, naming both
+        let SuiteRoute::Refuse(why) = suite_route("obsv", Some("policy"), &ms, &[], None) else { panic!() };
+        assert!(why.contains("lens and moni") && why.contains("aoex obsv moni policy"), "{why}");
+        // nobody's
+        assert!(matches!(suite_route("obsv", Some("nope"), &ms, &[], None), SuiteRoute::Refuse(_)));
+        // bare, or help: the merged list
+        assert_eq!(suite_route("obsv", None, &ms, &[], None), SuiteRoute::List);
+        assert_eq!(suite_route("obsv", Some("help"), &ms, &[], None), SuiteRoute::List);
+    }
+
+    #[test]
+    fn a_suite_with_a_command_of_its_own_keeps_its_verbs() {
+        let ms = m(&[("lens", &["alert", "runs"]), ("moni", &["check"])]);
+        let own = vec!["alert".to_string(), "collect".to_string()];
+        assert_eq!(suite_route("obsv", Some("alert"), &ms, &[], Some(&own)), SuiteRoute::Own);
+        assert_eq!(suite_route("obsv", Some("check"), &ms, &[], Some(&own)), SuiteRoute::Member { member: "moni".into(), keep_word: true });
+        assert_eq!(suite_route("obsv", Some("--help"), &ms, &[], Some(&own)), SuiteRoute::Own);
+        assert_eq!(suite_route("obsv", None, &ms, &[], Some(&own)), SuiteRoute::Own);
+    }
+
+    #[test]
+    fn a_suite_in_the_suite_is_followed_down() {
+        let reg = "[repo.ao-all]\noffering = \"suite\"\n[repo.ao-obsv]\noffering = \"suite\"\nsuite = \"all\"\n[repo.ao-lens]\nsuite = \"obsv\"\n[repo.ao-prot]\nsuite = \"all\"\n";
+        let s = parse_suites(reg);
+        let verbs = |f: &str| if f == "lens" { vec!["runs".to_string()] } else { vec!["backup".to_string()] };
+        let mut nested = Vec::new();
+        let ms = suite_products("all", &s, &verbs, &mut Vec::new(), &mut nested);
+        assert_eq!(ms.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>(), vec!["lens", "prot"]);
+        assert_eq!(nested, vec!["obsv"]);
+        assert_eq!(suite_route("all", Some("runs"), &ms, &nested, None), SuiteRoute::Member { member: "lens".into(), keep_word: true });
+        assert_eq!(suite_route("all", Some("obsv"), &ms, &nested, None), SuiteRoute::Member { member: "obsv".into(), keep_word: false });
     }
 }
