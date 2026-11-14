@@ -9,7 +9,7 @@ topic: configs
 ## Firewall configuration
 
 The ports the aoex family listens on, and what opens them.
-The zone, the GUI and REST port blocks, the services `ao-gui` and `ao-api`, and opening or checking a port by hand are the same for every family: [the fleet's firewall](../../../ao-ao/docs/md/firewall.md).
+The zone, the GUI and REST port blocks, the services `ao-gui` and `ao-api`, and opening or checking a port by hand are the same for every family: [the fleet's firewall](../../../ao/docs/md/firewall.md).
 
 | port | proto | what | binds by default | opened by |
 |---|---|---|---|---|

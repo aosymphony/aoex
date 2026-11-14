@@ -25,7 +25,7 @@ you drive it.
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
-  `$AO_FLEET_ROOT/ao-sdlc`; family ao's where sdlc is not installed yet)
+  `$AO_FLEET_ROOT/sdlc`; family ao's where sdlc is not installed yet)
   through the workflow engine — `aoex wfen
   workflow run --file <card> --param FAMILY=prot --param
   DEPLOY_CATEGORY=host` — so the run is recorded like every engine run;
@@ -77,7 +77,7 @@ A suite is a collection of products; its commands are the merge of all its produ
 
 ## Layout
 
-Layout follows [`../ao-ao/LAYOUT-conventions.md`](../ao-ao/LAYOUT-conventions.md).
+Layout follows [`../ao/LAYOUT-conventions.md`](../ao/LAYOUT-conventions.md).
 Kind: **Executor** — so it carries only a minimal `specs/deploy/docker/` image
 (the dispatcher binary) and no committed `man/`: the dispatcher parses argv
 by hand (kubectl-style), so there is no clap command tree for `clap_mangen`
@@ -132,6 +132,6 @@ cargo test  --workspace
 HOW the Rust graph above is wired mechanically: `ao-aoex` resolves
 `base-cli-common` from `ao-base` by git tag; a gitignored
 `.cargo/config.toml` `[patch]` redirects it at the working
-`../ao-base` checkout for co-development (standalone clones fetch the
+`../base` checkout for co-development (standalone clones fetch the
 tag). The executor is its own repo rather than a binary buried in a
 Library.
