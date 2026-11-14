@@ -233,7 +233,7 @@ commands:
       language-sets.yaml), by claude or deepl. aoex hands the call to
       the ao driver (`scripts/aoex.sh ao translate …` of the plane:
       $AO_HOME/ao, an `ao/` above this binary, or the checkout
-      $AO_FLEET_ROOT/ao-ao). `--estimate` prints the cost per kind,
+      $AO_FLEET_ROOT/ao). `--estimate` prints the cost per kind,
       language and engine and sends nothing; without `--yes` a run
       stops after the estimate. A real run goes through the workflow
       engine (the ao card `translate`) and appends its cost to
