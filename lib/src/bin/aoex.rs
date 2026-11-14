@@ -673,7 +673,7 @@ const AO_TRANSLATE: &str = "translate";
 
 /// `aoex translate [options]` → the ao plane's driver `scripts/aoex.sh ao
 /// translate [options]` (the plane: `$AO_HOME/ao`, an `ao/` above this
-/// binary, or the checkout `$AO_FLEET_ROOT/ao-ao` — the first that carries
+/// binary, or the checkout `$AO_FLEET_ROOT/ao` — the first that carries
 /// the card `translate`).
 fn translate_verb(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let ao = match ao_plane(AO_TRANSLATE) {
@@ -774,12 +774,12 @@ fn card_owners(verb: &str) -> &'static [&'static str] {
 
 /// WHERE THE AO FAMILY IS: its installed subtree (`$AO_HOME/ao`, else an
 /// `ao/` beside a directory above this binary — it lives in `$AO_HOME/bin`
-/// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT/ao-ao`).
+/// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT/ao`).
 /// The first that carries REPOS.toml and, beside it, the card (sdlc's, else
 /// ao's — `card_owners`) wins.
 fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     use std::path::PathBuf;
-    // (base, fleet?): an installed tree holds `<base>/<family>`, a fleet `<base>/ao-<family>`
+    // (base, fleet?): an installed tree and a fleet both hold `<base>/<family>`
     let mut bases: Vec<(PathBuf, bool)> = Vec::new();
     if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
         bases.push((PathBuf::from(h), false));
@@ -790,7 +790,7 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     if let Some(f) = std::env::var_os("AO_FLEET_ROOT").filter(|f| !f.is_empty()) {
         bases.push((PathBuf::from(f), true));
     }
-    let dir = |base: &PathBuf, fleet: bool, fam: &str| if fleet { base.join(format!("ao-{fam}")) } else { base.join(fam) };
+    let dir = |base: &PathBuf, _fleet: bool, fam: &str| base.join(fam);
     let mut searched: Vec<String> = Vec::new();
     for (base, fleet) in &bases {
         let repos = dir(base, *fleet, "ao").join("REPOS.toml");
@@ -811,7 +811,7 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
 }
 
 /// THE FLEET'S FAMILIES, from the fleet registry (ao-ao/REPOS.toml, which
-/// the ao install ships as `$AO_HOME/ao/REPOS.toml`): every `[repo.ao-<id>]`
+/// the ao install ships as `$AO_HOME/ao/REPOS.toml`): every `[repo.<id>]` (or older `[repo.ao-<id>]`)
 /// that is neither retired nor embedded (an embedded substrate is compiled
 /// into others and never installed) nor fleet tooling (`fleet-tooling =
 /// true`, 2026-10-31: ghub-mirr, the GitHub mirror — outside the classes, no
@@ -820,6 +820,13 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
 fn known_families(repos: &std::path::Path) -> Vec<String> {
     let text = std::fs::read_to_string(repos).unwrap_or_default();
     parse_families(&text)
+}
+
+/// The family of a REPOS.toml table header: `[repo.<id>]` or the older
+/// `[repo.ao-<id>]` (the `ao-` stripped only when present).
+fn repo_key(header: &str) -> Option<&str> {
+    let k = header.trim().strip_prefix("[repo.")?.strip_suffix(']')?;
+    Some(k.strip_prefix("ao-").unwrap_or(k))
 }
 
 fn parse_families(text: &str) -> Vec<String> {
@@ -836,10 +843,7 @@ fn parse_families(text: &str) -> Vec<String> {
         let l = line.split('#').next().unwrap_or("").trim();
         if l.starts_with('[') {
             flush(&mut cur, &mut out);
-            cur = l
-                .strip_prefix("[repo.ao-")
-                .and_then(|r| r.strip_suffix(']'))
-                .map(|f| (f.trim().to_string(), false));
+            cur = repo_key(l).map(|f| (f.trim().to_string(), false));
             continue;
         }
         let Some((_, excluded)) = cur.as_mut() else { continue };
@@ -920,9 +924,11 @@ mod estate_tests {
         let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
                  [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n\
-                 [repo.ao-ghub-mirr]\nfleet-tooling = true\n[repo.ao-parq]\noffering = \"utility\"\n";
-        // fleet tooling is no family; a utility is installable like any other
-        assert_eq!(parse_families(t), ["parq", "pkmg", "prot"]);
+                 [repo.ao-ghub-mirr]\nfleet-tooling = true\n[repo.ao-parq]\noffering = \"utility\"\n\
+                 [repo.ao]\noffering = \"product\"\n[repo.snap]\noffering = \"product\"\n";
+        // fleet tooling is no family; a utility is installable like any other;
+        // a bare key (`[repo.snap]`) reads like the `ao-` one
+        assert_eq!(parse_families(t), ["parq", "pkmg", "prot", "snap"]);
     }
 
     #[test]
@@ -952,16 +958,16 @@ mod estate_tests {
         }
     }
 
-    /// THE GATE (like the prvd one): no fleet family — no `ao-<id>` checkout
-    /// beside this repo, no `[repo.ao-<id>]` in the fleet registry — may be
+    /// THE GATE (like the prvd one): no fleet family — no `<id>` checkout
+    /// beside this repo, no `[repo.<id>]` in the fleet registry — may be
     /// named install | uninstall | update | verify: `aoex install …` could
     /// no longer reach it.
     #[test]
     fn no_family_is_named_like_an_install_word() {
         let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        if let Ok(t) = std::fs::read_to_string(fleet.join("ao-ao").join("REPOS.toml")) {
+        if let Ok(t) = std::fs::read_to_string(fleet.join("ao").join("REPOS.toml")) {
             for l in t.lines() {
-                if let Some(fam) = l.trim().strip_prefix("[repo.ao-").and_then(|r| r.strip_suffix(']')) {
+                if let Some(fam) = super::repo_key(l) {
                     assert!(!INSTALL_WORDS.contains(&fam), "REPOS.toml: family {fam} equals an install word");
                 }
             }
@@ -975,14 +981,15 @@ mod estate_tests {
         if let Ok(rd) = std::fs::read_dir(&fleet) {
             for e in rd.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
-                if let Some(fam) = name.strip_prefix("ao-") {
+                if e.file_type().is_ok_and(|t| t.is_dir()) && (e.path().join("Cargo.toml").is_file() || e.path().join("scripts/aoex.sh").is_file()) {
+                    let fam = name.strip_prefix("ao-").unwrap_or(&name);
                     assert!(!ESTATE_VERBS.contains(&fam), "repository {name}: the family id equals an estate verb");
                 }
             }
         }
-        if let Ok(t) = std::fs::read_to_string(fleet.join("ao-ao").join("REPOS.toml")) {
+        if let Ok(t) = std::fs::read_to_string(fleet.join("ao").join("REPOS.toml")) {
             for l in t.lines() {
-                if let Some(fam) = l.trim().strip_prefix("[repo.ao-").and_then(|r| r.strip_suffix(']')) {
+                if let Some(fam) = super::repo_key(l) {
                     assert!(!ESTATE_VERBS.contains(&fam), "REPOS.toml: family {fam} equals an estate verb");
                 }
             }
@@ -1056,7 +1063,8 @@ mod prvd_tests {
         let Ok(rd) = std::fs::read_dir(&fleet) else { return };
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            if let Some(fam) = name.strip_prefix("ao-") {
+            if e.file_type().is_ok_and(|t| t.is_dir()) && (e.path().join("Cargo.toml").is_file() || e.path().join("scripts/aoex.sh").is_file()) {
+                let fam = name.strip_prefix("ao-").unwrap_or(&name);
                 assert!(!PRVD_VERBS.contains(&fam), "repository {name}: the family id equals a prvd verb");
             }
         }
@@ -1591,7 +1599,7 @@ fn print_plugin_group(env: &Env, maturity: aoex::PluginMaturity) {
 // a member's verbs are its command spec's (`specs/run/cli/cli.yaml`).
 
 /// The fleet registry: `$AO_HOME/ao/REPOS.toml`, else an `ao/` beside a
-/// directory above this binary, else `$AO_FLEET_ROOT/ao-ao/REPOS.toml`.
+/// directory above this binary, else `$AO_FLEET_ROOT/ao/REPOS.toml`.
 fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
     use std::path::PathBuf;
     let mut bases: Vec<(PathBuf, bool)> = Vec::new();
@@ -1607,12 +1615,10 @@ fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
     bases
 }
 
-fn family_dir(base: &std::path::Path, fleet: bool, fam: &str) -> std::path::PathBuf {
-    if fleet {
-        base.join(format!("ao-{fam}"))
-    } else {
-        base.join(fam)
-    }
+/// A family's directory under a base: an installed tree and a fleet of
+/// checkouts both name it after the family.
+fn family_dir(base: &std::path::Path, _fleet: bool, fam: &str) -> std::path::PathBuf {
+    base.join(fam)
 }
 
 /// The suites of the registry and their direct members, in registry order.
@@ -1627,7 +1633,7 @@ fn parse_suites(text: &str) -> std::collections::BTreeMap<String, Vec<String>> {
     for line in text.lines() {
         let l = line.split('#').next().unwrap_or("").trim();
         if l.starts_with('[') {
-            cur = l.strip_prefix("[repo.ao-").and_then(|r| r.strip_suffix(']')).map(str::to_string);
+            cur = repo_key(l).map(str::to_string);
             continue;
         }
         let Some(f) = &cur else { continue };
