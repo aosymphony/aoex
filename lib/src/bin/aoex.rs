@@ -284,12 +284,13 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         },
     };
 
-    let status = Command::new(&resolved.path)
-        .args(plugin_args)
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+    let status = status_retrying(
+        Command::new(&resolved.path)
+            .args(plugin_args)
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit()),
+    );
 
     let code = match status {
         Ok(s) => s.code().unwrap_or(1) as u8,
@@ -1109,13 +1110,14 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
         return EXIT_PLUGIN_NOT_FOUND;
     };
 
-    let status = Command::new(&resolved.path)
-        .arg(verb)
-        .args(&passthrough)
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+    let status = status_retrying(
+        Command::new(&resolved.path)
+            .arg(verb)
+            .args(&passthrough)
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit()),
+    );
     let code = match status {
         Ok(s) => s.code().unwrap_or(1) as u8,
         Err(e) => {
@@ -1127,6 +1129,25 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
+}
+
+/// Start a resolved plugin, retrying a start refused with ETXTBSY ("text
+/// file busy"): a plugin file written a moment ago can still be open for
+/// writing in a process forked meanwhile — a parallel install, a test harness
+/// writing plugins on many threads. The window is microseconds; a busy file
+/// past a second is reported as before.
+fn status_retrying(cmd: &mut Command) -> std::io::Result<std::process::ExitStatus> {
+    const ETXTBSY: i32 = 26;
+    let mut tries = 0;
+    loop {
+        match cmd.status() {
+            Err(e) if e.raw_os_error() == Some(ETXTBSY) && tries < 40 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            r => return r,
+        }
+    }
 }
 
 fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {

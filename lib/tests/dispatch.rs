@@ -340,8 +340,10 @@ fn elapsed_flag_prints_timing_to_stderr() {
 // Agent-mode JSON help
 // ═══════════════════════════════════════════════════════════════════
 
-/// Same as run_aoex but forces agent mode via AI_AGENT=1 so the
-/// dispatcher emits the JSON help schema.
+/// Same as run_aoex but in agent mode, ASKED for: help is JSON only when the
+/// caller asks (`AO_MODE=agent`, `--agent`, `--output json` — base
+/// cli-common `wants_json_help`); an agent-framework variable such as
+/// AI_AGENT alone keeps help text.
 fn run_aoex_agent(
     args: &[&str],
     plugin_dir: Option<&Path>,
@@ -354,6 +356,7 @@ fn run_aoex_agent(
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
+    cmd.env("AO_MODE", "agent");
     if let Some(p) = plugin_dir {
         cmd.env("AO_PLUGIN_DIR", p);
     }
@@ -632,11 +635,25 @@ fn write_script(path: &Path, body: &str) {
     }
 }
 
+/// A copy of the aoex binary alone in a directory of its own. The resolver
+/// also looks NEXT TO the running binary (kubectl-style), and in a shared
+/// target directory every family's aoex-<x> sits beside aoex — a test of a
+/// family that is not installed must not find one there.
+fn lone_aoex(dir: &Path) -> PathBuf {
+    let bin = dir.join("lone-bin");
+    fs::create_dir_all(&bin).unwrap();
+    let dest = bin.join("aoex");
+    if !dest.exists() {
+        fs::copy(aoex_bin(), &dest).unwrap();
+    }
+    dest
+}
+
 /// ON-DEMAND INSTALL (2026-10-31): a family with no command is handed to the
 /// install module (`aoex-ao install on-demand <family>`); on 0 the command
 /// runs, unchanged; on 3 the call stops with 3; on 127 it is "plugin not found".
 fn run_plain(args: &[&str], plugins: &Path) -> std::process::Output {
-    let mut cmd = Command::new(aoex_bin());
+    let mut cmd = Command::new(lone_aoex(plugins.parent().unwrap_or(plugins)));
     cmd.args(args);
     cmd.env_clear();
     cmd.env("AO_MODE", "human");
