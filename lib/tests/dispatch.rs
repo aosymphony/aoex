@@ -510,6 +510,8 @@ fn dispatcher_can_invoke_real_aoex_lens() {
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
+    // help is JSON only when asked for (base cli-common wants_json_help)
+    cmd.env("AO_MODE", "agent");
     cmd.env("AO_PLUGIN_DIR", tmp.path());
     let out = cmd.output().expect("spawn");
 
@@ -545,6 +547,8 @@ fn dispatcher_can_invoke_real_aoex_mftr() {
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
+    // help is JSON only when asked for (base cli-common wants_json_help)
+    cmd.env("AO_MODE", "agent");
     cmd.env("AO_PLUGIN_DIR", tmp.path());
     let out = cmd.output().expect("spawn");
 
