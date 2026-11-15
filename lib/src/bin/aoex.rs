@@ -673,7 +673,7 @@ const AO_TRANSLATE: &str = "translate";
 
 /// `aoex translate [options]` → the ao plane's driver `scripts/aoex.sh ao
 /// translate [options]` (the plane: `$AO_HOME/ao`, an `ao/` above this
-/// binary, or the checkout `$AO_FLEET_ROOT/ao` — the first that carries
+/// binary, or the ao checkout of `$AO_FLEET_ROOT` — the first that carries
 /// the card `translate`).
 fn translate_verb(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let ao = match ao_plane(AO_TRANSLATE) {
@@ -774,32 +774,20 @@ fn card_owners(verb: &str) -> &'static [&'static str] {
 
 /// WHERE THE AO FAMILY IS: its installed subtree (`$AO_HOME/ao`, else an
 /// `ao/` beside a directory above this binary — it lives in `$AO_HOME/bin`
-/// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT/ao`).
-/// The first that carries REPOS.toml and, beside it, the card (sdlc's, else
-/// ao's — `card_owners`) wins.
+/// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT`'s ao
+/// checkout, `op/ao`). The first that carries REPOS.toml and, beside it, the
+/// card (sdlc's, else ao's — `card_owners`) wins.
 fn ao_plane(verb: &str) -> Result<AoPlane, String> {
-    use std::path::PathBuf;
-    // (base, fleet?): an installed tree and a fleet both hold `<base>/<family>`
-    let mut bases: Vec<(PathBuf, bool)> = Vec::new();
-    if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
-        bases.push((PathBuf::from(h), false));
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        bases.extend(exe.ancestors().skip(1).map(|a| (a.to_path_buf(), false)));
-    }
-    if let Some(f) = std::env::var_os("AO_FLEET_ROOT").filter(|f| !f.is_empty()) {
-        bases.push((PathBuf::from(f), true));
-    }
-    let dir = |base: &PathBuf, _fleet: bool, fam: &str| base.join(fam);
+    let bases = registry_bases();
     let mut searched: Vec<String> = Vec::new();
     for (base, fleet) in &bases {
-        let repos = dir(base, *fleet, "ao").join("REPOS.toml");
+        let repos = family_dir(base, *fleet, "ao").join("REPOS.toml");
         for owner in card_owners(verb) {
-            let card = dir(base, *fleet, owner).join("specs").join("run").join("wf").join("base").join(format!("{verb}.yaml"));
+            let card = family_dir(base, *fleet, owner).join("specs").join("run").join("wf").join("base").join(format!("{verb}.yaml"));
             if repos.is_file() && card.is_file() {
                 return Ok(AoPlane { repos, card });
             }
-            searched.push(dir(base, *fleet, owner).display().to_string());
+            searched.push(family_dir(base, *fleet, owner).display().to_string());
         }
     }
     Err(format!(
@@ -964,8 +952,8 @@ mod estate_tests {
     /// no longer reach it.
     #[test]
     fn no_family_is_named_like_an_install_word() {
-        let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        if let Ok(t) = std::fs::read_to_string(fleet.join("ao").join("REPOS.toml")) {
+        let fleet = super::fleet_root(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        if let Ok(t) = std::fs::read_to_string(super::checkout_dir(&fleet, "ao").join("REPOS.toml")) {
             for l in t.lines() {
                 if let Some(fam) = super::repo_key(l) {
                     assert!(!INSTALL_WORDS.contains(&fam), "REPOS.toml: family {fam} equals an install word");
@@ -977,17 +965,13 @@ mod estate_tests {
 
     #[test]
     fn no_fleet_family_is_named_like_an_estate_verb() {
-        let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        if let Ok(rd) = std::fs::read_dir(&fleet) {
-            for e in rd.flatten() {
-                let name = e.file_name().to_string_lossy().to_string();
-                if e.file_type().is_ok_and(|t| t.is_dir()) && (e.path().join("Cargo.toml").is_file() || e.path().join("scripts/aoex.sh").is_file()) {
-                    let fam = name.strip_prefix("ao-").unwrap_or(&name);
-                    assert!(!ESTATE_VERBS.contains(&fam), "repository {name}: the family id equals an estate verb");
-                }
+        let fleet = super::fleet_root(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        for (fam, dir) in super::fleet_checkouts(&fleet) {
+            if dir.join("Cargo.toml").is_file() || dir.join("scripts/aoex.sh").is_file() {
+                assert!(!ESTATE_VERBS.contains(&fam.as_str()), "repository {}: the family id equals an estate verb", dir.display());
             }
         }
-        if let Ok(t) = std::fs::read_to_string(fleet.join("ao").join("REPOS.toml")) {
+        if let Ok(t) = std::fs::read_to_string(super::checkout_dir(&fleet, "ao").join("REPOS.toml")) {
             for l in t.lines() {
                 if let Some(fam) = super::repo_key(l) {
                     assert!(!ESTATE_VERBS.contains(&fam), "REPOS.toml: family {fam} equals an estate verb");
@@ -1059,13 +1043,10 @@ mod prvd_tests {
     /// `aoex-<family>` package is named like a prvd verb.
     #[test]
     fn no_fleet_family_is_named_like_a_prvd_verb() {
-        let fleet = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let Ok(rd) = std::fs::read_dir(&fleet) else { return };
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if e.file_type().is_ok_and(|t| t.is_dir()) && (e.path().join("Cargo.toml").is_file() || e.path().join("scripts/aoex.sh").is_file()) {
-                let fam = name.strip_prefix("ao-").unwrap_or(&name);
-                assert!(!PRVD_VERBS.contains(&fam), "repository {name}: the family id equals a prvd verb");
+        let fleet = super::fleet_root(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        for (fam, dir) in super::fleet_checkouts(&fleet) {
+            if dir.join("Cargo.toml").is_file() || dir.join("scripts/aoex.sh").is_file() {
+                assert!(!PRVD_VERBS.contains(&fam.as_str()), "repository {}: the family id equals a prvd verb", dir.display());
             }
         }
     }
@@ -1599,9 +1580,12 @@ fn print_plugin_group(env: &Env, maturity: aoex::PluginMaturity) {
 // a member's verbs are its command spec's (`specs/run/cli/cli.yaml`).
 
 /// The fleet registry: `$AO_HOME/ao/REPOS.toml`, else an `ao/` beside a
-/// directory above this binary, else `$AO_FLEET_ROOT/ao/REPOS.toml`.
+/// directory above this binary, else the ao checkout of `$AO_FLEET_ROOT`
+/// (`op/ao/REPOS.toml`). Each base says whether it is a fleet of checkouts.
 fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
     use std::path::PathBuf;
+    // (base, fleet?): an installed tree holds `<base>/<family>`, a fleet the
+    // checkouts of its layout
     let mut bases: Vec<(PathBuf, bool)> = Vec::new();
     if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
         bases.push((PathBuf::from(h), false));
@@ -1610,15 +1594,92 @@ fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
         bases.extend(exe.ancestors().skip(1).map(|a| (a.to_path_buf(), false)));
     }
     if let Some(f) = std::env::var_os("AO_FLEET_ROOT").filter(|f| !f.is_empty()) {
-        bases.push((PathBuf::from(f), true));
+        bases.push((fleet_root(std::path::Path::new(&f)), true));
     }
     bases
 }
 
-/// A family's directory under a base: an installed tree and a fleet of
-/// checkouts both name it after the family.
-fn family_dir(base: &std::path::Path, _fleet: bool, fam: &str) -> std::path::PathBuf {
-    base.join(fam)
+/// A family's directory under a base: an installed tree names it after the
+/// family (`<base>/<family>`); a fleet of checkouts — `fleet`, or a base
+/// that is a fleet root (a directory above a checkout's binary) — holds it
+/// where its layout says (`checkout_dir`).
+fn family_dir(base: &std::path::Path, fleet: bool, fam: &str) -> std::path::PathBuf {
+    if fleet || base.join("op/ao/REPOS.toml").is_file() {
+        checkout_dir(base, fam)
+    } else {
+        base.join(fam)
+    }
+}
+
+/// The fleet root a directory stands for: a side directory of the layout
+/// (op/, cl/, in/ with an op/ beside it) or a checkout inside one stands for
+/// the directory above it; any other directory (a flat fleet) is the root
+/// itself, returned as given.
+fn fleet_root(dir: &std::path::Path) -> std::path::PathBuf {
+    let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let side = |d: &std::path::Path| {
+        d.file_name().and_then(|n| n.to_str()).is_some_and(|n| matches!(n, "op" | "cl" | "in"))
+            && d.parent().is_some_and(|r| r.join("op").is_dir())
+    };
+    if side(&real) {
+        return real.parent().map(std::path::Path::to_path_buf).unwrap_or(real);
+    }
+    match real.parent() {
+        Some(p) if side(p) => p.parent().map(std::path::Path::to_path_buf).unwrap_or(real),
+        _ => dir.to_path_buf(),
+    }
+}
+
+/// THE CHECKOUT of a family (`<x>` or an older `ao-<x>`) in a fleet:
+/// REPOS.toml's `dir` (`op/<x>`, `cl/<x>`, `in/<x>`), else the first of
+/// op/<x>, cl/<x>, in/<x>, <x> that exists (a flat fleet); nothing there →
+/// op/<x> on a layout fleet, else <x>.
+fn checkout_dir(fleet: &std::path::Path, fam: &str) -> std::path::PathBuf {
+    let bare = fam.strip_prefix("ao-").unwrap_or(fam);
+    if let Some(d) = repos_toml_dir(fleet, bare).map(|d| fleet.join(d)).filter(|d| d.is_dir()) {
+        return d;
+    }
+    let found = ["op", "cl", "in"].iter().map(|s| fleet.join(s).join(bare)).chain([fleet.join(bare), fleet.join(fam)]).find(|d| d.is_dir());
+    found.unwrap_or_else(|| if fleet.join("op").is_dir() { fleet.join("op").join(bare) } else { fleet.join(bare) })
+}
+
+/// `dir = "…"` of REPOS.toml's `[repo.<fam>]` table — REPOS.toml at
+/// <fleet>/op/ao, else <fleet>/ao (a flat fleet).
+fn repos_toml_dir(fleet: &std::path::Path, fam: &str) -> Option<String> {
+    let text = std::fs::read_to_string(fleet.join("op/ao/REPOS.toml")).or_else(|_| std::fs::read_to_string(fleet.join("ao/REPOS.toml"))).ok()?;
+    let mut here = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            here = repo_key(t) == Some(fam);
+        } else if here {
+            if let Some(v) = t.strip_prefix("dir").map(str::trim_start).and_then(|r| r.strip_prefix('=')) {
+                return v.trim().strip_prefix('"').and_then(|v| v.split('"').next()).map(str::to_string);
+            }
+        }
+    }
+    None
+}
+
+/// Every checkout of a fleet with its family: the directories under op/,
+/// cl/, in/ and the root itself, symlinks skipped (a compatibility link is
+/// no second checkout), the first per family (a split family's open one).
+#[cfg(test)]
+fn fleet_checkouts(fleet: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
+    let mut out: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for d in ["op", "cl", "in", ""].iter().map(|s| fleet.join(s)) {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let mut es: Vec<_> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).collect();
+        es.sort_by_key(|e| e.file_name());
+        for e in es {
+            let name = e.file_name().to_string_lossy().to_string();
+            let fam = name.strip_prefix("ao-").unwrap_or(&name).to_string();
+            if !matches!(fam.as_str(), "op" | "cl" | "in") && !out.iter().any(|(f, _)| *f == fam) {
+                out.push((fam, e.path()));
+            }
+        }
+    }
+    out
 }
 
 /// The suites of the registry and their direct members, in registry order.
