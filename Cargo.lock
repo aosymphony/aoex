@@ -95,6 +95,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "base-cli-common"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/base.git?tag=v1.0.74#db77209cb96fe761df44817126e89d31bf1f87ce"
 dependencies = [
  "base-registry",
  "clap",
@@ -108,6 +109,7 @@ dependencies = [
 [[package]]
 name = "base-registry"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/base.git?tag=v1.0.74#db77209cb96fe761df44817126e89d31bf1f87ce"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -179,6 +181,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chrono-tz"
+version = "0.10.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6139a8597ed92cf816dfb33f5dd6cf0bb93a6adc938f11039f371bc5bcd26c3"
+dependencies = [
+ "chrono",
+ "phf",
+]
+
+[[package]]
 name = "clap"
 version = "4.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -227,10 +239,13 @@ checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 [[package]]
 name = "command-spec"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.74#fc8de12ee420858a5404e34e14ab14f4094a7544"
 dependencies = [
  "anyhow",
  "base64",
+ "chrono",
  "hmac",
+ "libc",
  "msgh-lib",
  "policy-lib",
  "serde",
@@ -504,6 +519,7 @@ checksum = "6b947ae49db0d222b1dbc6b113ce7248a3fc3a6ca21b696717bfc000ba4484d8"
 [[package]]
 name = "msgh-lib"
 version = "0.1.0"
+source = "git+https://github.com/aosymphony/msgh.git?tag=v1.0.74#1d16bc16b09fa9dbb14a8fca306dc4abd395ad4c"
 dependencies = [
  "chrono",
  "serde",
@@ -557,6 +573,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "phf"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "913273894cec178f401a31ec4b656318d95473527be05c0752cc41cdc32be8b7"
+dependencies = [
+ "phf_shared",
+]
+
+[[package]]
+name = "phf_shared"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06005508882fb681fd97892ecff4b7fd0fee13ef1aa569f8695dae7ab9099981"
+dependencies = [
+ "siphasher",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -565,8 +599,11 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 [[package]]
 name = "policy-lib"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.74#fc8de12ee420858a5404e34e14ab14f4094a7544"
 dependencies = [
  "anyhow",
+ "chrono",
+ "chrono-tz",
  "clap",
  "msgh-lib",
  "serde",
@@ -801,6 +838,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "siphasher"
+version = "1.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -972,6 +1015,7 @@ checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 [[package]]
 name = "user-lib"
 version = "0.1.0"
+source = "git+https://github.com/aosymphony/user.git?tag=v1.0.74#e9596ecf79f4697d9bd854806d2d50b4e4887e14"
 dependencies = [
  "command-spec",
  "data-encoding",
@@ -1275,6 +1319,7 @@ dependencies = [
 [[package]]
 name = "workflow-spec"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/wfsp.git?tag=v1.0.74#4b3ec6ce1b666143bdc8b44c8d8569240519cfac"
 dependencies = [
  "indexmap",
  "regex",
@@ -1286,6 +1331,7 @@ dependencies = [
 [[package]]
 name = "workload-spec"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.74#e5d064a181f0849d8cb3a4aee7fd96b1ac43914e"
 dependencies = [
  "serde",
 ]
@@ -1293,6 +1339,7 @@ dependencies = [
 [[package]]
 name = "workload-worklist"
 version = "1.0.0"
+source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.74#e5d064a181f0849d8cb3a4aee7fd96b1ac43914e"
 dependencies = [
  "serde",
  "serde_json",
