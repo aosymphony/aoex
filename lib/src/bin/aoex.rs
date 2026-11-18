@@ -213,6 +213,14 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return 2;
     }
 
+    // A DEPRECATED FAMILY NAME still runs, as the new family, with a warning
+    // that names the new command — scripts keep running for one release.
+    if let Some(call) = deprecated_alias(args) {
+        eprintln!("{}", call.warning);
+        let call: Vec<&str> = call.args.iter().map(String::as_str).collect();
+        return run(&call, elapsed, started);
+    }
+
     // THE TRANSLATE COMMAND of the platform family (user 2026-10-26: "put
     // all translation work into a translate command of ao which could be
     // run on demand for different languages and options"): ao's verbs are
@@ -329,6 +337,53 @@ const INSTALL_LEGACY: &str = "dvop";
 /// FAMILIES RENAMED: `aoex <old> …` is refused by name, pointing at the new
 /// one (no alias — a family has one name).
 const RENAMED_FAMILIES: &[(&str, &str)] = &[("dvop", "sdlc")];
+
+/// FAMILY NAMES DEPRECATED, for ONE release (USER 2026-11-18: vmcs → vift,
+/// fault-tolerant virtualisation; vmmg → vvft, the VMs; csmg → vcft, the
+/// containers): `aoex <old> …` runs `aoex <new> …` and warns on stderr with
+/// the new command. The next release moves them to RENAMED_FAMILIES.
+const DEPRECATED_FAMILIES: &[(&str, &str)] = &[("vmcs", "vift"), ("vmmg", "vvft"), ("csmg", "vcft")];
+
+/// A call by a deprecated family name: the call under the new name, and the
+/// warning that names it.
+struct DeprecatedCall {
+    args: Vec<String>,
+    warning: String,
+}
+
+fn deprecated_alias(args: &[&str]) -> Option<DeprecatedCall> {
+    let (old, new) = DEPRECATED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first())?;
+    let call: Vec<String> = std::iter::once(new.to_string()).chain(args[1..].iter().map(|a| a.to_string())).collect();
+    let warning = format!(
+        "aoex {old}: deprecated — the family {old} is {new} now; this name works for one more release. Use `aoex {}`",
+        call.join(" ")
+    );
+    Some(DeprecatedCall { args: call, warning })
+}
+
+#[cfg(test)]
+mod deprecated_tests {
+    use super::*;
+
+    #[test]
+    fn an_old_family_name_runs_as_the_new_one_and_names_it() {
+        let c = deprecated_alias(&["vmmg", "list", "vm", "--output", "json"]).unwrap(); // old name
+        assert_eq!(c.args, ["vvft", "list", "vm", "--output", "json"]);
+        assert!(c.warning.contains("deprecated") && c.warning.contains("`aoex vvft list vm --output json`"), "{}", c.warning);
+        assert_eq!(deprecated_alias(&["csmg", "list", "container"]).unwrap().args[0], "vcft"); // old name
+        assert_eq!(deprecated_alias(&["vmcs", "members"]).unwrap().args[0], "vift"); // old name
+        assert!(deprecated_alias(&["vvft", "list", "vm"]).is_none());
+        assert!(deprecated_alias(&[]).is_none());
+    }
+
+    #[test]
+    fn no_deprecated_name_is_a_live_or_refused_family() {
+        for (old, new) in DEPRECATED_FAMILIES {
+            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is both deprecated and refused");
+            assert!(!DEPRECATED_FAMILIES.iter().any(|(o, _)| o == new), "{new} is deprecated itself");
+        }
+    }
+}
 
 /// The install module's top-level words (no family may be named like one).
 const INSTALL_WORDS: &[&str] = &["families", "licence"];

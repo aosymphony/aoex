@@ -862,3 +862,19 @@ fn the_old_family_name_dvop_is_refused_with_the_new_one() {
     assert!(e.contains("renamed to sdlc") && e.contains("aoex sdlc gate list"), "{e}");
     assert!(a.stdout.is_empty(), "the old binary is not run");
 }
+
+/// An old name (vmmg, vmcs, csmg) still runs for one release, as the renamed
+/// family, with a warning on stderr that names the new command.
+#[test]
+fn a_deprecated_family_name_runs_the_new_family_with_a_warning() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-vvft"), "#!/bin/sh\necho \"vvft $*\"\n");
+    write_script(&plugins.join("aoex-vmmg"), "#!/bin/sh\necho \"vmmg $*\"\nexit 9\n"); // old name
+    let a = run_plain(&["vmmg", "list", "vm"], &plugins); // old name
+    assert_eq!(a.status.code(), Some(0), "{}", String::from_utf8_lossy(&a.stderr));
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "vvft list vm", "the new family runs, never the old binary");
+    let e = String::from_utf8_lossy(&a.stderr);
+    assert!(e.contains("deprecated") && e.contains("`aoex vvft list vm`"), "{e}");
+}
