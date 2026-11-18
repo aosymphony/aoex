@@ -1761,6 +1761,98 @@ fn spec_verbs(text: &str) -> Vec<String> {
     out
 }
 
+/// A spec's two-word command paths (`list images`, `container start`): the
+/// second level of its `commands:` tree, read line by line like
+/// [`spec_verbs`] (the dispatcher links no yaml reader).
+fn spec_pairs(text: &str) -> Vec<(String, String)> {
+    let key = |rest: &str| -> Option<String> {
+        if !rest.starts_with(|c: char| c.is_ascii_lowercase()) {
+            return None;
+        }
+        let k = rest.strip_suffix(':').or_else(|| rest.split_once(':').map(|(k, _)| k))?;
+        (!k.contains(' ')).then(|| k.to_string())
+    };
+    let mut out = Vec::new();
+    let (mut inside, mut verb, mut subs): (bool, Option<String>, bool) = (false, None, false);
+    for line in text.lines() {
+        if !line.starts_with(' ') && !line.is_empty() && !line.starts_with('#') {
+            inside = line.trim_end() == "commands:";
+            verb = None;
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        let rest = line.trim_start();
+        match indent {
+            2 => {
+                verb = key(rest);
+                subs = false;
+            }
+            4 => subs = rest.trim_end() == "commands:",
+            6 if subs => {
+                if let (Some(v), Some(k)) = (&verb, key(rest)) {
+                    out.push((v.clone(), k));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A command word (a flag, a path, a value is none).
+fn command_word(w: &str) -> bool {
+    !w.is_empty() && !w.starts_with('-') && w.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// The word in its other number (`vm` ⇄ `vms`, `image` ⇄ `images`).
+fn number_variants(w: &str) -> Vec<String> {
+    let mut out = vec![format!("{w}s"), format!("{w}es")];
+    out.extend(w.strip_suffix("es").filter(|s| !s.is_empty()).map(str::to_string));
+    out.extend(w.strip_suffix('s').filter(|s| !s.is_empty()).map(str::to_string));
+    out.retain(|v| v != w);
+    out
+}
+
+/// TWO SYNTAX ORDERS IN A SUITE (ao-clap command_spec::syntax_order): `aoex
+/// <suite> <w> <n> …` goes to the member whose command `w n` is — or, typed
+/// in the other order, `n w` (the object maybe in its other number); the
+/// member normalizes the call. `None`: the two words name no member's
+/// command; the first word alone decides ([`suite_route`]).
+fn suite_pair_route(suite: &str, w: &str, n: &str, pairs: &[(String, Vec<(String, String)>)]) -> Option<SuiteRoute> {
+    if !command_word(w) || !command_word(n) {
+        return None;
+    }
+    let has = |m: &[(String, String)], a: &str, b: &str| m.iter().any(|(x, y)| x == a && y == b);
+    let pick = |found: Vec<&str>| -> Option<SuiteRoute> {
+        match found.as_slice() {
+            [] => None,
+            [one] => Some(SuiteRoute::Member { member: (*one).to_string(), keep_word: true }),
+            many => Some(SuiteRoute::Refuse(format!(
+                "aoex {suite} {w} {n}: a command of {} — name the product: {}",
+                many.join(" and "),
+                many.iter().map(|m| format!("`aoex {suite} {m} {w} {n} …`")).collect::<Vec<_>>().join(" or ")
+            ))),
+        }
+    };
+    let exact: Vec<&str> = pairs.iter().filter(|(_, p)| has(p, w, n)).map(|(m, _)| m.as_str()).collect();
+    if !exact.is_empty() {
+        return pick(exact);
+    }
+    let swapped: Vec<&str> = pairs.iter().filter(|(_, p)| has(p, n, w)).map(|(m, _)| m.as_str()).collect();
+    if !swapped.is_empty() {
+        return pick(swapped);
+    }
+    let other: Vec<&str> = pairs
+        .iter()
+        .filter(|(_, p)| number_variants(w).iter().any(|v| has(p, n, v)) || number_variants(n).iter().any(|v| has(p, v, w)))
+        .map(|(m, _)| m.as_str())
+        .collect();
+    pick(other)
+}
+
 /// What `aoex <suite> <word> …` does.
 #[derive(Debug, PartialEq)]
 enum SuiteRoute {
@@ -1845,7 +1937,25 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     let mut nested = Vec::new();
     let members = suite_products(name, &suites, &verbs, &mut Vec::new(), &mut nested);
     let own_verbs = resolve(env, name).map(|_| verbs(name));
-    match suite_route(name, args.get(1).copied(), &members, &nested, own_verbs.as_deref()) {
+    // TWO SYNTAX ORDERS: the first two words name a member's command, in
+    // either order — unless the first word is a member, a nested suite or the
+    // suite's own command
+    let first = args.get(1).copied().unwrap_or("");
+    let named = members.iter().any(|(m, _)| m == first) || nested.iter().any(|n| n == first) || own_verbs.as_deref().is_some_and(|v| v.iter().any(|x| x == first));
+    let pair = match (named, args.get(2)) {
+        (false, Some(next)) => {
+            let pairs: Vec<(String, Vec<(String, String)>)> = members
+                .iter()
+                .map(|(m, _)| {
+                    let text = bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, m).join("specs/run/cli/cli.yaml")).ok()).unwrap_or_default();
+                    (m.clone(), spec_pairs(&text))
+                })
+                .collect();
+            suite_pair_route(name, first, next, &pairs)
+        }
+        _ => None,
+    };
+    match pair.unwrap_or_else(|| suite_route(name, args.get(1).copied(), &members, &nested, own_verbs.as_deref())) {
         SuiteRoute::Own => Ok(None),
         SuiteRoute::Member { member, keep_word } => {
             let rest = if keep_word { &args[1..] } else { &args[2..] };
@@ -1889,6 +1999,39 @@ suite = "ops"   # a product of ops
 
     fn m(v: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
         v.iter().map(|(a, b)| (a.to_string(), b.iter().map(|x| x.to_string()).collect())).collect()
+    }
+
+    #[test]
+    fn a_spec_gives_its_two_word_commands() {
+        let t = "family: vmmg\nparameters:\n  agent: {}\ncommands:\n  list:\n    about: x\n    commands:\n      images:\n        about: y\n        parameters:\n          target:\n            help: z\n      vms: {}\n  start:\n    parameters:\n      force: {}\n    commands:\n      vm:\n        about: v\n  info:\n    about: i\nextensions: {}\n";
+        assert_eq!(spec_pairs(t), vec![("list".to_string(), "images".to_string()), ("list".into(), "vms".into()), ("start".into(), "vm".into())]);
+    }
+
+    /// TWO SYNTAX ORDERS IN A SUITE: the two words decide the member, in
+    /// either order (vmmg verb first, csmg object first).
+    #[test]
+    fn a_suites_two_words_find_the_member_in_either_order() {
+        let p = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+        let pairs = vec![
+            ("vmmg".to_string(), p(&[("start", "vm"), ("list", "images"), ("list", "vms")])),
+            ("csmg".to_string(), p(&[("container", "start"), ("image", "list")])),
+        ];
+        let member = |m: &str| Some(SuiteRoute::Member { member: m.into(), keep_word: true });
+        assert_eq!(suite_pair_route("vmcs", "start", "vm", &pairs), member("vmmg"));
+        assert_eq!(suite_pair_route("vmcs", "vm", "start", &pairs), member("vmmg"));
+        assert_eq!(suite_pair_route("vmcs", "start", "container", &pairs), member("csmg"));
+        assert_eq!(suite_pair_route("vmcs", "container", "start", &pairs), member("csmg"));
+        // the exact command wins over the other order and the other number
+        assert_eq!(suite_pair_route("vmcs", "image", "list", &pairs), member("csmg"));
+        assert_eq!(suite_pair_route("vmcs", "images", "list", &pairs), member("vmmg"));
+        assert_eq!(suite_pair_route("vmcs", "vm", "list", &pairs), member("vmmg"));
+        // a flag or a value after the first word: the first word decides
+        assert_eq!(suite_pair_route("vmcs", "start", "--target", &pairs), None);
+        assert_eq!(suite_pair_route("vmcs", "frob", "nicate", &pairs), None);
+        let both = vec![("a".to_string(), p(&[("start", "vm")])), ("b".to_string(), p(&[("vm", "start")]))];
+        assert_eq!(suite_pair_route("s", "start", "vm", &both), member("a"), "the exact order first");
+        let two = vec![("a".to_string(), p(&[("start", "vm")])), ("b".to_string(), p(&[("start", "vm")]))];
+        assert!(matches!(suite_pair_route("s", "vm", "start", &two), Some(SuiteRoute::Refuse(m)) if m.contains("a and b")));
     }
 
     #[test]
