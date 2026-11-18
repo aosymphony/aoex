@@ -2003,31 +2003,31 @@ suite = "ops"   # a product of ops
 
     #[test]
     fn a_spec_gives_its_two_word_commands() {
-        let t = "family: vmmg\nparameters:\n  agent: {}\ncommands:\n  list:\n    about: x\n    commands:\n      images:\n        about: y\n        parameters:\n          target:\n            help: z\n      vms: {}\n  start:\n    parameters:\n      force: {}\n    commands:\n      vm:\n        about: v\n  info:\n    about: i\nextensions: {}\n";
+        let t = "family: vvft\nparameters:\n  agent: {}\ncommands:\n  list:\n    about: x\n    commands:\n      images:\n        about: y\n        parameters:\n          target:\n            help: z\n      vms: {}\n  start:\n    parameters:\n      force: {}\n    commands:\n      vm:\n        about: v\n  info:\n    about: i\nextensions: {}\n";
         assert_eq!(spec_pairs(t), vec![("list".to_string(), "images".to_string()), ("list".into(), "vms".into()), ("start".into(), "vm".into())]);
     }
 
     /// TWO SYNTAX ORDERS IN A SUITE: the two words decide the member, in
-    /// either order (vmmg verb first, csmg object first).
+    /// either order (vvft verb first, vcft object first).
     #[test]
     fn a_suites_two_words_find_the_member_in_either_order() {
         let p = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
         let pairs = vec![
-            ("vmmg".to_string(), p(&[("start", "vm"), ("list", "images"), ("list", "vms")])),
-            ("csmg".to_string(), p(&[("container", "start"), ("image", "list")])),
+            ("vvft".to_string(), p(&[("start", "vm"), ("list", "images"), ("list", "vms")])),
+            ("vcft".to_string(), p(&[("container", "start"), ("image", "list")])),
         ];
         let member = |m: &str| Some(SuiteRoute::Member { member: m.into(), keep_word: true });
-        assert_eq!(suite_pair_route("vmcs", "start", "vm", &pairs), member("vmmg"));
-        assert_eq!(suite_pair_route("vmcs", "vm", "start", &pairs), member("vmmg"));
-        assert_eq!(suite_pair_route("vmcs", "start", "container", &pairs), member("csmg"));
-        assert_eq!(suite_pair_route("vmcs", "container", "start", &pairs), member("csmg"));
+        assert_eq!(suite_pair_route("vift", "start", "vm", &pairs), member("vvft"));
+        assert_eq!(suite_pair_route("vift", "vm", "start", &pairs), member("vvft"));
+        assert_eq!(suite_pair_route("vift", "start", "container", &pairs), member("vcft"));
+        assert_eq!(suite_pair_route("vift", "container", "start", &pairs), member("vcft"));
         // the exact command wins over the other order and the other number
-        assert_eq!(suite_pair_route("vmcs", "image", "list", &pairs), member("csmg"));
-        assert_eq!(suite_pair_route("vmcs", "images", "list", &pairs), member("vmmg"));
-        assert_eq!(suite_pair_route("vmcs", "vm", "list", &pairs), member("vmmg"));
+        assert_eq!(suite_pair_route("vift", "image", "list", &pairs), member("vcft"));
+        assert_eq!(suite_pair_route("vift", "images", "list", &pairs), member("vvft"));
+        assert_eq!(suite_pair_route("vift", "vm", "list", &pairs), member("vvft"));
         // a flag or a value after the first word: the first word decides
-        assert_eq!(suite_pair_route("vmcs", "start", "--target", &pairs), None);
-        assert_eq!(suite_pair_route("vmcs", "frob", "nicate", &pairs), None);
+        assert_eq!(suite_pair_route("vift", "start", "--target", &pairs), None);
+        assert_eq!(suite_pair_route("vift", "frob", "nicate", &pairs), None);
         let both = vec![("a".to_string(), p(&[("start", "vm")])), ("b".to_string(), p(&[("vm", "start")]))];
         assert_eq!(suite_pair_route("s", "start", "vm", &both), member("a"), "the exact order first");
         let two = vec![("a".to_string(), p(&[("start", "vm")])), ("b".to_string(), p(&[("start", "vm")]))];
