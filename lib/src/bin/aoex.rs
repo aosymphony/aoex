@@ -340,9 +340,22 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[("dvop", "sdlc")];
 
 /// FAMILY NAMES DEPRECATED, for ONE release (USER 2026-11-18: vmcs → vift,
 /// fault-tolerant virtualisation; vmmg → vvft, the VMs; csmg → vcft, the
-/// containers): `aoex <old> …` runs `aoex <new> …` and warns on stderr with
-/// the new command. The next release moves them to RENAMED_FAMILIES.
-const DEPRECATED_FAMILIES: &[(&str, &str)] = &[("vmcs", "vift"), ("vmmg", "vvft"), ("csmg", "vcft")];
+/// containers; ilcm → iclc, ICT lifecycle; iasm → icas, ICT asset management;
+/// isvm → icsv, ICT service management; isvf → ifsv, the service management
+/// foundation; iasf → ifas, the asset management foundation; ictp → ictm,
+/// ICT management): `aoex <old> …` runs `aoex <new> …` and warns on stderr
+/// with the new command. The next release moves them to RENAMED_FAMILIES.
+const DEPRECATED_FAMILIES: &[(&str, &str)] = &[
+    ("vmcs", "vift"),
+    ("vmmg", "vvft"),
+    ("csmg", "vcft"),
+    ("ilcm", "iclc"),
+    ("iasm", "icas"),
+    ("isvm", "icsv"),
+    ("isvf", "ifsv"),
+    ("iasf", "ifas"),
+    ("ictp", "ictm"),
+];
 
 /// A call by a deprecated family name: the call under the new name, and the
 /// warning that names it.
@@ -372,8 +385,20 @@ mod deprecated_tests {
         assert!(c.warning.contains("deprecated") && c.warning.contains("`aoex vvft list vm --output json`"), "{}", c.warning);
         assert_eq!(deprecated_alias(&["csmg", "list", "container"]).unwrap().args[0], "vcft"); // old name
         assert_eq!(deprecated_alias(&["vmcs", "members"]).unwrap().args[0], "vift"); // old name
+        assert_eq!(deprecated_alias(&["ictp", "matrix"]).unwrap().args[0], "ictm"); // old name
+        assert_eq!(deprecated_alias(&["isvf", "desk", "list"]).unwrap().args, ["ifsv", "desk", "list"]); // old name
         assert!(deprecated_alias(&["vvft", "list", "vm"]).is_none());
         assert!(deprecated_alias(&[]).is_none());
+    }
+
+    /// ictm was ictp's name before 2026-10-07 and is its name again: no table
+    /// may send the live name anywhere (a loop, or a refusal of the live family).
+    #[test]
+    fn a_live_name_is_never_an_old_one() {
+        for (_, new) in DEPRECATED_FAMILIES.iter().chain(RENAMED_FAMILIES) {
+            assert!(deprecated_alias(&[new]).is_none(), "{new} is deprecated");
+            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == new), "{new} is refused");
+        }
     }
 
     #[test]

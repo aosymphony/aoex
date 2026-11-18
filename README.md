@@ -25,7 +25,7 @@ you drive it.
   name, with the new command (`aoex dvop …` → exit 2, "renamed to sdlc").
   A family renamed in this release still runs by its old name, as the new
   family, with a warning on stderr that names the new command; the next
-  release refuses it. Old names that still run: `vmcs` (now `vift`), `vmmg` (now `vvft`), `csmg` (now `vcft`).
+  release refuses it. Old names that still run: `vmcs` (now `vift`), `vmmg` (now `vvft`), `csmg` (now `vcft`), `ilcm` (now `iclc`), `iasm` (now `icas`), `isvm` (now `icsv`), `isvf` (now `ifsv`), `iasf` (now `ifas`), `ictp` (now `ictm`).
 - **Estate verbs** — `aoex install <family>
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the sdlc family's `install` card
