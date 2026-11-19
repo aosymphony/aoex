@@ -52,7 +52,7 @@ fn run_aoex(
     cmd.args(args);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
-    // install module of whatever aoex-ao is next to the binary)
+    // install module of whatever aoex-sdlc is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     // assert_cmd-style tests capture stdout via a pipe, which AO's
     // agent-mode auto-detection reads as "piped → agent mode → JSON".
@@ -269,7 +269,7 @@ fn run_aoex_at(
     cmd.args(args);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
-    // install module of whatever aoex-ao is next to the binary)
+    // install module of whatever aoex-sdlc is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AO_MODE", "human");
     if let Some(p) = plugin_dir {
@@ -353,7 +353,7 @@ fn run_aoex_agent(
     cmd.args(args);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
-    // install module of whatever aoex-ao is next to the binary)
+    // install module of whatever aoex-sdlc is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
     cmd.env("AO_MODE", "agent");
@@ -507,7 +507,7 @@ fn dispatcher_can_invoke_real_aoex_lens() {
     cmd.args(["lens", "--help"]);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
-    // install module of whatever aoex-ao is next to the binary)
+    // install module of whatever aoex-sdlc is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
     // help is JSON only when asked for (base cli-common wants_json_help)
@@ -544,7 +544,7 @@ fn dispatcher_can_invoke_real_aoex_mftr() {
     cmd.args(["mftr", "--help"]);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
-    // install module of whatever aoex-ao is next to the binary)
+    // install module of whatever aoex-sdlc is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AI_AGENT", "1");
     // help is JSON only when asked for (base cli-common wants_json_help)
@@ -600,7 +600,7 @@ fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Ou
     cmd.args(args);
     cmd.env_clear();
     // no on-demand install from a test of something else (it would ask the
-    // install module of whatever aoex-ao is next to the binary)
+    // install module of whatever aoex-sdlc is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
     cmd.env("AO_MODE", "human");
     cmd.env("AO_PLUGIN_DIR", plugins);
@@ -611,9 +611,10 @@ fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Ou
 fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
     let plugins = tmp.join("plugins");
     let home = tmp.join("home");
-    let base = home.join("ao/specs/run/wf/base");
+    let base = home.join("sdlc/specs/run/wf/base");
     fs::create_dir_all(&plugins).unwrap();
     fs::create_dir_all(&base).unwrap();
+    fs::create_dir_all(home.join("ao")).unwrap();
     for v in ["install", "uninstall", "update", "verify"] {
         fs::write(base.join(format!("{v}.yaml")), format!("name: {v}\n")).unwrap();
     }
@@ -626,7 +627,7 @@ fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
     write_plugin(&plugins.join("aoex-wfen"), "wfen", 0);
     write_plugin(&plugins.join("aoex-prot"), "prot", 0);
     // the install gate admits (a stand-in for the install module)
-    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\nexit 0\n");
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\nexit 0\n");
     (plugins, home)
 }
 
@@ -654,7 +655,7 @@ fn lone_aoex(dir: &Path) -> PathBuf {
 }
 
 /// ON-DEMAND INSTALL (2026-10-31): a family with no command is handed to the
-/// install module (`aoex-ao install on-demand <family>`); on 0 the command
+/// install module (`aoex-sdlc install on-demand <family>`); on 0 the command
 /// runs, unchanged; on 3 the call stops with 3; on 127 it is "plugin not found".
 fn run_plain(args: &[&str], plugins: &Path) -> std::process::Output {
     let mut cmd = Command::new(lone_aoex(plugins.parent().unwrap_or(plugins)));
@@ -673,7 +674,7 @@ fn a_family_not_installed_is_installed_on_demand_and_the_call_goes_on() {
     fs::create_dir_all(&plugins).unwrap();
     // the module "installs" prot by writing its command, which echoes its args
     write_script(
-        &plugins.join("aoex-ao"),
+        &plugins.join("aoex-sdlc"),
         &format!(
             "#!/bin/sh\n[ \"$1 $2\" = \"install on-demand\" ] || exit 9\ncase \"$3\" in\n prot) printf '#!/bin/sh\\necho prot-ran \"$@\"\\n' > {p}/aoex-prot; chmod +x {p}/aoex-prot; exit 0 ;;\n eamp) echo refused >&2; exit 3 ;;\n *) exit 127 ;;\nesac\n",
             p = plugins.display()
@@ -694,7 +695,7 @@ fn a_family_not_installed_is_installed_on_demand_and_the_call_goes_on() {
 fn the_install_gate_refuses_before_the_engine_runs() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
-    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"install admit --quiet\" ] && echo \"refused $4\" >&2 && exit 3\nexit 9\n");
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"install admit --quiet\" ] && echo \"refused $4\" >&2 && exit 3\nexit 9\n");
     let a = run_estate(&["install", "prot"], &plugins, &home);
     assert_eq!(a.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&a.stderr).contains("refused prot"));
@@ -706,7 +707,7 @@ fn families_and_licence_reach_the_install_module() {
     let tmp = TempDir::new().unwrap();
     let plugins = tmp.path().join("plugins");
     fs::create_dir_all(&plugins).unwrap();
-    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"module $*\"\n");
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"module $*\"\n");
     let a = run_plain(&["families", "available", "--class", "suite"], &plugins);
     assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "module families available --class suite");
     let b = run_plain(&["licence", "show"], &plugins);
@@ -714,10 +715,10 @@ fn families_and_licence_reach_the_install_module() {
 }
 
 #[test]
-fn the_estate_verb_runs_the_ao_card_through_the_engine() {
+fn the_estate_verb_runs_the_sdlc_card_through_the_engine() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
-    let card = home.join("ao/specs/run/wf/base/install.yaml");
+    let card = home.join("sdlc/specs/run/wf/base/install.yaml");
     let a = run_estate(&["install", "prot"], &plugins, &home);
     assert!(a.status.success(), "exit = {:?} {}", a.status.code(), String::from_utf8_lossy(&a.stderr));
     assert_eq!(
@@ -784,69 +785,49 @@ fn the_estate_verb_refuses_ao_and_unknown_families() {
     assert!(String::from_utf8_lossy(&top.stdout).contains("aoex install <family>"));
 }
 
-/// THE INSTALL OWNER IS sdlc (the rename round, phase R3): with both there
-/// the module is aoex-sdlc; aoex-ao only where sdlc is not installed yet.
+/// THE INSTALL MODULE IS aoex-sdlc, and only aoex-sdlc: aoex-ao (the
+/// platform's own command) and aoex-dvop (sdlc's name before the rename) are
+/// never asked.
 #[test]
-fn the_install_module_is_sdlc_and_aoex_ao_the_fallback() {
-    let tmp = TempDir::new().unwrap();
-    let plugins = tmp.path().join("plugins");
-    fs::create_dir_all(&plugins).unwrap();
-    write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"ao $*\"\n");
-    let a = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ao families installed", "the fallback");
-    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"sdlc $*\"\n");
-    let b = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "sdlc families installed", "sdlc first");
-    let c = run_plain(&["licence", "show"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&c.stdout).trim(), "sdlc licence show");
-}
-
-/// THE ESTATE CARDS ARE sdlc's (`$AO_HOME/sdlc/specs/run/wf/base/<verb>.yaml`)
-/// when sdlc is installed; ao's (an estate before the split) otherwise. The
-/// registry stays ao's.
-#[test]
-fn the_estate_verb_runs_sdlcs_card_when_sdlc_is_installed() {
-    let tmp = TempDir::new().unwrap();
-    let (plugins, home) = estate_plane(tmp.path());
-    let base = home.join("sdlc/specs/run/wf/base");
-    fs::create_dir_all(&base).unwrap();
-    fs::write(base.join("install.yaml"), "name: install\n").unwrap();
-    let a = run_estate(&["install", "prot"], &plugins, &home);
-    assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
-    assert!(String::from_utf8_lossy(&a.stdout).contains(&format!("--file {} ", base.join("install.yaml").display())), "{}", String::from_utf8_lossy(&a.stdout));
-    // no sdlc card for verify here: ao's
-    let b = run_estate(&["verify", "prot"], &plugins, &home);
-    assert!(String::from_utf8_lossy(&b.stdout).contains(&format!("--file {} ", home.join("ao/specs/run/wf/base/verify.yaml").display())), "{}", String::from_utf8_lossy(&b.stdout));
-}
-
-/// THE RENAME dvop → sdlc (USER 2026-11-08), for ONE release: an estate
-/// whose sdlc is not installed yet still has aoex-dvop and its cards — the
-/// install module and the estate cards are found there (sdlc first, then
-/// dvop, then ao), so the estate can still install sdlc.
-#[test]
-fn the_old_install_module_dvop_is_the_second_choice_for_one_release() {
+fn the_install_module_is_sdlc_only() {
     let tmp = TempDir::new().unwrap();
     let plugins = tmp.path().join("plugins");
     fs::create_dir_all(&plugins).unwrap();
     write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"ao $*\"\n");
     write_script(&plugins.join("aoex-dvop"), "#!/bin/sh\necho \"dvop $*\"\n");
     let a = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "dvop families installed", "dvop before ao");
+    assert_eq!(a.status.code(), Some(127), "{}", String::from_utf8_lossy(&a.stderr));
+    assert!(a.stdout.is_empty(), "neither aoex-ao nor aoex-dvop runs");
+    assert!(String::from_utf8_lossy(&a.stderr).contains("(aoex-sdlc) is not installed"));
     write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"sdlc $*\"\n");
     let b = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "sdlc families installed", "sdlc before dvop");
+    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "sdlc families installed");
+    let c = run_plain(&["licence", "show"], &plugins);
+    assert_eq!(String::from_utf8_lossy(&c.stdout).trim(), "sdlc licence show");
 }
 
+/// THE ESTATE CARDS ARE sdlc's (`$AO_HOME/sdlc/specs/run/wf/base/<verb>.yaml`);
+/// a card of that name under ao or an old dvop subtree is never run. The
+/// registry stays ao's.
 #[test]
-fn the_estate_verb_runs_the_old_dvop_card_when_sdlc_is_not_installed() {
+fn the_estate_verb_runs_only_sdlcs_card() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
-    let base = home.join("dvop/specs/run/wf/base");
-    fs::create_dir_all(&base).unwrap();
-    fs::write(base.join("install.yaml"), "name: install\n").unwrap();
+    for other in ["ao", "dvop"] {
+        let base = home.join(other).join("specs/run/wf/base");
+        fs::create_dir_all(&base).unwrap();
+        fs::write(base.join("install.yaml"), "name: install\n").unwrap();
+    }
     let a = run_estate(&["install", "prot"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
-    assert!(String::from_utf8_lossy(&a.stdout).contains(&format!("--file {} ", base.join("install.yaml").display())), "{}", String::from_utf8_lossy(&a.stdout));
+    let out = String::from_utf8_lossy(&a.stdout);
+    assert!(out.contains(&format!("--file {} ", home.join("sdlc/specs/run/wf/base/install.yaml").display())), "{out}");
+    // no sdlc card: refused, naming sdlc — ao's is not taken instead
+    fs::remove_file(home.join("sdlc/specs/run/wf/base/install.yaml")).unwrap();
+    let b = run_estate(&["install", "prot"], &plugins, &home);
+    assert_eq!(b.status.code(), Some(2), "{}", String::from_utf8_lossy(&b.stdout));
+    assert!(b.stdout.is_empty(), "the engine is not called");
+    assert!(String::from_utf8_lossy(&b.stderr).contains("the `install` card (sdlc) is not found"), "{}", String::from_utf8_lossy(&b.stderr));
 }
 
 /// `aoex dvop …` is refused by name: the family is sdlc now (no alias).
@@ -863,18 +844,30 @@ fn the_old_family_name_dvop_is_refused_with_the_new_one() {
     assert!(a.stdout.is_empty(), "the old binary is not run");
 }
 
-/// An old name (vmmg, vmcs, csmg) still runs for one release, as the renamed
-/// family, with a warning on stderr that names the new command.
+/// An old name (vmmg, vmcs, csmg, …) is refused, naming the new family; the
+/// old binary is never run, nor the new one.
 #[test]
-fn a_deprecated_family_name_runs_the_new_family_with_a_warning() {
+fn a_renamed_family_name_is_refused_and_names_the_new_family() {
     let tmp = TempDir::new().unwrap();
     let plugins = tmp.path().join("plugins");
     fs::create_dir_all(&plugins).unwrap();
     write_script(&plugins.join("aoex-vvft"), "#!/bin/sh\necho \"vvft $*\"\n");
     write_script(&plugins.join("aoex-vmmg"), "#!/bin/sh\necho \"vmmg $*\"\nexit 9\n"); // old name
     let a = run_plain(&["vmmg", "list", "vm"], &plugins); // old name
-    assert_eq!(a.status.code(), Some(0), "{}", String::from_utf8_lossy(&a.stderr));
-    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "vvft list vm", "the new family runs, never the old binary");
+    assert_eq!(a.status.code(), Some(2));
     let e = String::from_utf8_lossy(&a.stderr);
-    assert!(e.contains("deprecated") && e.contains("`aoex vvft list vm`"), "{e}");
+    assert!(e.contains("renamed to vvft") && e.contains("`aoex vvft list vm`"), "{e}");
+    assert!(a.stdout.is_empty(), "nothing runs");
+}
+
+/// The live ictm (also an older name of the same family) is never refused.
+#[test]
+fn the_live_family_ictm_runs() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-ictm"), "#!/bin/sh\necho \"ictm $*\"\n");
+    let a = run_plain(&["ictm", "matrix"], &plugins);
+    assert_eq!(a.status.code(), Some(0), "{}", String::from_utf8_lossy(&a.stderr));
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ictm matrix");
 }

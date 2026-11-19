@@ -201,24 +201,15 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // THE INSTALL MODULE'S OWN WORDS (2026-10-31): `aoex families …` (what
     // can be installed, by class and purpose; what is installed) and `aoex
     // licence …` (the edition's licence) are the install module's commands —
-    // the sdlc family's (`aoex-sdlc families|licence …`; aoex-ao where sdlc
-    // is not installed yet).
+    // the sdlc family's (`aoex-sdlc families|licence …`).
     if INSTALL_WORDS.contains(&args[0]) {
         return install_module_word(args[0], &args[1..], elapsed, started);
     }
 
     // A RENAMED FAMILY is refused by its old name, with the new one.
-    if let Some((old, new)) = RENAMED_FAMILIES.iter().find(|(o, _)| *o == args[0]) {
-        eprintln!("aoex {old}: the family {old} was renamed to {new} — `aoex {new} {}`", args[1..].join(" "));
+    if let Some(refusal) = renamed_family(args) {
+        eprintln!("{refusal}");
         return 2;
-    }
-
-    // A DEPRECATED FAMILY NAME still runs, as the new family, with a warning
-    // that names the new command — scripts keep running for one release.
-    if let Some(call) = deprecated_alias(args) {
-        eprintln!("{}", call.warning);
-        let call: Vec<&str> = call.args.iter().map(String::as_str).collect();
-        return run(&call, elapsed, started);
     }
 
     // THE TRANSLATE COMMAND of the platform family (user 2026-10-26: "put
@@ -324,28 +315,16 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 /// rename round, phase R3 (2026-10-31; the platform family's before).
 const INSTALL_OWNER: &str = "sdlc";
 
-/// Where the install module was before sdlc — an estate whose ao predates
-/// the split (or whose closure has not brought sdlc yet) still has it in
-/// `aoex-ao`, because ao bootstraps everything.
-const INSTALL_FALLBACK: &str = "ao";
-
-/// The install module's name before the rename dvop → sdlc (USER
-/// 2026-11-08): for ONE release an estate whose sdlc is not installed yet
-/// still finds `aoex-dvop`, so it can install sdlc (and anything else).
-const INSTALL_LEGACY: &str = "dvop";
+/// The platform family: installed from its checkout (`scripts/aoex.sh
+/// install ao`), never on demand.
+const PLATFORM: &str = "ao";
 
 /// FAMILIES RENAMED: `aoex <old> …` is refused by name, pointing at the new
-/// one (no alias — a family has one name).
-const RENAMED_FAMILIES: &[(&str, &str)] = &[("dvop", "sdlc")];
-
-/// FAMILY NAMES DEPRECATED, for ONE release (USER 2026-11-18: vmcs → vift,
-/// fault-tolerant virtualisation; vmmg → vvft, the VMs; csmg → vcft, the
-/// containers; ilcm → iclc, ICT lifecycle; iasm → icas, ICT asset management;
-/// isvm → icsv, ICT service management; isvf → ifsv, the service management
-/// foundation; iasf → ifas, the asset management foundation; ictp → ictm,
-/// ICT management): `aoex <old> …` runs `aoex <new> …` and warns on stderr
-/// with the new command. The next release moves them to RENAMED_FAMILIES.
-const DEPRECATED_FAMILIES: &[(&str, &str)] = &[
+/// one (no alias — a family has one name). ictp → ictm: ictm is also an
+/// older name of the same family, and it is live again — it is never
+/// refused (see `a_live_name_is_never_an_old_one`).
+const RENAMED_FAMILIES: &[(&str, &str)] = &[
+    ("dvop", "sdlc"),
     ("vmcs", "vift"),
     ("vmmg", "vvft"),
     ("csmg", "vcft"),
@@ -357,55 +336,44 @@ const DEPRECATED_FAMILIES: &[(&str, &str)] = &[
     ("ictp", "ictm"),
 ];
 
-/// A call by a deprecated family name: the call under the new name, and the
-/// warning that names it.
-struct DeprecatedCall {
-    args: Vec<String>,
-    warning: String,
-}
-
-fn deprecated_alias(args: &[&str]) -> Option<DeprecatedCall> {
-    let (old, new) = DEPRECATED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first())?;
-    let call: Vec<String> = std::iter::once(new.to_string()).chain(args[1..].iter().map(|a| a.to_string())).collect();
-    let warning = format!(
-        "aoex {old}: deprecated — the family {old} is {new} now; this name works for one more release. Use `aoex {}`",
-        call.join(" ")
-    );
-    Some(DeprecatedCall { args: call, warning })
+/// The refusal of a renamed family's old name: the new command, or None for
+/// a name that is not an old one.
+fn renamed_family(args: &[&str]) -> Option<String> {
+    let (old, new) = RENAMED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first())?;
+    Some(format!("aoex {old}: the family {old} was renamed to {new} — `aoex {new} {}`", args[1..].join(" ")))
 }
 
 #[cfg(test)]
-mod deprecated_tests {
+mod renamed_tests {
     use super::*;
 
     #[test]
-    fn an_old_family_name_runs_as_the_new_one_and_names_it() {
-        let c = deprecated_alias(&["vmmg", "list", "vm", "--output", "json"]).unwrap(); // old name
-        assert_eq!(c.args, ["vvft", "list", "vm", "--output", "json"]);
-        assert!(c.warning.contains("deprecated") && c.warning.contains("`aoex vvft list vm --output json`"), "{}", c.warning);
-        assert_eq!(deprecated_alias(&["csmg", "list", "container"]).unwrap().args[0], "vcft"); // old name
-        assert_eq!(deprecated_alias(&["vmcs", "members"]).unwrap().args[0], "vift"); // old name
-        assert_eq!(deprecated_alias(&["ictp", "matrix"]).unwrap().args[0], "ictm"); // old name
-        assert_eq!(deprecated_alias(&["isvf", "desk", "list"]).unwrap().args, ["ifsv", "desk", "list"]); // old name
-        assert!(deprecated_alias(&["vvft", "list", "vm"]).is_none());
-        assert!(deprecated_alias(&[]).is_none());
+    fn an_old_family_name_is_refused_and_names_the_new_one() {
+        let m = renamed_family(&["vmmg", "list", "vm", "--output", "json"]).unwrap(); // old name
+        assert!(m.contains("renamed to vvft") && m.contains("`aoex vvft list vm --output json`"), "{m}");
+        assert!(renamed_family(&["csmg", "list", "container"]).unwrap().contains("`aoex vcft list container`")); // old name
+        assert!(renamed_family(&["vmcs", "members"]).unwrap().contains("`aoex vift members`")); // old name
+        assert!(renamed_family(&["ictp", "matrix"]).unwrap().contains("`aoex ictm matrix`")); // old name
+        assert!(renamed_family(&["isvf", "desk", "list"]).unwrap().contains("`aoex ifsv desk list`")); // old name
+        assert!(renamed_family(&["dvop", "gate", "list"]).unwrap().contains("`aoex sdlc gate list`")); // old name
+        assert!(renamed_family(&["vvft", "list", "vm"]).is_none());
+        assert!(renamed_family(&["ictm", "matrix"]).is_none(), "the live ictm is never refused");
+        assert!(renamed_family(&[]).is_none());
     }
 
     /// ictm was ictp's name before 2026-10-07 and is its name again: no table
     /// may send the live name anywhere (a loop, or a refusal of the live family).
     #[test]
     fn a_live_name_is_never_an_old_one() {
-        for (_, new) in DEPRECATED_FAMILIES.iter().chain(RENAMED_FAMILIES) {
-            assert!(deprecated_alias(&[new]).is_none(), "{new} is deprecated");
-            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == new), "{new} is refused");
+        for (_, new) in RENAMED_FAMILIES {
+            assert!(renamed_family(&[new]).is_none(), "{new} is refused");
         }
     }
 
     #[test]
-    fn no_deprecated_name_is_a_live_or_refused_family() {
-        for (old, new) in DEPRECATED_FAMILIES {
-            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is both deprecated and refused");
-            assert!(!DEPRECATED_FAMILIES.iter().any(|(o, _)| o == new), "{new} is deprecated itself");
+    fn an_old_name_is_listed_once() {
+        for (i, (old, _)) in RENAMED_FAMILIES.iter().enumerate() {
+            assert!(!RENAMED_FAMILIES[i + 1..].iter().any(|(o, _)| o == old), "{old} is listed twice");
         }
     }
 }
@@ -416,35 +384,16 @@ const INSTALL_WORDS: &[&str] = &["families", "licence"];
 /// Exit code of a refused install (the module's).
 const EXIT_REFUSED: u8 = 3;
 
-/// The install module: aoex-sdlc, else aoex-dvop (its name before
-/// 2026-11-08, one release), else aoex-ao — decided PER SEARCH PLACE,
-/// so an `$AO_PLUGIN_DIR` (or install dir) that holds the fallback wins over
-/// a sdlc found later in the search (a development build directory beside
-/// the dispatcher holds every binary of the fleet); in the same place sdlc
-/// wins.
+/// The install module: aoex-sdlc, found like any family command.
 fn install_module(env: &Env) -> Option<aoex::Resolved> {
-    fn rank(s: &aoex::Source) -> u8 {
-        match s {
-            aoex::Source::Env => 0,
-            aoex::Source::Install => 1,
-            aoex::Source::SelfDir => 2,
-            aoex::Source::Path => 3,
-        }
-    }
-    // the lowest rank wins; in the same place the earlier name wins
-    [INSTALL_OWNER, INSTALL_LEGACY, INSTALL_FALLBACK]
-        .iter()
-        .filter_map(|n| resolve(env, n))
-        .enumerate()
-        .min_by_key(|(i, r)| (rank(&r.source), *i))
-        .map(|(_, r)| r)
+    resolve(env, INSTALL_OWNER)
 }
 
 /// `aoex families|licence …` → `aoex-<owner> families|licence …`.
 fn install_module_word(word: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let env = Env::from_process();
     let Some(m) = install_module(&env) else {
-        eprintln!("aoex {word}: the install module (aoex-{INSTALL_OWNER}, else aoex-{INSTALL_FALLBACK}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
+        eprintln!("aoex {word}: the install module (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_PLUGIN_NOT_FOUND;
     };
     let code = match Command::new(&m.path).arg(word).args(args).status() {
@@ -464,7 +413,7 @@ fn install_module_word(word: &str, args: &[&str], elapsed: bool, started: Instan
 fn admit(families: &[String]) -> u8 {
     let env = Env::from_process();
     let Some(m) = install_module(&env) else {
-        eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}, else aoex-{INSTALL_FALLBACK}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
+        eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_REFUSED;
     };
     match Command::new(&m.path).args(["install", "admit", "--quiet"]).args(families).status() {
@@ -492,7 +441,7 @@ fn family_like(name: &str) -> bool {
 /// not a family (the classic not-found), anything else stops the call with
 /// that code (3: refused or declined — it said why).
 fn on_demand(env: &Env, name: &str) -> OnDemand {
-    if !family_like(name) || name == INSTALL_FALLBACK || std::env::var_os("AO_ON_DEMAND_ACTIVE").is_some() {
+    if !family_like(name) || name == PLATFORM || std::env::var_os("AO_ON_DEMAND_ACTIVE").is_some() {
         return OnDemand::NotAFamily;
     }
     let Some(m) = install_module(env) else { return OnDemand::NotAFamily };
@@ -840,14 +789,12 @@ impl AoPlane {
     }
 }
 
-/// The families whose card `verb` is, in the order they are looked for: the
-/// ESTATE VERBS' cards are the sdlc family's since the rename round, phase
-/// R3 (sdlc's `specs/run/wf/base/<verb>.yaml`), family ao's before it (an
-/// estate whose sdlc is not installed yet); every other card is ao's.
+/// The family whose card `verb` is: the ESTATE VERBS' cards are the sdlc
+/// family's (sdlc's `specs/run/wf/base/<verb>.yaml`); every other card is
+/// ao's.
 fn card_owners(verb: &str) -> &'static [&'static str] {
     if ESTATE_VERBS.contains(&verb) {
-        // dvop: sdlc's name before 2026-11-08, for one release
-        &["sdlc", "dvop", "ao"]
+        &["sdlc"]
     } else {
         &["ao"]
     }
@@ -857,7 +804,7 @@ fn card_owners(verb: &str) -> &'static [&'static str] {
 /// `ao/` beside a directory above this binary — it lives in `$AO_HOME/bin`
 /// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT`'s ao
 /// checkout, `op/ao`). The first that carries REPOS.toml and, beside it, the
-/// card (sdlc's, else ao's — `card_owners`) wins.
+/// card (sdlc's for an estate verb, else ao's — `card_owners`) wins.
 fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     let bases = registry_bases();
     let mut searched: Vec<String> = Vec::new();

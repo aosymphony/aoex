@@ -21,16 +21,24 @@ you drive it.
   rewritten to `aoex-prvd <family> …` before dispatch — the family's
   providers, one implementation (`aoex-prvd`); a family named like a
   prvd verb (`list`, `check`, …) is refused.
-- **Renamed families** — a family renamed earlier is refused by its old
-  name, with the new command (the old name dvop exits 2: "renamed to sdlc").
-  A family renamed in this release still runs by its old name, as the new
-  family, with a warning on stderr that names the new command; the next
-  release refuses it. Old names that still run: `vmcs` (now `vift`), `vmmg` (now `vvft`), `csmg` (now `vcft`), `ilcm` (now `iclc`), `iasm` (now `icas`), `isvm` (now `icsv`), `isvf` (now `ifsv`), `iasf` (now `ifas`), `ictp` (now `ictm`).
+- **Renamed families** — a renamed family is refused by its old name
+  (exit 2, "renamed to <new>"), with the new command; nothing runs. The
+  old names:
+  - `dvop` (now `sdlc`)
+  - `vmcs` (now `vift`)
+  - `vmmg` (now `vvft`)
+  - `csmg` (now `vcft`)
+  - `ilcm` (now `iclc`)
+  - `iasm` (now `icas`)
+  - `isvm` (now `icsv`)
+  - `isvf` (now `ifsv`)
+  - `iasf` (now `ifas`)
+  - `ictp` (now `ictm`)
 - **Estate verbs** — `aoex install <family>
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
-  `$AO_FLEET_ROOT/sdlc`; family ao's where sdlc is not installed yet)
+  `$AO_FLEET_ROOT/sdlc`)
   through the workflow engine — `aoex wfen
   workflow run --file <card> --param FAMILY=prot --param
   DEPLOY_CATEGORY=host` — so the run is recorded like every engine run;
@@ -49,8 +57,7 @@ you drive it.
   run). Each family still brings its own closure (the driver's
   `--install-deps`, default true).
 - **The install module's words** — `aoex families …` and `aoex licence …`
-  run `aoex-sdlc families|licence …` (the sdlc family; `aoex-ao` where
-  sdlc is not installed yet, decided per search place), and so do the
+  run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc install admit | on-demand`).
 - **Library** — the `aoex` crate exposes the resolution API
