@@ -38,7 +38,7 @@ you drive it.
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
-  `$AO_FLEET_ROOT/sdlc`; family ao's where sdlc is not installed yet)
+  `$AO_FLEET_ROOT/sdlc`)
   through the workflow engine — `aoex wfen
   workflow run --file <card> --param FAMILY=prot --param
   DEPLOY_CATEGORY=host` — so the run is recorded like every engine run;
@@ -57,8 +57,7 @@ you drive it.
   run). Each family still brings its own closure (the driver's
   `--install-deps`, default true).
 - **The install module's words** — `aoex families …` and `aoex licence …`
-  run `aoex-sdlc families|licence …` (the sdlc family; `aoex-ao` where
-  sdlc is not installed yet, decided per search place), and so do the
+  run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc install admit | on-demand`).
 - **Library** — the `aoex` crate exposes the resolution API

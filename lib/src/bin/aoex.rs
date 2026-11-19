@@ -201,8 +201,7 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // THE INSTALL MODULE'S OWN WORDS (2026-10-31): `aoex families …` (what
     // can be installed, by class and purpose; what is installed) and `aoex
     // licence …` (the edition's licence) are the install module's commands —
-    // the sdlc family's (`aoex-sdlc families|licence …`; aoex-ao where sdlc
-    // is not installed yet).
+    // the sdlc family's (`aoex-sdlc families|licence …`).
     if INSTALL_WORDS.contains(&args[0]) {
         return install_module_word(args[0], &args[1..], elapsed, started);
     }
@@ -316,10 +315,9 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 /// rename round, phase R3 (2026-10-31; the platform family's before).
 const INSTALL_OWNER: &str = "sdlc";
 
-/// Where the install module was before sdlc — an estate whose ao predates
-/// the split (or whose closure has not brought sdlc yet) still has it in
-/// `aoex-ao`, because ao bootstraps everything.
-const INSTALL_FALLBACK: &str = "ao";
+/// The platform family: installed from its checkout (`scripts/aoex.sh
+/// install ao`), never on demand.
+const PLATFORM: &str = "ao";
 
 /// FAMILIES RENAMED: `aoex <old> …` is refused by name, pointing at the new
 /// one (no alias — a family has one name). ictp → ictm: ictm is also an
@@ -386,34 +384,16 @@ const INSTALL_WORDS: &[&str] = &["families", "licence"];
 /// Exit code of a refused install (the module's).
 const EXIT_REFUSED: u8 = 3;
 
-/// The install module: aoex-sdlc, else aoex-ao — decided PER SEARCH PLACE,
-/// so an `$AO_PLUGIN_DIR` (or install dir) that holds the fallback wins over
-/// a sdlc found later in the search (a development build directory beside
-/// the dispatcher holds every binary of the fleet); in the same place sdlc
-/// wins.
+/// The install module: aoex-sdlc, found like any family command.
 fn install_module(env: &Env) -> Option<aoex::Resolved> {
-    fn rank(s: &aoex::Source) -> u8 {
-        match s {
-            aoex::Source::Env => 0,
-            aoex::Source::Install => 1,
-            aoex::Source::SelfDir => 2,
-            aoex::Source::Path => 3,
-        }
-    }
-    // the lowest rank wins; in the same place the earlier name wins
-    [INSTALL_OWNER, INSTALL_FALLBACK]
-        .iter()
-        .filter_map(|n| resolve(env, n))
-        .enumerate()
-        .min_by_key(|(i, r)| (rank(&r.source), *i))
-        .map(|(_, r)| r)
+    resolve(env, INSTALL_OWNER)
 }
 
 /// `aoex families|licence …` → `aoex-<owner> families|licence …`.
 fn install_module_word(word: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let env = Env::from_process();
     let Some(m) = install_module(&env) else {
-        eprintln!("aoex {word}: the install module (aoex-{INSTALL_OWNER}, else aoex-{INSTALL_FALLBACK}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
+        eprintln!("aoex {word}: the install module (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_PLUGIN_NOT_FOUND;
     };
     let code = match Command::new(&m.path).arg(word).args(args).status() {
@@ -433,7 +413,7 @@ fn install_module_word(word: &str, args: &[&str], elapsed: bool, started: Instan
 fn admit(families: &[String]) -> u8 {
     let env = Env::from_process();
     let Some(m) = install_module(&env) else {
-        eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}, else aoex-{INSTALL_FALLBACK}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
+        eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_REFUSED;
     };
     match Command::new(&m.path).args(["install", "admit", "--quiet"]).args(families).status() {
@@ -461,7 +441,7 @@ fn family_like(name: &str) -> bool {
 /// not a family (the classic not-found), anything else stops the call with
 /// that code (3: refused or declined — it said why).
 fn on_demand(env: &Env, name: &str) -> OnDemand {
-    if !family_like(name) || name == INSTALL_FALLBACK || std::env::var_os("AO_ON_DEMAND_ACTIVE").is_some() {
+    if !family_like(name) || name == PLATFORM || std::env::var_os("AO_ON_DEMAND_ACTIVE").is_some() {
         return OnDemand::NotAFamily;
     }
     let Some(m) = install_module(env) else { return OnDemand::NotAFamily };
@@ -809,13 +789,12 @@ impl AoPlane {
     }
 }
 
-/// The families whose card `verb` is, in the order they are looked for: the
-/// ESTATE VERBS' cards are the sdlc family's since the rename round, phase
-/// R3 (sdlc's `specs/run/wf/base/<verb>.yaml`), family ao's before it (an
-/// estate whose sdlc is not installed yet); every other card is ao's.
+/// The family whose card `verb` is: the ESTATE VERBS' cards are the sdlc
+/// family's (sdlc's `specs/run/wf/base/<verb>.yaml`); every other card is
+/// ao's.
 fn card_owners(verb: &str) -> &'static [&'static str] {
     if ESTATE_VERBS.contains(&verb) {
-        &["sdlc", "ao"]
+        &["sdlc"]
     } else {
         &["ao"]
     }
@@ -825,7 +804,7 @@ fn card_owners(verb: &str) -> &'static [&'static str] {
 /// `ao/` beside a directory above this binary — it lives in `$AO_HOME/bin`
 /// or `$AO_HOME/aoex/bin`), else the fleet checkout (`$AO_FLEET_ROOT`'s ao
 /// checkout, `op/ao`). The first that carries REPOS.toml and, beside it, the
-/// card (sdlc's, else ao's — `card_owners`) wins.
+/// card (sdlc's for an estate verb, else ao's — `card_owners`) wins.
 fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     let bases = registry_bases();
     let mut searched: Vec<String> = Vec::new();
