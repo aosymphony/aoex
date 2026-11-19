@@ -21,11 +21,19 @@ you drive it.
   rewritten to `aoex-prvd <family> …` before dispatch — the family's
   providers, one implementation (`aoex-prvd`); a family named like a
   prvd verb (`list`, `check`, …) is refused.
-- **Renamed families** — a family renamed earlier is refused by its old
-  name, with the new command (the old name dvop exits 2: "renamed to sdlc").
-  A family renamed in this release still runs by its old name, as the new
-  family, with a warning on stderr that names the new command; the next
-  release refuses it. Old names that still run: `vmcs` (now `vift`), `vmmg` (now `vvft`), `csmg` (now `vcft`), `ilcm` (now `iclc`), `iasm` (now `icas`), `isvm` (now `icsv`), `isvf` (now `ifsv`), `iasf` (now `ifas`), `ictp` (now `ictm`).
+- **Renamed families** — a renamed family is refused by its old name
+  (exit 2, "renamed to <new>"), with the new command; nothing runs. The
+  old names:
+  - `dvop` (now `sdlc`)
+  - `vmcs` (now `vift`)
+  - `vmmg` (now `vvft`)
+  - `csmg` (now `vcft`)
+  - `ilcm` (now `iclc`)
+  - `iasm` (now `icas`)
+  - `isvm` (now `icsv`)
+  - `isvf` (now `ifsv`)
+  - `iasf` (now `ifas`)
+  - `ictp` (now `ictm`)
 - **Estate verbs** — `aoex install <family>
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the sdlc family's `install` card

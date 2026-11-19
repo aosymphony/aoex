@@ -208,17 +208,9 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     }
 
     // A RENAMED FAMILY is refused by its old name, with the new one.
-    if let Some((old, new)) = RENAMED_FAMILIES.iter().find(|(o, _)| *o == args[0]) {
-        eprintln!("aoex {old}: the family {old} was renamed to {new} — `aoex {new} {}`", args[1..].join(" "));
+    if let Some(refusal) = renamed_family(args) {
+        eprintln!("{refusal}");
         return 2;
-    }
-
-    // A DEPRECATED FAMILY NAME still runs, as the new family, with a warning
-    // that names the new command — scripts keep running for one release.
-    if let Some(call) = deprecated_alias(args) {
-        eprintln!("{}", call.warning);
-        let call: Vec<&str> = call.args.iter().map(String::as_str).collect();
-        return run(&call, elapsed, started);
     }
 
     // THE TRANSLATE COMMAND of the platform family (user 2026-10-26: "put
@@ -329,23 +321,12 @@ const INSTALL_OWNER: &str = "sdlc";
 /// `aoex-ao`, because ao bootstraps everything.
 const INSTALL_FALLBACK: &str = "ao";
 
-/// The install module's name before the rename dvop → sdlc (USER
-/// 2026-11-08): for ONE release an estate whose sdlc is not installed yet
-/// still finds `aoex-dvop`, so it can install sdlc (and anything else).
-const INSTALL_LEGACY: &str = "dvop";
-
 /// FAMILIES RENAMED: `aoex <old> …` is refused by name, pointing at the new
-/// one (no alias — a family has one name).
-const RENAMED_FAMILIES: &[(&str, &str)] = &[("dvop", "sdlc")];
-
-/// FAMILY NAMES DEPRECATED, for ONE release (USER 2026-11-18: vmcs → vift,
-/// fault-tolerant virtualisation; vmmg → vvft, the VMs; csmg → vcft, the
-/// containers; ilcm → iclc, ICT lifecycle; iasm → icas, ICT asset management;
-/// isvm → icsv, ICT service management; isvf → ifsv, the service management
-/// foundation; iasf → ifas, the asset management foundation; ictp → ictm,
-/// ICT management): `aoex <old> …` runs `aoex <new> …` and warns on stderr
-/// with the new command. The next release moves them to RENAMED_FAMILIES.
-const DEPRECATED_FAMILIES: &[(&str, &str)] = &[
+/// one (no alias — a family has one name). ictp → ictm: ictm is also an
+/// older name of the same family, and it is live again — it is never
+/// refused (see `a_live_name_is_never_an_old_one`).
+const RENAMED_FAMILIES: &[(&str, &str)] = &[
+    ("dvop", "sdlc"),
     ("vmcs", "vift"),
     ("vmmg", "vvft"),
     ("csmg", "vcft"),
@@ -357,55 +338,44 @@ const DEPRECATED_FAMILIES: &[(&str, &str)] = &[
     ("ictp", "ictm"),
 ];
 
-/// A call by a deprecated family name: the call under the new name, and the
-/// warning that names it.
-struct DeprecatedCall {
-    args: Vec<String>,
-    warning: String,
-}
-
-fn deprecated_alias(args: &[&str]) -> Option<DeprecatedCall> {
-    let (old, new) = DEPRECATED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first())?;
-    let call: Vec<String> = std::iter::once(new.to_string()).chain(args[1..].iter().map(|a| a.to_string())).collect();
-    let warning = format!(
-        "aoex {old}: deprecated — the family {old} is {new} now; this name works for one more release. Use `aoex {}`",
-        call.join(" ")
-    );
-    Some(DeprecatedCall { args: call, warning })
+/// The refusal of a renamed family's old name: the new command, or None for
+/// a name that is not an old one.
+fn renamed_family(args: &[&str]) -> Option<String> {
+    let (old, new) = RENAMED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first())?;
+    Some(format!("aoex {old}: the family {old} was renamed to {new} — `aoex {new} {}`", args[1..].join(" ")))
 }
 
 #[cfg(test)]
-mod deprecated_tests {
+mod renamed_tests {
     use super::*;
 
     #[test]
-    fn an_old_family_name_runs_as_the_new_one_and_names_it() {
-        let c = deprecated_alias(&["vmmg", "list", "vm", "--output", "json"]).unwrap(); // old name
-        assert_eq!(c.args, ["vvft", "list", "vm", "--output", "json"]);
-        assert!(c.warning.contains("deprecated") && c.warning.contains("`aoex vvft list vm --output json`"), "{}", c.warning);
-        assert_eq!(deprecated_alias(&["csmg", "list", "container"]).unwrap().args[0], "vcft"); // old name
-        assert_eq!(deprecated_alias(&["vmcs", "members"]).unwrap().args[0], "vift"); // old name
-        assert_eq!(deprecated_alias(&["ictp", "matrix"]).unwrap().args[0], "ictm"); // old name
-        assert_eq!(deprecated_alias(&["isvf", "desk", "list"]).unwrap().args, ["ifsv", "desk", "list"]); // old name
-        assert!(deprecated_alias(&["vvft", "list", "vm"]).is_none());
-        assert!(deprecated_alias(&[]).is_none());
+    fn an_old_family_name_is_refused_and_names_the_new_one() {
+        let m = renamed_family(&["vmmg", "list", "vm", "--output", "json"]).unwrap(); // old name
+        assert!(m.contains("renamed to vvft") && m.contains("`aoex vvft list vm --output json`"), "{m}");
+        assert!(renamed_family(&["csmg", "list", "container"]).unwrap().contains("`aoex vcft list container`")); // old name
+        assert!(renamed_family(&["vmcs", "members"]).unwrap().contains("`aoex vift members`")); // old name
+        assert!(renamed_family(&["ictp", "matrix"]).unwrap().contains("`aoex ictm matrix`")); // old name
+        assert!(renamed_family(&["isvf", "desk", "list"]).unwrap().contains("`aoex ifsv desk list`")); // old name
+        assert!(renamed_family(&["dvop", "gate", "list"]).unwrap().contains("`aoex sdlc gate list`")); // old name
+        assert!(renamed_family(&["vvft", "list", "vm"]).is_none());
+        assert!(renamed_family(&["ictm", "matrix"]).is_none(), "the live ictm is never refused");
+        assert!(renamed_family(&[]).is_none());
     }
 
     /// ictm was ictp's name before 2026-10-07 and is its name again: no table
     /// may send the live name anywhere (a loop, or a refusal of the live family).
     #[test]
     fn a_live_name_is_never_an_old_one() {
-        for (_, new) in DEPRECATED_FAMILIES.iter().chain(RENAMED_FAMILIES) {
-            assert!(deprecated_alias(&[new]).is_none(), "{new} is deprecated");
-            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == new), "{new} is refused");
+        for (_, new) in RENAMED_FAMILIES {
+            assert!(renamed_family(&[new]).is_none(), "{new} is refused");
         }
     }
 
     #[test]
-    fn no_deprecated_name_is_a_live_or_refused_family() {
-        for (old, new) in DEPRECATED_FAMILIES {
-            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is both deprecated and refused");
-            assert!(!DEPRECATED_FAMILIES.iter().any(|(o, _)| o == new), "{new} is deprecated itself");
+    fn an_old_name_is_listed_once() {
+        for (i, (old, _)) in RENAMED_FAMILIES.iter().enumerate() {
+            assert!(!RENAMED_FAMILIES[i + 1..].iter().any(|(o, _)| o == old), "{old} is listed twice");
         }
     }
 }
@@ -416,8 +386,7 @@ const INSTALL_WORDS: &[&str] = &["families", "licence"];
 /// Exit code of a refused install (the module's).
 const EXIT_REFUSED: u8 = 3;
 
-/// The install module: aoex-sdlc, else aoex-dvop (its name before
-/// 2026-11-08, one release), else aoex-ao — decided PER SEARCH PLACE,
+/// The install module: aoex-sdlc, else aoex-ao — decided PER SEARCH PLACE,
 /// so an `$AO_PLUGIN_DIR` (or install dir) that holds the fallback wins over
 /// a sdlc found later in the search (a development build directory beside
 /// the dispatcher holds every binary of the fleet); in the same place sdlc
@@ -432,7 +401,7 @@ fn install_module(env: &Env) -> Option<aoex::Resolved> {
         }
     }
     // the lowest rank wins; in the same place the earlier name wins
-    [INSTALL_OWNER, INSTALL_LEGACY, INSTALL_FALLBACK]
+    [INSTALL_OWNER, INSTALL_FALLBACK]
         .iter()
         .filter_map(|n| resolve(env, n))
         .enumerate()
@@ -846,8 +815,7 @@ impl AoPlane {
 /// estate whose sdlc is not installed yet); every other card is ao's.
 fn card_owners(verb: &str) -> &'static [&'static str] {
     if ESTATE_VERBS.contains(&verb) {
-        // dvop: sdlc's name before 2026-11-08, for one release
-        &["sdlc", "dvop", "ao"]
+        &["sdlc", "ao"]
     } else {
         &["ao"]
     }

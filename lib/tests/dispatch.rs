@@ -819,26 +819,22 @@ fn the_estate_verb_runs_sdlcs_card_when_sdlc_is_installed() {
     assert!(String::from_utf8_lossy(&b.stdout).contains(&format!("--file {} ", home.join("ao/specs/run/wf/base/verify.yaml").display())), "{}", String::from_utf8_lossy(&b.stdout));
 }
 
-/// THE RENAME dvop → sdlc (USER 2026-11-08), for ONE release: an estate
-/// whose sdlc is not installed yet still has aoex-dvop and its cards — the
-/// install module and the estate cards are found there (sdlc first, then
-/// dvop, then ao), so the estate can still install sdlc.
+/// An old install module `aoex-dvop` (sdlc's name before the rename) is
+/// never run: the install module is sdlc, else ao.
 #[test]
-fn the_old_install_module_dvop_is_the_second_choice_for_one_release() {
+fn the_old_install_module_dvop_is_not_searched() {
     let tmp = TempDir::new().unwrap();
     let plugins = tmp.path().join("plugins");
     fs::create_dir_all(&plugins).unwrap();
     write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho \"ao $*\"\n");
     write_script(&plugins.join("aoex-dvop"), "#!/bin/sh\necho \"dvop $*\"\n");
     let a = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "dvop families installed", "dvop before ao");
-    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"sdlc $*\"\n");
-    let b = run_plain(&["families", "installed"], &plugins);
-    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), "sdlc families installed", "sdlc before dvop");
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ao families installed", "dvop is not searched");
 }
 
+/// An estate verb never runs a card under an old dvop subtree.
 #[test]
-fn the_estate_verb_runs_the_old_dvop_card_when_sdlc_is_not_installed() {
+fn the_estate_verb_does_not_run_an_old_dvop_card() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
     let base = home.join("dvop/specs/run/wf/base");
@@ -846,7 +842,9 @@ fn the_estate_verb_runs_the_old_dvop_card_when_sdlc_is_not_installed() {
     fs::write(base.join("install.yaml"), "name: install\n").unwrap();
     let a = run_estate(&["install", "prot"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
-    assert!(String::from_utf8_lossy(&a.stdout).contains(&format!("--file {} ", base.join("install.yaml").display())), "{}", String::from_utf8_lossy(&a.stdout));
+    let out = String::from_utf8_lossy(&a.stdout);
+    assert!(out.contains(&format!("--file {} ", home.join("ao/specs/run/wf/base/install.yaml").display())), "{out}");
+    assert!(!out.contains("dvop"), "{out}");
 }
 
 /// `aoex dvop …` is refused by name: the family is sdlc now (no alias).
@@ -863,18 +861,30 @@ fn the_old_family_name_dvop_is_refused_with_the_new_one() {
     assert!(a.stdout.is_empty(), "the old binary is not run");
 }
 
-/// An old name (vmmg, vmcs, csmg) still runs for one release, as the renamed
-/// family, with a warning on stderr that names the new command.
+/// An old name (vmmg, vmcs, csmg, …) is refused, naming the new family; the
+/// old binary is never run, nor the new one.
 #[test]
-fn a_deprecated_family_name_runs_the_new_family_with_a_warning() {
+fn a_renamed_family_name_is_refused_and_names_the_new_family() {
     let tmp = TempDir::new().unwrap();
     let plugins = tmp.path().join("plugins");
     fs::create_dir_all(&plugins).unwrap();
     write_script(&plugins.join("aoex-vvft"), "#!/bin/sh\necho \"vvft $*\"\n");
     write_script(&plugins.join("aoex-vmmg"), "#!/bin/sh\necho \"vmmg $*\"\nexit 9\n"); // old name
     let a = run_plain(&["vmmg", "list", "vm"], &plugins); // old name
-    assert_eq!(a.status.code(), Some(0), "{}", String::from_utf8_lossy(&a.stderr));
-    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "vvft list vm", "the new family runs, never the old binary");
+    assert_eq!(a.status.code(), Some(2));
     let e = String::from_utf8_lossy(&a.stderr);
-    assert!(e.contains("deprecated") && e.contains("`aoex vvft list vm`"), "{e}");
+    assert!(e.contains("renamed to vvft") && e.contains("`aoex vvft list vm`"), "{e}");
+    assert!(a.stdout.is_empty(), "nothing runs");
+}
+
+/// The live ictm (also an older name of the same family) is never refused.
+#[test]
+fn the_live_family_ictm_runs() {
+    let tmp = TempDir::new().unwrap();
+    let plugins = tmp.path().join("plugins");
+    fs::create_dir_all(&plugins).unwrap();
+    write_script(&plugins.join("aoex-ictm"), "#!/bin/sh\necho \"ictm $*\"\n");
+    let a = run_plain(&["ictm", "matrix"], &plugins);
+    assert_eq!(a.status.code(), Some(0), "{}", String::from_utf8_lossy(&a.stderr));
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ictm matrix");
 }
