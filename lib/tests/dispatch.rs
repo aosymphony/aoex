@@ -21,6 +21,14 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
+/// A scratch AO_DATA for every call (one per test process): env_clear()
+/// leaves none, and a family binary the dispatcher runs falls back to the
+/// live default /dat/ao.
+fn scratch_data() -> &'static Path {
+    static D: std::sync::OnceLock<TempDir> = std::sync::OnceLock::new();
+    D.get_or_init(|| TempDir::new().unwrap()).path()
+}
+
 /// Path to the compiled `aoex` binary. Cargo sets this for us.
 fn aoex_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_aoex"))
@@ -51,6 +59,7 @@ fn run_aoex(
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
@@ -268,6 +277,7 @@ fn run_aoex_at(
     let mut cmd = Command::new(aoex_path);
     cmd.args(args);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
@@ -352,6 +362,7 @@ fn run_aoex_agent(
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
@@ -506,6 +517,7 @@ fn dispatcher_can_invoke_real_aoex_lens() {
     let mut cmd = Command::new(aoex_bin());
     cmd.args(["lens", "--help"]);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
@@ -543,6 +555,7 @@ fn dispatcher_can_invoke_real_aoex_mftr() {
     let mut cmd = Command::new(aoex_bin());
     cmd.args(["mftr", "--help"]);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
@@ -599,6 +612,7 @@ fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Ou
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-ao is next to the binary)
     cmd.env("AO_ON_DEMAND_ACTIVE", "test");
@@ -660,6 +674,7 @@ fn run_plain(args: &[&str], plugins: &Path) -> std::process::Output {
     let mut cmd = Command::new(lone_aoex(plugins.parent().unwrap_or(plugins)));
     cmd.args(args);
     cmd.env_clear();
+    cmd.env("AO_DATA", scratch_data());
     cmd.env("AO_MODE", "human");
     cmd.env("AO_PLUGIN_DIR", plugins);
     cmd.env("AO_HOME", plugins.join("no-home"));
