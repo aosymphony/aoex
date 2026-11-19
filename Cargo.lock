@@ -95,7 +95,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "base-cli-common"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/base.git?tag=v1.0.75#0c0b3d811eb7abff8e775921ebd2d832bfbd8a04"
+source = "git+https://github.com/aosymphony/base.git?tag=v1.0.76#e5540a1ae71a2f903915b93a2c6970717d8a7948"
 dependencies = [
  "base-registry",
  "clap",
@@ -109,12 +109,11 @@ dependencies = [
 [[package]]
 name = "base-registry"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/base.git?tag=v1.0.75#0c0b3d811eb7abff8e775921ebd2d832bfbd8a04"
+source = "git+https://github.com/aosymphony/base.git?tag=v1.0.76#e5540a1ae71a2f903915b93a2c6970717d8a7948"
 dependencies = [
  "serde",
  "serde_yaml",
  "thiserror",
- "tracing",
 ]
 
 [[package]]
@@ -239,7 +238,7 @@ checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 [[package]]
 name = "command-spec"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.75#c7c0dfe38bbe11f073dc01a2b1a7b5113e0395ca"
+source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.76#70fb59c2fa0a12c47ee200318a1c82aec54a8765"
 dependencies = [
  "anyhow",
  "base64",
@@ -519,7 +518,7 @@ checksum = "6b947ae49db0d222b1dbc6b113ce7248a3fc3a6ca21b696717bfc000ba4484d8"
 [[package]]
 name = "msgh-lib"
 version = "0.1.0"
-source = "git+https://github.com/aosymphony/msgh.git?tag=v1.0.75#114522ab22e258f103697064fe479abc06a13dd2"
+source = "git+https://github.com/aosymphony/msgh.git?tag=v1.0.76#616482628d171965a5f71bf94062af8934c9a6b6"
 dependencies = [
  "chrono",
  "serde",
@@ -599,7 +598,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 [[package]]
 name = "policy-lib"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.75#c7c0dfe38bbe11f073dc01a2b1a7b5113e0395ca"
+source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.76#70fb59c2fa0a12c47ee200318a1c82aec54a8765"
 dependencies = [
  "anyhow",
  "chrono",
@@ -958,37 +957,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
-name = "tracing"
-version = "0.1.44"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
-dependencies = [
- "pin-project-lite",
- "tracing-attributes",
- "tracing-core",
-]
-
-[[package]]
-name = "tracing-attributes"
-version = "0.1.31"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.117",
-]
-
-[[package]]
-name = "tracing-core"
-version = "0.1.36"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
-dependencies = [
- "once_cell",
-]
-
-[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1015,7 +983,7 @@ checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 [[package]]
 name = "user-lib"
 version = "0.1.0"
-source = "git+https://github.com/aosymphony/user.git?tag=v1.0.75#beaabaea319b2649b9f6db5cc3e52afcd63631db"
+source = "git+https://github.com/aosymphony/user.git?tag=v1.0.76#8b3b9aabd20c4072c3546d6f8d6f1e89f81523f5"
 dependencies = [
  "command-spec",
  "data-encoding",
@@ -1319,7 +1287,7 @@ dependencies = [
 [[package]]
 name = "workflow-spec"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/wfsp.git?tag=v1.0.75#383eee0d1c7b1739825169012a49eec89b5364c3"
+source = "git+https://github.com/aosymphony/wfsp.git?tag=v1.0.76#36ab6bc2888dbd68f9f76f8009a1ccdd96ca64a5"
 dependencies = [
  "indexmap",
  "regex",
@@ -1331,7 +1299,7 @@ dependencies = [
 [[package]]
 name = "workload-spec"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.75#7333cd642998d327f5956efc8c7d37802226131e"
+source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.76#7333cd642998d327f5956efc8c7d37802226131e"
 dependencies = [
  "serde",
 ]
@@ -1339,7 +1307,7 @@ dependencies = [
 [[package]]
 name = "workload-worklist"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.75#7333cd642998d327f5956efc8c7d37802226131e"
+source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.76#7333cd642998d327f5956efc8c7d37802226131e"
 dependencies = [
  "serde",
  "serde_json",
