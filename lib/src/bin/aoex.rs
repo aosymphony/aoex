@@ -68,7 +68,7 @@ fn load_estate_config() {
         }
         if let Some((k, v)) = line.split_once('=') {
             let (k, v) = (k.trim(), v.trim().trim_matches('"'));
-            if k.starts_with("AO_") && std::env::var_os(k).map_or(true, |x| x.is_empty()) {
+            if k.starts_with("AO_") && std::env::var_os(k).is_none_or(|x| x.is_empty()) {
                 std::env::set_var(k, v);
             }
         }
@@ -1111,7 +1111,7 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     // there is no aoex-aoex plugin to delegate to.
     if verb == "gen-man"
         && (package.map(|p| p.strip_prefix("ao-").unwrap_or(p)) == Some("aoex")
-            || (package.is_none() && passthrough.iter().any(|a| *a == "--out")))
+            || (package.is_none() && passthrough.contains(&"--out")))
     {
         return gen_own_man(&passthrough);
     }
