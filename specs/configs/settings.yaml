@@ -1,6 +1,6 @@
 # THE SETTINGS CATALOGUE of the family aoex — the format is the fleet's
 # (owned by ao-cfgs, `cfgs-lib`; described in ao-cfgs docs/md/
-# configuration.md). `aoex cfgs help aoex` shows it; `aoex cfgs set <key>
+# configuration.md). `aoex cfgs help aoex` shows it; `aoex cfgs set kv <key>
 # <value>` changes a setting in the file it lives in; the fgui Configuration
 # window lists it with every family's. (2026-10-21)
 #
