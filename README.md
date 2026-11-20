@@ -13,8 +13,8 @@ you drive it.
 
 ## Surfaces
 
-- **CLI** — the `aoex` binary: `aoex <verb> …` dispatches; `aoex plugin
-  list` shows discovered + well-known verbs; `aoex plugin path <verb>`
+- **CLI** — the `aoex` binary: `aoex <verb> …` dispatches; `aoex list
+  plugins` shows discovered + well-known verbs; `aoex plugin path <verb>`
   prints the resolved binary. Agent mode (JSON help/output) is
   auto-detected via the shared `base-cli-common` conventions. The
   provider form (D17): `aoex <family> prvd …` is

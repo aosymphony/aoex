@@ -16,7 +16,7 @@ fn main() -> ExitCode {
     // pass every arg after <plugin> through verbatim, including
     // flags that would otherwise be consumed by clap. Clap's
     // `allow_external_subcommands` works but mixes uncomfortably
-    // with a real `plugin list` subcommand of our own. Doing it by
+    // with a real `list plugins` command of our own. Doing it by
     // hand keeps the two modes cleanly separated.
     let argv: Vec<String> = std::env::args().collect();
     let elapsed_start = Instant::now();
@@ -167,9 +167,11 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return 0;
     }
 
-    // `aoex plugin list` / `aoex plugin path <n>`.
-    if args[0] == "plugin" {
-        return plugin_subcommand(&args[1..], elapsed, started);
+    // `aoex list plugins` / `aoex plugin path <n>` — and `aoex plugin
+    // list`, the other order of `list plugins` (the object in either
+    // number: `list plugin`, `plugins list`)
+    if args[0] == "list" || args[0] == "plugin" || args[0] == "plugins" {
+        return plugin_subcommand(args, elapsed, started);
     }
 
     // The GENERAL commands (user-ruled 2026-08-07/08): functionality
@@ -1180,8 +1182,15 @@ fn status_retrying(cmd: &mut Command) -> std::io::Result<std::process::ExitStatu
 fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let env = Env::from_process();
 
-    match args.first().copied() {
-        None | Some("list") => {
+    // the command's words in the canonical order: `list plugins`, `plugin path`
+    let words: Vec<&str> = match args {
+        ["list", "plugins" | "plugin", ..] | ["plugin" | "plugins", "list", ..] | ["plugin" | "plugins"] => vec!["list"],
+        ["plugin" | "plugins", rest @ ..] => rest.to_vec(),
+        _ => vec![args.get(1).copied().unwrap_or("")],
+    };
+    match words.first().copied() {
+        None => unreachable!("the words of a plugin call"),
+        Some("list") => {
             for p in list_plugins(&env) {
                 let source_label = match p.source {
                     Source::Env => "env",
@@ -1197,7 +1206,7 @@ fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
             0
         }
         Some("path") => {
-            let Some(name) = args.get(1) else {
+            let Some(name) = words.get(1) else {
                 eprintln!("aoex: usage: aoex plugin path <n>");
                 return EXIT_USAGE;
             };
@@ -1214,8 +1223,9 @@ fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         }
         Some(other) => {
             eprintln!(
-                "aoex: unknown 'plugin' subcommand: {other}\n\
-                 usage: aoex plugin [list|path <n>]",
+                "aoex: unknown command: {} {other}\n\
+                 usage: aoex list plugins | aoex plugin path <n>",
+                args[0]
             );
             EXIT_USAGE
         }
@@ -1274,7 +1284,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          .SH SYNOPSIS\n\
          .nf\n\
          aoex [\\-e|\\-\\-elapsed] <family> [args...]\n\
-         aoex plugin list\n\
+         aoex list plugins\n\
          aoex plugin path <name>\n\
          aoex gen\\-specs\\-cli \\-\\-package <family>\n\
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
@@ -1311,13 +1321,19 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 9] = [
+    let verbs: [(&str, &str, &str); 10] = [
+        (
+            "list",
+            "aoex list plugins",
+            "Introspect the plugin resolution: `list plugins` enumerates\n\
+             every discoverable family executor (aoex\\-<family>) with\n\
+             its path (`plugin list` is the other order).",
+        ),
         (
             "plugin",
-            "aoex plugin list\naoex plugin path <name>",
-            "Introspect the plugin resolution: `list` enumerates every\n\
-             discoverable family executor (aoex\\-<family>) with its\n\
-             path; `path` prints where one family resolves to.",
+            "aoex plugin path <name>",
+            "Introspect the plugin resolution: `path` prints where one\n\
+             family resolves to.",
         ),
         (
             "gen-specs-cli",
@@ -1425,7 +1441,7 @@ fn print_help_text(env: &Env) {
     println!();
     println!("USAGE:");
     println!("    aoex [-e|--elapsed] <plugin> [plugin-args...]");
-    println!("    aoex plugin list");
+    println!("    aoex list plugins");
     println!("    aoex plugin path <n>");
     println!("    aoex gen-specs-cli --package <family>   (general: the family's spec)");
     println!("    aoex gen-man --package <family>         (general: the family's man pages)");
@@ -1528,23 +1544,29 @@ fn print_help_json(env: &Env) {
                         "help": "Print wall-clock elapsed time at the end."
                     }
                 ],
-                "subcommands": ["plugin", "install", "uninstall", "update", "verify"]
+                "subcommands": ["list", "plugin", "install", "uninstall", "update", "verify"]
             },
             "install": estate_json("install"),
             "uninstall": estate_json("uninstall"),
             "update": estate_json("update"),
             "verify": estate_json("verify"),
+            "list": {
+                "path": ["list"],
+                "description": "List: plugins.",
+                "flags": [],
+                "subcommands": ["plugins"]
+            },
+            "list.plugins": {
+                "path": ["list", "plugins"],
+                "description": "List every discovered aoex-* plugin on PATH and in the install dir.",
+                "flags": [],
+                "subcommands": []
+            },
             "plugin": {
                 "path": ["plugin"],
                 "description": "Introspect installed plugins.",
                 "flags": [],
-                "subcommands": ["list", "path"]
-            },
-            "plugin.list": {
-                "path": ["plugin", "list"],
-                "description": "List every discovered aoex-* plugin on PATH and in the install dir.",
-                "flags": [],
-                "subcommands": []
+                "subcommands": ["path"]
             },
             "plugin.path": {
                 "path": ["plugin", "path"],

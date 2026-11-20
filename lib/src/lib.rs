@@ -327,7 +327,7 @@ pub fn is_executable(path: &Path) -> bool {
 }
 
 /// Enumerate every `aoex-*` binary reachable via this `Env`, in
-/// search-source order. Used by `aoex plugin list`.
+/// search-source order. Used by `aoex list plugins`.
 ///
 /// Deduplicates by resolved filename (short name): if `aoex-disc-dispatch`
 /// appears in both the install dir and on `$PATH`, only the
@@ -388,7 +388,7 @@ pub fn list_plugins(env: &Env) -> Vec<DiscoveredPlugin> {
     out
 }
 
-/// One row of `aoex plugin list` output.
+/// One row of `aoex list plugins` output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredPlugin {
     /// Plugin short name, e.g. `"disc"`.

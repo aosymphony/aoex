@@ -4,7 +4,7 @@
 name: dispatch-introspect
 description: |-
   Introspect the dispatcher itself with NO plugins installed: the plugin
-  directory is pointed at an empty sandbox, so `plugin list` is empty and
+  directory is pointed at an empty sandbox, so `list plugins` is empty and
   resolving one is expected to fail.
 
   That failure IS the claim — a dispatcher that cannot find a plugin must say
@@ -24,7 +24,7 @@ tasks:
 - name: cli-surface
   command: aoex --help
 - name: plugin-list-is-empty
-  command: aoex plugin list
+  command: aoex list plugins
 - name: resolving-one-reports-honestly
   command: >-
     aoex plugin path "${PLUGIN}" ||

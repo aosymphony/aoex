@@ -15,7 +15,8 @@ about_long: |-
   aoex is itself a family, acting as the family CONTROLLER (the ao
   controller — hence the name): `aoex <family> <verb> …` resolves the
   family CLI (the family executor) `aoex-<family>` on PATH
-  (kubectl-style) and execs it. aoex's own surface is `plugin` and
+  (kubectl-style) and execs it. aoex's own surface is `list plugins`,
+  `plugin path` and
   the general commands below. Dependency-free by design; every family
   stays independently installable. The GENERAL commands
   (gen-specs-cli, gen-man, keygen) are aoex's own, implemented FOR
@@ -36,21 +37,26 @@ about_long: |-
   is installed from its checkout (`scripts/aoex.sh install ao`); no
   family may be named like an estate verb.
 commands:
-  plugin:
-    about: Inspect the plugin estate
+  list:
+    about: 'List: plugins'
     about_long: |-
-      The dispatcher's own introspection: which `aoex-<family>`
-      binaries are resolvable right now, and from where. `list` shows
-      the whole estate; `path` resolves a single family the exact way
-      dispatch would.
+      The dispatcher's own introspection: `list plugins` shows which
+      `aoex-<family>` binaries are resolvable right now, and from where.
     commands:
-      list:
+      plugins:
         about: List the resolvable family plugins with source and maturity
         about_long: |-
           One line per resolvable plugin: name, resolution source
           (env $AO_PLUGIN_DIR, the install dir, beside aoex itself,
           or $PATH) and path. What dispatch would find, before you
           dispatch.
+  plugin:
+    about: Inspect the plugin estate
+    about_long: |-
+      The dispatcher's own introspection: `path` resolves a single
+      family the exact way dispatch would (`list plugins` shows the
+      whole estate).
+    commands:
       path:
         about: Print the resolved path of one plugin
         about_long: |-

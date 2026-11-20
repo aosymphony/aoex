@@ -239,7 +239,7 @@ fn plugin_list_enumerates_binaries_across_sources() {
 
     let out = run_aoex_at(
         &aoex_copy,
-        &["plugin", "list"],
+        &["list", "plugins"],
         Some(env_dir.path()),
         None,
         &[path_dir.path()],
@@ -414,8 +414,9 @@ fn json_help_describes_plugin_subcommand_tree() {
         serde_json::from_str(&String::from_utf8_lossy(&out.stdout)).unwrap();
     // Dispatcher's own command tree is present
     assert!(parsed["commands"][""].is_object());
+    assert!(parsed["commands"]["list"].is_object());
+    assert!(parsed["commands"]["list.plugins"].is_object());
     assert!(parsed["commands"]["plugin"].is_object());
-    assert!(parsed["commands"]["plugin.list"].is_object());
     assert!(parsed["commands"]["plugin.path"].is_object());
     // --elapsed flag is documented
     let root_flags = parsed["commands"][""]["flags"]
