@@ -2018,14 +2018,14 @@ mod suite_tests {
     use super::*;
 
     const REG: &str = r#"
-[repo.ao-obsv]
+[repo.ao-obss]
 offering = "suite"
-[repo.ao-lens]
+[repo.ao-obsv]
 offering = "product"
-suite = "obsv"
+suite = "obss"
 [repo.ao-moni]
 offering = "product"
-suite = "obsv"
+suite = "obss"
 [repo.ao-ops]
 offering = "suite"
 [repo.ao-prot]
@@ -2072,55 +2072,55 @@ suite = "ops"   # a product of ops
     #[test]
     fn the_registry_names_the_suites_and_their_members() {
         let s = parse_suites(REG);
-        assert_eq!(s["obsv"], vec!["lens", "moni"]);
+        assert_eq!(s["obss"], vec!["obsv", "moni"]);
         assert_eq!(s["ops"], vec!["prot"]);
-        assert!(!s.contains_key("lens"));
+        assert!(!s.contains_key("obsv"));
     }
 
     #[test]
     fn a_spec_gives_its_top_level_verbs() {
-        let t = "family: lens\nparameters:\n  agent: {}\ncommands:\n  alert:\n    about: x\n    commands:\n      list: {}\n  runs:\n    about: y\nextensions: {}\n";
+        let t = "family: obsv\nparameters:\n  agent: {}\ncommands:\n  alert:\n    about: x\n    commands:\n      list: {}\n  runs:\n    about: y\nextensions: {}\n";
         assert_eq!(spec_verbs(t), vec!["alert", "runs"]);
     }
 
     #[test]
     fn a_suites_commands_are_its_products_merged() {
-        let ms = m(&[("lens", &["alert", "runs", "policy"]), ("moni", &["check", "policy"])]);
+        let ms = m(&[("obsv", &["alert", "runs", "policy"]), ("moni", &["check", "policy"])]);
         // a verb one product owns goes to it, unchanged
-        assert_eq!(suite_route("obsv", Some("runs"), &ms, &[], None), SuiteRoute::Member { member: "lens".into(), keep_word: true });
-        assert_eq!(suite_route("obsv", Some("check"), &ms, &[], None), SuiteRoute::Member { member: "moni".into(), keep_word: true });
+        assert_eq!(suite_route("obss", Some("runs"), &ms, &[], None), SuiteRoute::Member { member: "obsv".into(), keep_word: true });
+        assert_eq!(suite_route("obss", Some("check"), &ms, &[], None), SuiteRoute::Member { member: "moni".into(), keep_word: true });
         // naming the product
-        assert_eq!(suite_route("obsv", Some("moni"), &ms, &[], None), SuiteRoute::Member { member: "moni".into(), keep_word: false });
+        assert_eq!(suite_route("obss", Some("moni"), &ms, &[], None), SuiteRoute::Member { member: "moni".into(), keep_word: false });
         // two owners: refused, naming both
-        let SuiteRoute::Refuse(why) = suite_route("obsv", Some("policy"), &ms, &[], None) else { panic!() };
-        assert!(why.contains("lens and moni") && why.contains("aoex obsv moni policy"), "{why}");
+        let SuiteRoute::Refuse(why) = suite_route("obss", Some("policy"), &ms, &[], None) else { panic!() };
+        assert!(why.contains("obsv and moni") && why.contains("aoex obss moni policy"), "{why}");
         // nobody's
-        assert!(matches!(suite_route("obsv", Some("nope"), &ms, &[], None), SuiteRoute::Refuse(_)));
+        assert!(matches!(suite_route("obss", Some("nope"), &ms, &[], None), SuiteRoute::Refuse(_)));
         // bare, or help: the merged list
-        assert_eq!(suite_route("obsv", None, &ms, &[], None), SuiteRoute::List);
-        assert_eq!(suite_route("obsv", Some("help"), &ms, &[], None), SuiteRoute::List);
+        assert_eq!(suite_route("obss", None, &ms, &[], None), SuiteRoute::List);
+        assert_eq!(suite_route("obss", Some("help"), &ms, &[], None), SuiteRoute::List);
     }
 
     #[test]
     fn a_suite_with_a_command_of_its_own_keeps_its_verbs() {
-        let ms = m(&[("lens", &["alert", "runs"]), ("moni", &["check"])]);
+        let ms = m(&[("obsv", &["alert", "runs"]), ("moni", &["check"])]);
         let own = vec!["alert".to_string(), "collect".to_string()];
-        assert_eq!(suite_route("obsv", Some("alert"), &ms, &[], Some(&own)), SuiteRoute::Own);
-        assert_eq!(suite_route("obsv", Some("check"), &ms, &[], Some(&own)), SuiteRoute::Member { member: "moni".into(), keep_word: true });
-        assert_eq!(suite_route("obsv", Some("--help"), &ms, &[], Some(&own)), SuiteRoute::Own);
-        assert_eq!(suite_route("obsv", None, &ms, &[], Some(&own)), SuiteRoute::Own);
+        assert_eq!(suite_route("obss", Some("alert"), &ms, &[], Some(&own)), SuiteRoute::Own);
+        assert_eq!(suite_route("obss", Some("check"), &ms, &[], Some(&own)), SuiteRoute::Member { member: "moni".into(), keep_word: true });
+        assert_eq!(suite_route("obss", Some("--help"), &ms, &[], Some(&own)), SuiteRoute::Own);
+        assert_eq!(suite_route("obss", None, &ms, &[], Some(&own)), SuiteRoute::Own);
     }
 
     #[test]
     fn a_suite_in_the_suite_is_followed_down() {
-        let reg = "[repo.ao-all]\noffering = \"suite\"\n[repo.ao-obsv]\noffering = \"suite\"\nsuite = \"all\"\n[repo.ao-lens]\nsuite = \"obsv\"\n[repo.ao-prot]\nsuite = \"all\"\n";
+        let reg = "[repo.ao-all]\noffering = \"suite\"\n[repo.ao-obss]\noffering = \"suite\"\nsuite = \"all\"\n[repo.ao-obsv]\nsuite = \"obss\"\n[repo.ao-prot]\nsuite = \"all\"\n";
         let s = parse_suites(reg);
-        let verbs = |f: &str| if f == "lens" { vec!["runs".to_string()] } else { vec!["backup".to_string()] };
+        let verbs = |f: &str| if f == "obsv" { vec!["runs".to_string()] } else { vec!["backup".to_string()] };
         let mut nested = Vec::new();
         let ms = suite_products("all", &s, &verbs, &mut Vec::new(), &mut nested);
-        assert_eq!(ms.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>(), vec!["lens", "prot"]);
-        assert_eq!(nested, vec!["obsv"]);
-        assert_eq!(suite_route("all", Some("runs"), &ms, &nested, None), SuiteRoute::Member { member: "lens".into(), keep_word: true });
-        assert_eq!(suite_route("all", Some("obsv"), &ms, &nested, None), SuiteRoute::Member { member: "obsv".into(), keep_word: false });
+        assert_eq!(ms.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>(), vec!["obsv", "prot"]);
+        assert_eq!(nested, vec!["obss"]);
+        assert_eq!(suite_route("all", Some("runs"), &ms, &nested, None), SuiteRoute::Member { member: "obsv".into(), keep_word: true });
+        assert_eq!(suite_route("all", Some("obss"), &ms, &nested, None), SuiteRoute::Member { member: "obss".into(), keep_word: false });
     }
 }
