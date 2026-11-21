@@ -165,8 +165,9 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     }
 
     // `aoex --version` / `-V`.
+    // the release it was built from (build.rs: the checkout's cohort tag)
     if args[0] == "--version" || args[0] == "-V" {
-        println!("aoex {}", env!("CARGO_PKG_VERSION"));
+        println!("aoex {}", env!("AO_RELEASE"));
         return 0;
     }
 
@@ -1423,7 +1424,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
 /// Human-readable `aoex --help` output — the original shape, kept
 /// intact for TTY / `--human` / piped-but-not-agent-signalled cases.
 fn print_help_text(env: &Env) {
-    println!("aoex {} — AO Platform dispatcher", env!("CARGO_PKG_VERSION"));
+    println!("aoex {} — AO Platform dispatcher", env!("AO_RELEASE"));
     println!();
     println!("USAGE:");
     println!("    aoex [-e|--elapsed] <plugin> [plugin-args...]");
@@ -1513,7 +1514,7 @@ fn print_help_json(env: &Env) {
 
     let schema = serde_json::json!({
         "name": "aoex",
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": env!("AO_RELEASE"),
         "description": "AO Platform — kubectl-style plugin dispatcher",
         "commands": {
             "": {
