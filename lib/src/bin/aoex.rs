@@ -1888,6 +1888,28 @@ fn suite_pair_route(suite: &str, w: &str, n: &str, pairs: &[(String, Vec<(String
     pick(other)
 }
 
+/// THE BENCHMARKS IN A SUITE (ao-clap command_spec::bench): `run benchmark`
+/// and `list benchmarks` are the router's words of every family, in either
+/// order and number — never a member's `run` or `list`. They are the
+/// suite's own where it has a command of its own (its `specs/bench`), else
+/// refused, naming the products. `None`: not a benchmark call.
+fn suite_bench_route(suite: &str, w: &str, n: &str, members: &[(String, Vec<String>)], own: bool) -> Option<SuiteRoute> {
+    const VERBS: [&str; 2] = ["run", "list"];
+    const OBJECTS: [&str; 2] = ["benchmark", "benchmarks"];
+    let (verb, object) = if VERBS.contains(&w) { (w, n) } else { (n, w) };
+    if !VERBS.contains(&verb) || !OBJECTS.contains(&object) {
+        return None;
+    }
+    if own {
+        return Some(SuiteRoute::Own);
+    }
+    let verb = format!("{verb} {}", if verb == "run" { "benchmark" } else { "benchmarks" });
+    Some(SuiteRoute::Refuse(format!(
+        "aoex {suite} {w} {n}: the benchmarks are each product's — name the product: {}",
+        members.iter().map(|(m, _)| format!("`aoex {suite} {m} {verb}`")).collect::<Vec<_>>().join(" or ")
+    )))
+}
+
 /// What `aoex <suite> <word> …` does.
 #[derive(Debug, PartialEq)]
 enum SuiteRoute {
@@ -1977,7 +1999,10 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     // suite's own command
     let first = args.get(1).copied().unwrap_or("");
     let named = members.iter().any(|(m, _)| m == first) || nested.iter().any(|n| n == first) || own_verbs.as_deref().is_some_and(|v| v.iter().any(|x| x == first));
+    // the benchmarks: the router's words, never a member's `run` or `list`
+    let bench = args.get(2).filter(|_| !named).and_then(|next| suite_bench_route(name, first, next, &members, own_verbs.is_some()));
     let pair = match (named, args.get(2)) {
+        _ if bench.is_some() => bench,
         (false, Some(next)) => {
             let pairs: Vec<(String, Vec<(String, String)>)> = members
                 .iter()
@@ -2044,6 +2069,20 @@ suite = "ops"   # a product of ops
 
     /// TWO SYNTAX ORDERS IN A SUITE: the two words decide the member, in
     /// either order (vvft verb first, vcft object first).
+    #[test]
+    fn a_suites_benchmarks_are_its_own_or_a_products() {
+        let ms = m(&[("lens", &["list", "run"]), ("moni", &["check"])]);
+        // never a member's `run` or `list`: the suite's own command
+        assert_eq!(suite_bench_route("obsv", "run", "benchmark", &ms, true), Some(SuiteRoute::Own));
+        assert_eq!(suite_bench_route("obsv", "benchmarks", "list", &ms, true), Some(SuiteRoute::Own));
+        // no command of its own: refused, the products named
+        let Some(SuiteRoute::Refuse(why)) = suite_bench_route("obsv", "benchmark", "run", &ms, false) else { panic!() };
+        assert!(why.contains("`aoex obsv lens run benchmark`") && why.contains("`aoex obsv moni run benchmark`"), "{why}");
+        // anything else: not a benchmark call
+        assert_eq!(suite_bench_route("obsv", "run", "backup", &ms, false), None);
+        assert_eq!(suite_bench_route("obsv", "list", "results", &ms, false), None);
+    }
+
     #[test]
     fn a_suites_two_words_find_the_member_in_either_order() {
         let p = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
