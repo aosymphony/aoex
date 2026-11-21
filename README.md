@@ -2,8 +2,10 @@
 
 **One entrypoint for the whole family: `aoex <verb> [args…]`.** `aoex`
 is a kubectl-style dispatcher — it resolves the verb to an `aoex-<verb>`
-plugin binary and execs it with the remaining args passed through
-verbatim. It carries **zero product dependencies**: the verbs (`obsv`,
+plugin binary and runs it with the remaining args passed through
+verbatim — as a child that receives the SIGTERM/SIGINT/SIGHUP sent to
+`aoex` and, on Linux, dies with `aoex` (PR_SET_PDEATHSIG), so killing
+`aoex` never leaves a family command running. It carries **zero product dependencies**: the verbs (`obsv`,
 `wfen`, `pkmg`, `disc`, `extr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoex` is how

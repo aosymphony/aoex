@@ -81,6 +81,7 @@ name = "aoex"
 version = "1.0.0"
 dependencies = [
  "base-cli-common",
+ "libc",
  "serde_json",
  "tempfile",
  "user-lib",

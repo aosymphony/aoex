@@ -2,8 +2,10 @@
 //!
 //! # Model
 //!
-//! Memory #13/#14: `aoex <name> <args>` execs the first found
-//! `aoex-<name>` binary with `<args>` as argv[1..]. Search order:
+//! Memory #13/#14: `aoex <name> <args>` runs the first found
+//! `aoex-<name>` binary with `<args>` as argv[1..], as a child that
+//! receives the signals aoex receives and dies with aoex (the binary's
+//! `child` module). Search order:
 //!
 //! 1. `$AO_PLUGIN_DIR/aoex-<name>` — env override, primarily for
 //!    dev/test setups where plugins aren't installed system-wide.

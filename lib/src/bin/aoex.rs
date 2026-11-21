@@ -7,6 +7,9 @@ use std::time::Instant;
 
 use aoex::{list_plugins, resolve, Env, Source, WELL_KNOWN_PLUGINS};
 
+#[path = "aoex/child.rs"]
+mod child;
+
 const EXIT_PLUGIN_NOT_FOUND: u8 = 127;
 const EXIT_USAGE: u8 = 2;
 
@@ -285,7 +288,7 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         },
     };
 
-    let status = status_retrying(
+    let status = child::status(
         Command::new(&resolved.path)
             .args(plugin_args)
             .stdin(Stdio::inherit())
@@ -398,7 +401,7 @@ fn install_module_word(word: &str, args: &[&str], elapsed: bool, started: Instan
         eprintln!("aoex {word}: the install module (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_PLUGIN_NOT_FOUND;
     };
-    let code = match Command::new(&m.path).arg(word).args(args).status() {
+    let code = match child::status(Command::new(&m.path).arg(word).args(args)) {
         Ok(s) => s.code().unwrap_or(1) as u8,
         Err(e) => {
             eprintln!("aoex {word}: failed to exec {}: {e}", m.path.display());
@@ -418,7 +421,7 @@ fn admit(families: &[String]) -> u8 {
         eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_REFUSED;
     };
-    match Command::new(&m.path).args(["install", "admit", "--quiet"]).args(families).status() {
+    match child::status(Command::new(&m.path).args(["install", "admit", "--quiet"]).args(families)) {
         Ok(s) => s.code().unwrap_or(1) as u8,
         Err(e) => {
             eprintln!("aoex install: failed to exec {}: {e}", m.path.display());
@@ -447,7 +450,7 @@ fn on_demand(env: &Env, name: &str) -> OnDemand {
         return OnDemand::NotAFamily;
     }
     let Some(m) = install_module(env) else { return OnDemand::NotAFamily };
-    match Command::new(&m.path).args(["install", "on-demand", name]).env("AO_ON_DEMAND_ACTIVE", name).status() {
+    match child::status(Command::new(&m.path).args(["install", "on-demand", name]).env("AO_ON_DEMAND_ACTIVE", name)) {
         Ok(s) => match s.code().unwrap_or(1) {
             0 => OnDemand::Installed,
             127 => OnDemand::NotAFamily,
@@ -544,12 +547,13 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         if sel.dry_run {
             engine.env("AO_DRY_RUN", "1");
         }
-        let status = engine
-            .args(estate_engine_args(&ao.card, family, &category))
-            .stdin(Stdio::inherit())
-            .stdout(Stdio::inherit())
-            .stderr(Stdio::inherit())
-            .status();
+        let status = child::status(
+            engine
+                .args(estate_engine_args(&ao.card, family, &category))
+                .stdin(Stdio::inherit())
+                .stdout(Stdio::inherit())
+                .stderr(Stdio::inherit()),
+        );
         let code = match status {
             Ok(s) => s.code().unwrap_or(1) as u8,
             Err(e) => {
@@ -722,14 +726,15 @@ fn translate_verb(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     }
     // the driver acts for the ao repo it lives in, wherever the caller stands
     let repo = driver.parent().and_then(|d| d.parent()).map(|d| d.to_path_buf()).unwrap_or_default();
-    let status = Command::new("bash")
-        .arg(&driver)
-        .args(translate_driver_args(args))
-        .env("AO_REPO_ROOT", &repo)
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+    let status = child::status(
+        Command::new("bash")
+            .arg(&driver)
+            .args(translate_driver_args(args))
+            .env("AO_REPO_ROOT", &repo)
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit()),
+    );
     let code = match status {
         Ok(s) => s.code().unwrap_or(1) as u8,
         Err(e) => {
@@ -1139,7 +1144,7 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
         return EXIT_PLUGIN_NOT_FOUND;
     };
 
-    let status = status_retrying(
+    let status = child::status(
         Command::new(&resolved.path)
             .arg(verb)
             .args(&passthrough)
@@ -1158,25 +1163,6 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
-}
-
-/// Start a resolved plugin, retrying a start refused with ETXTBSY ("text
-/// file busy"): a plugin file written a moment ago can still be open for
-/// writing in a process forked meanwhile — a parallel install, a test harness
-/// writing plugins on many threads. The window is microseconds; a busy file
-/// past a second is reported as before.
-fn status_retrying(cmd: &mut Command) -> std::io::Result<std::process::ExitStatus> {
-    const ETXTBSY: i32 = 26;
-    let mut tries = 0;
-    loop {
-        match cmd.status() {
-            Err(e) if e.raw_os_error() == Some(ETXTBSY) && tries < 40 => {
-                tries += 1;
-                std::thread::sleep(std::time::Duration::from_millis(25));
-            }
-            r => return r,
-        }
-    }
 }
 
 fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
