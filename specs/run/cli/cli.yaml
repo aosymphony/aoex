@@ -143,6 +143,7 @@ commands:
       required: true
     - name: category
       required: false
+      help: The deploy category, and any driver options after it; empty = host
     parameters:
       dry-run:
         help: |-
@@ -172,6 +173,7 @@ commands:
       required: true
     - name: category
       required: false
+      help: The deploy category, and any driver options after it; empty = host
     parameters:
       dry-run:
         help: |-
@@ -201,6 +203,7 @@ commands:
       required: true
     - name: category
       required: false
+      help: The deploy category, and any driver options after it; empty = host
     parameters:
       dry-run:
         help: |-
@@ -230,6 +233,7 @@ commands:
       required: true
     - name: category
       required: false
+      help: The deploy category, and any driver options after it; empty = host
   translate:
     about: Translate the fleet's texts (the ao card `translate`)
     about_long: |-
@@ -249,7 +253,7 @@ commands:
       approved. Patents only with `--patent`, never in `all`.
     parameters:
       kind:
-        help: What to translate (comma-separated)
+        help: What to translate (comma-separated); empty = all
         value: KIND
         possible_values: [messages, gui, docs, all]
       family:
@@ -293,6 +297,6 @@ commands:
         help: A patent's office versions — a family or general (never part of all)
         value: PATENT
       office:
-        help: The patent office (with --patent)
+        help: The patent office (with --patent); empty = none — --patent refuses without one
         value: OFFICE
         possible_values: [de, ep, us]
