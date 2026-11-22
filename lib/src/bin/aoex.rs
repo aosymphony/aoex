@@ -165,8 +165,9 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     }
 
     // `aoex --version` / `-V`.
+    // the release it was built from (build.rs: the checkout's cohort tag)
     if args[0] == "--version" || args[0] == "-V" {
-        println!("aoex {}", env!("CARGO_PKG_VERSION"));
+        println!("aoex {}", env!("AO_RELEASE"));
         return 0;
     }
 
@@ -1423,7 +1424,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
 /// Human-readable `aoex --help` output — the original shape, kept
 /// intact for TTY / `--human` / piped-but-not-agent-signalled cases.
 fn print_help_text(env: &Env) {
-    println!("aoex {} — AO Platform dispatcher", env!("CARGO_PKG_VERSION"));
+    println!("aoex {} — AO Platform dispatcher", env!("AO_RELEASE"));
     println!();
     println!("USAGE:");
     println!("    aoex [-e|--elapsed] <plugin> [plugin-args...]");
@@ -1513,7 +1514,7 @@ fn print_help_json(env: &Env) {
 
     let schema = serde_json::json!({
         "name": "aoex",
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": env!("AO_RELEASE"),
         "description": "AO Platform — kubectl-style plugin dispatcher",
         "commands": {
             "": {
@@ -1910,6 +1911,18 @@ fn suite_bench_route(suite: &str, w: &str, n: &str, members: &[(String, Vec<Stri
     )))
 }
 
+/// THE SUITE'S PRODUCTS (user 2026-11-21: "all suites must have a gui where
+/// you can see its products"): `list products` (in either order, singular or
+/// plural) is the router's word of every suite — never a member's `list` —
+/// and is answered by the GUI daemon's one derivation, the rows the suite's
+/// Products view shows: `aoex fgui list products --suite <suite> …`.
+/// `None`: not that call.
+fn suite_products_route(suite: &str, w: &str, n: &str, rest: &[&str]) -> Option<Vec<String>> {
+    const OBJECTS: [&str; 2] = ["products", "product"];
+    let call = (w == "list" && OBJECTS.contains(&n)) || (OBJECTS.contains(&w) && n == "list");
+    call.then(|| ["fgui", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
+}
+
 /// What `aoex <suite> <word> …` does.
 #[derive(Debug, PartialEq)]
 enum SuiteRoute {
@@ -1999,6 +2012,13 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     // suite's own command
     let first = args.get(1).copied().unwrap_or("");
     let named = members.iter().any(|(m, _)| m == first) || nested.iter().any(|n| n == first) || own_verbs.as_deref().is_some_and(|v| v.iter().any(|x| x == first));
+    // the products: the router's words of every suite (the GUI daemon
+    // answers), a suite with a command of its own included — unless the
+    // first word names a product or a nested suite
+    let product_named = members.iter().any(|(m, _)| m == first) || nested.iter().any(|n| n == first);
+    if let Some(call) = args.get(2).filter(|_| !product_named).and_then(|next| suite_products_route(name, first, next, &args[3..])) {
+        return Ok(Some(call));
+    }
     // the benchmarks: the router's words, never a member's `run` or `list`
     let bench = args.get(2).filter(|_| !named).and_then(|next| suite_bench_route(name, first, next, &members, own_verbs.is_some()));
     let pair = match (named, args.get(2)) {
@@ -2023,6 +2043,8 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
         }
         SuiteRoute::List => {
             println!("{name} — a suite: the merged commands of its products ({})", members.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>().join(", "));
+            // the suite's own word: its products (the GUI daemon's listing)
+            println!("  {:<16} the suite's products — `aoex {name} list products`", "list products");
             let mut all: Vec<(&str, &str)> = members.iter().flat_map(|(m, v)| v.iter().map(move |x| (x.as_str(), m.as_str()))).collect();
             all.sort();
             for (v, m) in &all {
@@ -2069,6 +2091,18 @@ suite = "ops"   # a product of ops
 
     /// TWO SYNTAX ORDERS IN A SUITE: the two words decide the member, in
     /// either order (vvft verb first, vcft object first).
+    #[test]
+    fn a_suites_products_are_the_gui_daemons_listing() {
+        let call = |w: &str, n: &str, rest: &[&str]| suite_products_route("obss", w, n, rest);
+        let want: Vec<String> = ["fgui", "list", "products", "--suite", "obss", "--json"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(call("list", "products", &["--json"]), Some(want.clone()));
+        assert_eq!(call("products", "list", &["--json"]), Some(want));
+        assert_eq!(call("list", "product", &[]).map(|v| v.len()), Some(5));
+        // anything else stays the members' (a product's `list`, the benchmarks)
+        assert_eq!(call("list", "benchmarks", &[]), None);
+        assert_eq!(call("list", "daemons", &[]), None);
+    }
+
     #[test]
     fn a_suites_benchmarks_are_its_own_or_a_products() {
         let ms = m(&[("lens", &["list", "run"]), ("moni", &["check"])]);
