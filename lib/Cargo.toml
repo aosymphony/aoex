@@ -37,8 +37,8 @@ libc = "0.2"
 # tempdir during integration tests.
 tempfile = "3"
 # `aoex --version` says what the build-time rule says (command_spec::release)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.83" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.86" }
 
 [build-dependencies]
 # build.rs: the release it was built from (command_spec::release::stamp)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.83" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.86" }
