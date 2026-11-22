@@ -136,17 +136,10 @@ fn version_flag_prints_version() {
         stdout.starts_with("aoex "),
         "expected 'aoex <version>' line, got {stdout:?}",
     );
-    // the release of the checkout it was built from (its cohort tag), not
-    // the crate's 1.0.0
-    let tag = std::process::Command::new("git")
-        .args(["-C", env!("CARGO_MANIFEST_DIR"), "describe", "--tags", "--match", "v[0-9]*"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().trim_start_matches('v').to_string());
-    if let Some(t) = tag {
-        assert_eq!(stdout.trim(), format!("aoex {t}"));
-    }
+    // the release of the checkout it was built from (its cohort tag, how
+    // far past it, -dirty), not the crate's 1.0.0 — the fleet's one rule
+    let release = command_spec::release::describe(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), env!("CARGO_PKG_VERSION"));
+    assert_eq!(stdout.trim(), format!("aoex {release}"));
 }
 
 #[test]
