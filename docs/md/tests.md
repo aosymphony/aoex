@@ -13,7 +13,8 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 4 cases in 4 scenario files |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 5 cases in 5 scenario files |
+| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 3 |
 | unit tests | `#[test]` in the crates' `src/` | 35 |
@@ -49,8 +50,10 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list plugins` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |
 | `list plugins` | integration | `aoex` `plugin_list_enumerates_binaries_across_sources` | test | plugin list enumerates binaries across sources |
 | `plugin path` | cli | `plugins` | asserted | `aoex list plugins` names every resolvable family binary with its source and path, in both syntax orders |
+| `plugin path` | cli | `policy-router` | exit | kinds: integration tests: set policy, get policy The router's own commands `set policy` and `get policy` — the same code in every family — through the dispatcher against three real families (moni, prot, sens): a dry run… |
 | `plugin path` | unit | `aoex` `the_session_file_becomes_ao_session` | test | the session file becomes ao session |
 | `plugin path` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |
+| `plugin path` | integration | `policy-router` | exit | kinds: integration tests: set policy, get policy The router's own commands `set policy` and `get policy` — the same code in every family — through the dispatcher against three real families (moni, prot, sens): a dry run… |
 | `plugin path` | integration | `aoex` `path_fallback_finds_plugin_when_env_unset` | test | path fallback finds plugin when env unset |
 | `plugin path` | integration | `aoex` `env_dir_beats_path_when_both_have_the_plugin` | test | env dir beats path when both have the plugin |
 | `plugin path` | integration | `aoex` `plugin_path_resolves_without_execing` | test | plugin path resolves without execing |

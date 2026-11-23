@@ -15,3 +15,4 @@ family, engine or estate.
 | `keygen` | `keygen` |
 | `estate-verbs` | `install`, `uninstall`, `update`, `verify` |
 | `translate` | `translate` |
+| `policy-router` | `set policy`, `get policy` — the router's own commands, tested here once for every family, through the dispatcher against the real moni, prot and sens (skips when one is not built) |

@@ -6,7 +6,8 @@
 # Columns:  NAME  TIER  SCRIPT-OR-WORKFLOW [KEY=VALUE…]
 # TIER ∈ single | journey | subcommand, + `-fake` when the scenario runs
 # against a stand-in rather than the real component.
-plugins       single-fake   plugins.sh
-keygen        single-fake   keygen.sh
-estate-verbs  journey-fake  estate-verbs.sh
-translate     single-fake   translate.sh
+plugins        single-fake   plugins.sh
+keygen         single-fake   keygen.sh
+estate-verbs   journey-fake  estate-verbs.sh
+translate      single-fake   translate.sh
+policy-router  journey       policy-router.sh
