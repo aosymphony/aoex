@@ -21,11 +21,11 @@ name = "aoex"
 path = "src/bin/aoex.rs"
 
 [dependencies]
-base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.0.93" }
+base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.0.94" }
 serde_json = "1"
 # the command-line session file: its location and its migration are
 # ao-user's (`user_lib::read_session_file`); no LDAP/OIDC in the dispatcher
-user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.0.93", default-features = false }
+user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.0.94", default-features = false }
 
 # a family command runs as aoex's child: signals forwarded, PR_SET_PDEATHSIG
 # on Linux (src/bin/aoex/child.rs)
@@ -37,8 +37,8 @@ libc = "0.2"
 # tempdir during integration tests.
 tempfile = "3"
 # `aoex --version` says what the build-time rule says (command_spec::release)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.93" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.94" }
 
 [build-dependencies]
 # build.rs: the release it was built from (command_spec::release::stamp)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.93" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.94" }
