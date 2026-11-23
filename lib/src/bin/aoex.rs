@@ -934,6 +934,43 @@ mod estate_tests {
     }
 
     #[test]
+    fn update_takes_families_a_category_and_the_dry_run_switch() {
+        let known = v(&["pkmg", "prot"]);
+        let s = select_families("update", &["prot", "ao-pkmg", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+        let s = select_families("update", &["--all", "--dry-run", "true"], &known).unwrap();
+        assert_eq!((s.families, s.dry_run), (known.clone(), true));
+        assert_eq!(select_families("update", &["ao"], &known).unwrap_err(), super::ao_refusal("update"));
+        assert!(super::ao_refusal("update").contains("`scripts/aoex.sh update ao`"));
+        assert_eq!(super::card_owners("update"), ["sdlc"], "the update card is sdlc's");
+        let args = estate_engine_args(std::path::Path::new("/h/sdlc/specs/run/wf/base/update.yaml"), "prot", "host");
+        assert_eq!(args[3], "/h/sdlc/specs/run/wf/base/update.yaml");
+    }
+
+    #[test]
+    fn verify_takes_families_keeps_going_and_refuses_ao() {
+        let known = v(&["pkmg", "prot"]);
+        let s = select_families("verify", &["--keep-going", "prot", "pkmg"], &known).unwrap();
+        assert_eq!((s.families, s.keep_going, s.category.is_empty()), (v(&["prot", "pkmg"]), true, true));
+        // a family named twice is verified once
+        assert_eq!(select_families("verify", &["prot", "ao-prot"], &known).unwrap().families, v(&["prot"]));
+        assert!(select_families("verify", &["ao", "host"], &known).unwrap_err().contains("`scripts/aoex.sh verify ao`"));
+        assert!(select_families("verify", &["nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot"));
+        assert_eq!(super::card_owners("verify"), ["sdlc"], "the verify card is sdlc's");
+        // verify is the same order as install: dependencies first
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n");
+        assert_eq!(dependency_order(&v(&["prot", "pkmg"]), &deps, false), v(&["pkmg", "prot"]));
+    }
+
+    #[test]
+    fn keygen_needs_a_package_and_refuses_before_any_plugin_runs() {
+        let now = std::time::Instant::now;
+        assert_eq!(super::general_command("keygen", &["--algorithm", "ed25519"], false, now()), super::EXIT_USAGE);
+        assert_eq!(super::general_command("keygen", &["--package"], false, now()), super::EXIT_USAGE, "--package without a value");
+        assert_eq!(super::general_command("keygen", &["-p"], false, now()), super::EXIT_USAGE);
+    }
+
+    #[test]
     fn dependencies_first_and_reversed_for_uninstall() {
         let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot, wfen]\n- family: pkmg\n  require-all: [ao, pkmg, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
         assert_eq!(deps["prot"], v(&["ao", "pkmg", "prot", "wfen"]));
