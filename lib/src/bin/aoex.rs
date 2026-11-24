@@ -326,20 +326,9 @@ const INSTALL_OWNER: &str = "sdlc";
 const PLATFORM: &str = "ao";
 
 /// FAMILIES RENAMED: `aoex <old> …` is refused by name, pointing at the new
-/// one (no alias — a family has one name). ictp → ictm: ictm is also an
-/// older name of the same family, and it is live again — it is never
-/// refused (see `a_live_name_is_never_an_old_one`).
+/// one (no alias — a family has one name).
 const RENAMED_FAMILIES: &[(&str, &str)] = &[
     ("dvop", "sdlc"),
-    ("vmcs", "vift"),
-    ("vmmg", "vvft"),
-    ("csmg", "vcft"),
-    ("ilcm", "iclc"),
-    ("iasm", "icas"),
-    ("isvm", "icsv"),
-    ("isvf", "ifsv"),
-    ("iasf", "ifas"),
-    ("ictp", "ictm"),
 ];
 
 /// The refusal of a renamed family's old name: the new command, or None for
@@ -355,20 +344,14 @@ mod renamed_tests {
 
     #[test]
     fn an_old_family_name_is_refused_and_names_the_new_one() {
-        let m = renamed_family(&["vmmg", "list", "vm", "--output", "json"]).unwrap(); // old name
-        assert!(m.contains("renamed to vvft") && m.contains("`aoex vvft list vm --output json`"), "{m}");
-        assert!(renamed_family(&["csmg", "list", "container"]).unwrap().contains("`aoex vcft list container`")); // old name
-        assert!(renamed_family(&["vmcs", "members"]).unwrap().contains("`aoex vift members`")); // old name
-        assert!(renamed_family(&["ictp", "matrix"]).unwrap().contains("`aoex ictm matrix`")); // old name
-        assert!(renamed_family(&["isvf", "desk", "list"]).unwrap().contains("`aoex ifsv desk list`")); // old name
-        assert!(renamed_family(&["dvop", "gate", "list"]).unwrap().contains("`aoex sdlc gate list`")); // old name
-        assert!(renamed_family(&["vvft", "list", "vm"]).is_none());
-        assert!(renamed_family(&["ictm", "matrix"]).is_none(), "the live ictm is never refused");
+        let m = renamed_family(&["dvop", "gate", "list", "--output", "json"]).unwrap(); // old name
+        assert!(m.contains("renamed to sdlc") && m.contains("`aoex sdlc gate list --output json`"), "{m}");
+        assert!(renamed_family(&["sdlc", "gate", "list"]).is_none());
         assert!(renamed_family(&[]).is_none());
     }
 
-    /// ictm was ictp's name before 2026-10-07 and is its name again: no table
-    /// may send the live name anywhere (a loop, or a refusal of the live family).
+    /// No table may send a live name anywhere (a loop, or a refusal of the
+    /// live family).
     #[test]
     fn a_live_name_is_never_an_old_one() {
         for (_, new) in RENAMED_FAMILIES {
@@ -2142,16 +2125,16 @@ suite = "ops"   # a product of ops
 
     #[test]
     fn a_suites_benchmarks_are_its_own_or_a_products() {
-        let ms = m(&[("lens", &["list", "run"]), ("moni", &["check"])]);
+        let ms = m(&[("obsv", &["list", "run"]), ("moni", &["check"])]);
         // never a member's `run` or `list`: the suite's own command
-        assert_eq!(suite_bench_route("obsv", "run", "benchmark", &ms, true), Some(SuiteRoute::Own));
-        assert_eq!(suite_bench_route("obsv", "benchmarks", "list", &ms, true), Some(SuiteRoute::Own));
+        assert_eq!(suite_bench_route("obss", "run", "benchmark", &ms, true), Some(SuiteRoute::Own));
+        assert_eq!(suite_bench_route("obss", "benchmarks", "list", &ms, true), Some(SuiteRoute::Own));
         // no command of its own: refused, the products named
-        let Some(SuiteRoute::Refuse(why)) = suite_bench_route("obsv", "benchmark", "run", &ms, false) else { panic!() };
-        assert!(why.contains("`aoex obsv lens run benchmark`") && why.contains("`aoex obsv moni run benchmark`"), "{why}");
+        let Some(SuiteRoute::Refuse(why)) = suite_bench_route("obss", "benchmark", "run", &ms, false) else { panic!() };
+        assert!(why.contains("`aoex obss obsv run benchmark`") && why.contains("`aoex obss moni run benchmark`"), "{why}");
         // anything else: not a benchmark call
-        assert_eq!(suite_bench_route("obsv", "run", "backup", &ms, false), None);
-        assert_eq!(suite_bench_route("obsv", "list", "results", &ms, false), None);
+        assert_eq!(suite_bench_route("obss", "run", "backup", &ms, false), None);
+        assert_eq!(suite_bench_route("obss", "list", "results", &ms, false), None);
     }
 
     #[test]

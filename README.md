@@ -27,15 +27,6 @@ you drive it.
   (exit 2, "renamed to <new>"), with the new command; nothing runs. The
   old names:
   - `dvop` (now `sdlc`)
-  - `vmcs` (now `vift`)
-  - `vmmg` (now `vvft`)
-  - `csmg` (now `vcft`)
-  - `ilcm` (now `iclc`)
-  - `iasm` (now `icas`)
-  - `isvm` (now `icsv`)
-  - `isvf` (now `ifsv`)
-  - `iasf` (now `ifas`)
-  - `ictp` (now `ictm`)
 - **Estate verbs** — `aoex install <family>
   [category…]`, and `uninstall`, `update`, `verify` the same way:
   `aoex install prot` runs the sdlc family's `install` card

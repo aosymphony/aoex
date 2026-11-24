@@ -864,30 +864,3 @@ fn the_old_family_name_dvop_is_refused_with_the_new_one() {
     assert!(a.stdout.is_empty(), "the old binary is not run");
 }
 
-/// An old name (vmmg, vmcs, csmg, …) is refused, naming the new family; the
-/// old binary is never run, nor the new one.
-#[test]
-fn a_renamed_family_name_is_refused_and_names_the_new_family() {
-    let tmp = TempDir::new().unwrap();
-    let plugins = tmp.path().join("plugins");
-    fs::create_dir_all(&plugins).unwrap();
-    write_script(&plugins.join("aoex-vvft"), "#!/bin/sh\necho \"vvft $*\"\n");
-    write_script(&plugins.join("aoex-vmmg"), "#!/bin/sh\necho \"vmmg $*\"\nexit 9\n"); // old name
-    let a = run_plain(&["vmmg", "list", "vm"], &plugins); // old name
-    assert_eq!(a.status.code(), Some(2));
-    let e = String::from_utf8_lossy(&a.stderr);
-    assert!(e.contains("renamed to vvft") && e.contains("`aoex vvft list vm`"), "{e}");
-    assert!(a.stdout.is_empty(), "nothing runs");
-}
-
-/// The live ictm (also an older name of the same family) is never refused.
-#[test]
-fn the_live_family_ictm_runs() {
-    let tmp = TempDir::new().unwrap();
-    let plugins = tmp.path().join("plugins");
-    fs::create_dir_all(&plugins).unwrap();
-    write_script(&plugins.join("aoex-ictm"), "#!/bin/sh\necho \"ictm $*\"\n");
-    let a = run_plain(&["ictm", "matrix"], &plugins);
-    assert_eq!(a.status.code(), Some(0), "{}", String::from_utf8_lossy(&a.stderr));
-    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), "ictm matrix");
-}
