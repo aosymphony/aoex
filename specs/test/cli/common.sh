@@ -7,7 +7,19 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 bin="${AO_AOEX_BIN:-}"
 if [ -z "$bin" ]; then
-    (cd "$root" && cargo build -q -p aoex)
+    # BUILT ONCE, NEVER PER CASE (as moni/vvft/vcft): parallel cases (the
+    # gate's cli-shards) raced `cargo build`, which re-links target/debug/aoex
+    # even when nothing changed — a running case then found no binary. Only a
+    # missing binary is built, by one case under a lock; after a source edit,
+    # `cargo build` before the suite.
+    tgt="${CARGO_TARGET_DIR:-$root/target}"
+    if [ ! -x "$tgt/debug/aoex" ]; then
+        mkdir -p "$tgt"
+        exec 9> "$tgt/.aoex-build.lock"
+        flock 9
+        [ -x "$tgt/debug/aoex" ] || (cd "$root" && cargo build -q -p aoex)
+        flock -u 9; exec 9>&-
+    fi
     for c in ${CARGO_TARGET_DIR:+"$CARGO_TARGET_DIR/debug/aoex"} "$root/target/debug/aoex"; do
         [ -x "$c" ] && { bin="$c"; break; }
     done
