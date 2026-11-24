@@ -7,7 +7,21 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 bin="${AO_AOEX_BIN:-}"
 if [ -z "$bin" ]; then
-    (cd "$root" && cargo build -q -p aoex)
+    # BUILT ONCE, NEVER PER CASE (as moni/vvft/vcft): the fleet gate exports a
+    # SHARED CARGO_TARGET_DIR, and a per-case `cargo build -p aoex` rebuilt and
+    # re-linked target/debug/aoex — THE DISPATCHER EVERY FAMILY'S CASES SPAWN —
+    # while they ran: a `aoex wfen` spawned in that window found no binary (the
+    # v1.0.99 gate, pkmg chain-stores: the router's engine spawn failed, exit 1).
+    # Only a missing binary is built, by one case under a lock; after a source
+    # edit, `cargo build -p aoex` before the suite (or set AO_AOEX_BIN).
+    tgt="${CARGO_TARGET_DIR:-$root/target}"
+    if [ ! -x "$tgt/debug/aoex" ]; then
+        mkdir -p "$tgt"
+        exec 9> "$tgt/.aoex-build.lock"
+        flock 9
+        [ -x "$tgt/debug/aoex" ] || (cd "$root" && cargo build -q -p aoex)
+        flock -u 9; exec 9>&-
+    fi
     for c in ${CARGO_TARGET_DIR:+"$CARGO_TARGET_DIR/debug/aoex"} "$root/target/debug/aoex"; do
         [ -x "$c" ] && { bin="$c"; break; }
     done
