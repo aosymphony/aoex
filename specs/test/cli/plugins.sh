@@ -14,7 +14,7 @@ aoex list plugins > "$tmp/list.txt"
 grep -qx "prot	env	$AO_PLUGIN_DIR/aoex-prot" "$tmp/list.txt"
 grep -qx "moni	env	$AO_PLUGIN_DIR/aoex-moni" "$tmp/list.txt"
 grep -qx "pkmg	path	$tmp/onpath/aoex-pkmg" "$tmp/list.txt"
-! grep -q '^flat' "$tmp/list.txt"
+! grep -q '^flat' "$tmp/list.txt" || exit 1
 test "$(wc -l < "$tmp/list.txt")" = 3
 # the other order is the same command
 aoex plugin list > "$tmp/list2.txt"
