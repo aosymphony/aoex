@@ -6,7 +6,6 @@
 #![cfg(unix)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -16,31 +15,24 @@ use tempfile::TempDir;
 
 fn write_script(path: &Path, body: &str) {
     fs::write(path, body).unwrap();
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    make_executable(path);
 }
 
 /// `aoex <fam> <args>` with the plugins of `dir`, stdio away from the test.
 fn start_aoex(dir: &Path, data: &Path, args: &[&str]) -> Child {
-    for _ in 0..40 {
-        match Command::new(env!("CARGO_BIN_EXE_aoex"))
-            .args(args)
-            .env_clear()
-            .env("AO_DATA", data)
-            .env("AO_ON_DEMAND_ACTIVE", "test")
-            .env("AO_MODE", "human")
-            .env("AO_PLUGIN_DIR", dir)
-            .env("PATH", "/usr/bin:/bin")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-        {
-            Ok(c) => return c,
-            Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(Duration::from_millis(25)),
-            Err(e) => panic!("spawn aoex: {e}"),
-        }
-    }
-    panic!("aoex: text file busy");
+    Command::new(env!("CARGO_BIN_EXE_aoex"))
+        .args(args)
+        .env_clear()
+        .env("AO_DATA", data)
+        .env("AO_ON_DEMAND_ACTIVE", "test")
+        .env("AO_MODE", "human")
+        .env("AO_PLUGIN_DIR", dir)
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap_or_else(|e| panic!("spawn aoex: {e}"))
 }
 
 /// The pid the plugin wrote to `file`, once it is there.
@@ -177,4 +169,20 @@ fn the_exit_code_passes_through() {
     let f = Fixture::new("#!/bin/sh\nexit 42\n");
     let mut aoex = start_aoex(&f.dir(), &f.data(), &["lrun"]);
     assert_eq!(aoex.wait().unwrap().code(), Some(42));
+}
+
+/// MAKE A FILE THIS TEST WROTE RUNNABLE, without "Text file busy": a file
+/// written by this process is, for a moment, open for writing in every child
+/// another test's thread forks just then (the descriptor is closed at that
+/// child's exec, not at its fork) — and running a file someone holds open for
+/// writing is ETXTBSY. So the file that is run is a fresh copy a child process
+/// (`install`) writes and this process only renames into place: no process of
+/// this test ever holds the executable open for writing.
+fn make_executable(path: impl AsRef<std::path::Path>) {
+    let path = path.as_ref();
+    let mut fresh = path.as_os_str().to_owned();
+    fresh.push(".fresh");
+    let st = std::process::Command::new("install").args(["-m", "755"]).arg(path).arg(&fresh).status().expect("run install");
+    assert!(st.success(), "install {} failed", path.display());
+    std::fs::rename(&fresh, path).unwrap();
 }
