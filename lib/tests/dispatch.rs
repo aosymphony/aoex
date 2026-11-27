@@ -15,7 +15,6 @@
 #![cfg(unix)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -42,9 +41,16 @@ fn write_plugin(path: &Path, marker: &str, exit_code: u8) {
         "#!/bin/sh\necho '{marker}' \"$@\"\nexit {exit_code}\n",
     );
     fs::write(path, body).expect("write plugin");
-    let mut perms = fs::metadata(path).unwrap().permissions();
-    perms.set_mode(0o755);
-    fs::set_permissions(path, perms).unwrap();
+    make_executable(path);
+}
+
+/// A COPY OF A BINARY THAT A TEST RUNS, written by a child process
+/// (`install`): a copy this process wrote would be open for writing in
+/// every child another test's thread forks at that moment, and running it
+/// "Text file busy" (see `make_executable`).
+fn install_executable(from: &Path, to: &Path) {
+    let st = Command::new("install").args(["-m", "755"]).arg(from).arg(to).status().expect("run install");
+    assert!(st.success(), "install {} failed", to.display());
 }
 
 /// Helper: run `aoex` with a fully controlled env. The test
@@ -89,26 +95,16 @@ fn run_aoex(
             .collect();
         cmd.env("PATH", joined.join(":"));
     }
-    spawn_retrying(&mut cmd)
+    run(&mut cmd)
 }
 
 
-/// Spawn with a brief ETXTBSY retry: under a full-fleet gate the
-/// freshly hard-linked/copied aoex (and plugin files sibling tests
-/// write concurrently) can race exec with "text file busy" — the
-/// writer's fd is not yet closed when we exec. Solo runs never see
-/// it; the window is microseconds.
-fn spawn_retrying(cmd: &mut Command) -> std::process::Output {
-    for _ in 0..20 {
-        match cmd.output() {
-            Ok(out) => return out,
-            Err(e) if e.raw_os_error() == Some(26) /* ETXTBSY */ => {
-                std::thread::sleep(std::time::Duration::from_millis(25));
-            }
-            Err(e) => panic!("spawn aoex: {e}"),
-        }
-    }
-    panic!("spawn aoex: ETXTBSY persisted after retries")
+/// Run it. Every executable these tests write or copy is made by a child
+/// process (`make_executable`, `install_executable`), so none is ever open
+/// for writing in this process or in a child forked beside a test: a start
+/// refused with "Text file busy" would be a finding, and is not retried.
+fn run(cmd: &mut Command) -> std::process::Output {
+    cmd.output().unwrap_or_else(|e| panic!("spawn aoex: {e}"))
 }
 
 #[test]
@@ -235,7 +231,7 @@ fn plugin_list_enumerates_binaries_across_sources() {
     // can't cross devices). A copy is a separate inode, so no busy race.
     if let Err(e) = fs::hard_link(aoex_bin(), &aoex_copy) {
         if e.kind() == std::io::ErrorKind::CrossesDevices {
-            fs::copy(aoex_bin(), &aoex_copy).expect("copy aoex (cross-device fallback)");
+            install_executable(&aoex_bin(), &aoex_copy);
         } else {
             panic!("hard-link aoex: {e}");
         }
@@ -297,7 +293,7 @@ fn run_aoex_at(
             .collect();
         cmd.env("PATH", joined.join(":"));
     }
-    spawn_retrying(&mut cmd)
+    run(&mut cmd)
 }
 
 #[test]
@@ -380,7 +376,7 @@ fn run_aoex_agent(
             .iter().map(|p| p.to_string_lossy().into_owned()).collect();
         cmd.env("PATH", joined.join(":"));
     }
-    spawn_retrying(&mut cmd)
+    run(&mut cmd)
 }
 
 #[test]
@@ -513,10 +509,7 @@ fn dispatcher_can_invoke_real_aoex_obsv() {
     // Place it in a tempdir as AO_PLUGIN_DIR.
     let tmp = TempDir::new().unwrap();
     let dest = tmp.path().join("aoex-obsv");
-    fs::copy(&obsv, &dest).unwrap();
-    let mut perms = fs::metadata(&dest).unwrap().permissions();
-    perms.set_mode(0o755);
-    fs::set_permissions(&dest, perms).unwrap();
+    install_executable(&obsv, &dest);
 
     // Ask the real aoex-obsv binary via the dispatcher for its help schema.
     let mut cmd = Command::new(aoex_bin());
@@ -552,10 +545,7 @@ fn dispatcher_can_invoke_real_aoex_mftr() {
     };
     let tmp = TempDir::new().unwrap();
     let dest = tmp.path().join("aoex-mftr");
-    fs::copy(&mftr, &dest).unwrap();
-    let mut perms = fs::metadata(&dest).unwrap().permissions();
-    perms.set_mode(0o755);
-    fs::set_permissions(&dest, perms).unwrap();
+    install_executable(&mftr, &dest);
 
     let mut cmd = Command::new(aoex_bin());
     cmd.args(["mftr", "--help"]);
@@ -624,7 +614,7 @@ fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Ou
     cmd.env("AO_MODE", "human");
     cmd.env("AO_PLUGIN_DIR", plugins);
     cmd.env("AO_HOME", ao_home);
-    spawn_retrying(&mut cmd)
+    run(&mut cmd)
 }
 
 fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
@@ -652,11 +642,7 @@ fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
 
 fn write_script(path: &Path, body: &str) {
     fs::write(path, body).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    make_executable(path);
 }
 
 /// A copy of the aoex binary alone in a directory of its own. The resolver
@@ -668,7 +654,7 @@ fn lone_aoex(dir: &Path) -> PathBuf {
     fs::create_dir_all(&bin).unwrap();
     let dest = bin.join("aoex");
     if !dest.exists() {
-        fs::copy(aoex_bin(), &dest).unwrap();
+        install_executable(&aoex_bin(), &dest);
     }
     dest
 }
@@ -684,7 +670,7 @@ fn run_plain(args: &[&str], plugins: &Path) -> std::process::Output {
     cmd.env("AO_MODE", "human");
     cmd.env("AO_PLUGIN_DIR", plugins);
     cmd.env("AO_HOME", plugins.join("no-home"));
-    spawn_retrying(&mut cmd)
+    run(&mut cmd)
 }
 
 #[test]
@@ -864,3 +850,19 @@ fn the_old_family_name_dvop_is_refused_with_the_new_one() {
     assert!(a.stdout.is_empty(), "the old binary is not run");
 }
 
+
+/// MAKE A FILE THIS TEST WROTE RUNNABLE, without "Text file busy": a file
+/// written by this process is, for a moment, open for writing in every child
+/// another test's thread forks just then (the descriptor is closed at that
+/// child's exec, not at its fork) — and running a file someone holds open for
+/// writing is ETXTBSY. So the file that is run is a fresh copy a child process
+/// (`install`) writes and this process only renames into place: no process of
+/// this test ever holds the executable open for writing.
+fn make_executable(path: impl AsRef<std::path::Path>) {
+    let path = path.as_ref();
+    let mut fresh = path.as_os_str().to_owned();
+    fresh.push(".fresh");
+    let st = std::process::Command::new("install").args(["-m", "755"]).arg(path).arg(&fresh).status().expect("run install");
+    assert!(st.success(), "install {} failed", path.display());
+    std::fs::rename(&fresh, path).unwrap();
+}
