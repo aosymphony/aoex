@@ -53,7 +53,7 @@ you drive it.
   run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc install admit | on-demand`).
-- **The router's words of every family** — `aoex <family> list | show | open | delete results`, `set | get policy`, `run benchmark [all | <name>…] [--dry-run] [KEY=VALUE…]` and `list benchmarks` are answered by the family binary's shared router (ao-clap `command_spec`), so `aoex` passes them on like any call. `run benchmark` runs the family's `specs/bench/<name>.yaml` through the workflow engine (`aoex ao run benchmark storage --dry-run`).
+- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (ao-clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run <name> --family <family>`, `aoex bnch list`.
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
@@ -80,7 +80,7 @@ A suite is a collection of products; its commands are the merge of all its produ
 - `aoex <suite>` lists the merged commands with their products.
 - A suite that still has a command of its own (an old install, a suite that holds code) keeps its own commands; the others go to its products.
 - `aoex <suite> list products` (or `products list`) is the router's word of every suite, a suite with a command of its own included: the suite's member products — from the registry, never a list kept anywhere — with their short text, edition, class (open, open + closed part, closed), installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex fgui list products --suite <suite>`): the same rows the suite's Products view shows.
-- The benchmarks (`run benchmark`, `list benchmarks`, in either order and number) are the router's words of every family (ao-clap `command_spec::bench`), never a product's `run` or `list`: a suite with a command of its own answers them itself; otherwise they are refused, and the refusal names `aoex <suite> <product> run benchmark` for each product.
+- A suite has no benchmark words: the benchmarks are the family bnch's (`aoex bnch run | list --family <product>`).
 - Membership is the registry's (`offering = "suite"`, the members' `suite =` in `REPOS.toml`); a product's commands are its spec's (`specs/run/cli/cli.yaml`).
 
 ## Layout
