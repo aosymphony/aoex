@@ -65,16 +65,11 @@ fn load_estate_config() {
     else {
         return;
     };
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if let Some((k, v)) = line.split_once('=') {
-            let (k, v) = (k.trim(), v.trim().trim_matches('"'));
-            if from_estate_config(k) && std::env::var_os(k).is_none_or(|x| x.is_empty()) {
-                std::env::set_var(k, v);
-            }
+    // the fleet's one env dialect (fndn_prim::read::EnvMap: the last
+    // assignment wins, matched quotes only, `export `, an inline ` #` comment)
+    for (k, v) in fndn_prim::read::EnvMap::parse(&text).iter() {
+        if from_estate_config(k) && std::env::var_os(k).is_none_or(|x| x.is_empty()) {
+            std::env::set_var(k, v);
         }
     }
 }
@@ -652,21 +647,11 @@ fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Select
     Ok(sel)
 }
 
-/// family-deps.yaml's `require-all` per family (a line reader for the two
-/// keys this needs: `- family: X` and `  require-all: [a, b]`).
+/// family-deps.yaml's `require-all` per family — the shared schema
+/// (`fndn_prim::fleet::FamilyDeps`, owner sdlc): an engine choice `a|b` at
+/// its first option, block lists read.
 fn parse_require_all(text: &str) -> std::collections::BTreeMap<String, Vec<String>> {
-    let mut out = std::collections::BTreeMap::new();
-    let mut cur: Option<String> = None;
-    for line in text.lines() {
-        let l = line.split('#').next().unwrap_or("").trim_end();
-        if let Some(f) = l.trim_start().strip_prefix("- family:") {
-            cur = Some(f.trim().to_string());
-        } else if let (Some(f), Some(v)) = (cur.as_ref(), l.trim_start().strip_prefix("require-all:")) {
-            let list = v.trim().trim_start_matches('[').trim_end_matches(']');
-            out.insert(f.clone(), list.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect());
-        }
-    }
-    out
+    fndn_prim::fleet::FamilyDeps::parse(text).map(|d| d.require_all()).unwrap_or_default()
 }
 
 /// The selected families in dependency order — a family after every
@@ -785,7 +770,7 @@ struct AoPlane {
 impl AoPlane {
     /// family-deps.yaml beside the registry (`<ao>/specs/deploy/`).
     fn family_deps(&self) -> std::path::PathBuf {
-        self.repos.with_file_name("specs").join("deploy").join("family-deps.yaml")
+        fndn_prim::fleet::FamilyDeps::beside(&self.repos)
     }
 }
 
@@ -809,7 +794,7 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
     let bases = registry_bases();
     let mut searched: Vec<String> = Vec::new();
     for (base, fleet) in &bases {
-        let repos = family_dir(base, *fleet, "ao").join("REPOS.toml");
+        let repos = family_dir(base, *fleet, "ao").join(REGISTRY_FILE);
         for owner in card_owners(verb) {
             let card = family_dir(base, *fleet, owner).join("specs").join("run").join("wf").join("base").join(format!("{verb}.yaml"));
             if repos.is_file() && card.is_file() {
@@ -838,44 +823,13 @@ fn known_families(repos: &std::path::Path) -> Vec<String> {
     parse_families(&text)
 }
 
-/// The family of a REPOS.toml table header: `[repo.<id>]` or the older
-/// `[repo.ao-<id>]` (the `ao-` stripped only when present).
-fn repo_key(header: &str) -> Option<&str> {
-    let k = header.trim().strip_prefix("[repo.")?.strip_suffix(']')?;
-    Some(k.strip_prefix("ao-").unwrap_or(k))
-}
+/// The registry's file name (`fndn_prim::fleet::Registry`).
+const REGISTRY_FILE: &str = fndn_prim::fleet::Registry::FILE;
 
+/// The installable families of a registry text (not retired, not embedded,
+/// not fleet tooling; `ao` left out) — the shared schema, real TOML.
 fn parse_families(text: &str) -> Vec<String> {
-    fn flush(cur: &mut Option<(String, bool)>, out: &mut Vec<String>) {
-        if let Some((f, excluded)) = cur.take() {
-            if !excluded && f != "ao" {
-                out.push(f);
-            }
-        }
-    }
-    let mut out: Vec<String> = Vec::new();
-    let mut cur: Option<(String, bool)> = None; // (family, excluded)
-    for line in text.lines() {
-        let l = line.split('#').next().unwrap_or("").trim();
-        if l.starts_with('[') {
-            flush(&mut cur, &mut out);
-            cur = repo_key(l).map(|f| (f.trim().to_string(), false));
-            continue;
-        }
-        let Some((_, excluded)) = cur.as_mut() else { continue };
-        let Some((k, v)) = l.split_once('=') else { continue };
-        let (k, v) = (k.trim(), v.trim());
-        if (k == "retired" && v == "true")
-            || (k == "fleet-tooling" && v == "true")
-            || (k == "position" && v.contains("\"embedded\""))
-        {
-            *excluded = true;
-        }
-    }
-    flush(&mut cur, &mut out);
-    out.sort();
-    out.dedup();
-    out
+    fndn_prim::fleet::Registry::parse(text).map(|r| r.installable().into_iter().filter(|f| f != "ao").collect()).unwrap_or_default()
 }
 
 fn print_estate_help(verb: &str) {
@@ -1018,11 +972,9 @@ mod estate_tests {
     #[test]
     fn no_family_is_named_like_an_install_word() {
         let fleet = super::fleet_root(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-        if let Ok(t) = std::fs::read_to_string(super::checkout_dir(&fleet, "ao").join("REPOS.toml")) {
-            for l in t.lines() {
-                if let Some(fam) = super::repo_key(l) {
-                    assert!(!INSTALL_WORDS.contains(&fam), "REPOS.toml: family {fam} equals an install word");
-                }
+        if let Ok(t) = std::fs::read_to_string(super::checkout_dir(&fleet, "ao").join(super::REGISTRY_FILE)) {
+            for fam in fndn_prim::fleet::Registry::parse(&t).unwrap().families() {
+                assert!(!INSTALL_WORDS.contains(&fam), "REPOS.toml: family {fam} equals an install word");
             }
         }
         assert!(super::family_like("prot") && !super::family_like("Prot") && !super::family_like("a-b") && !super::family_like(""));
@@ -1036,11 +988,9 @@ mod estate_tests {
                 assert!(!ESTATE_VERBS.contains(&fam.as_str()), "repository {}: the family id equals an estate verb", dir.display());
             }
         }
-        if let Ok(t) = std::fs::read_to_string(super::checkout_dir(&fleet, "ao").join("REPOS.toml")) {
-            for l in t.lines() {
-                if let Some(fam) = super::repo_key(l) {
-                    assert!(!ESTATE_VERBS.contains(&fam), "REPOS.toml: family {fam} equals an estate verb");
-                }
+        if let Ok(t) = std::fs::read_to_string(super::checkout_dir(&fleet, "ao").join(super::REGISTRY_FILE)) {
+            for fam in fndn_prim::fleet::Registry::parse(&t).unwrap().families() {
+                assert!(!ESTATE_VERBS.contains(&fam), "REPOS.toml: family {fam} equals an estate verb");
             }
         }
     }
@@ -1690,7 +1640,7 @@ fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
 /// that is a fleet root (a directory above a checkout's binary) — holds it
 /// where its layout says (`checkout_dir`).
 fn family_dir(base: &std::path::Path, fleet: bool, fam: &str) -> std::path::PathBuf {
-    if fleet || base.join("op/ao/REPOS.toml").is_file() {
+    if fleet || base.join("op/ao").join(REGISTRY_FILE).is_file() {
         checkout_dir(base, fam)
     } else {
         base.join(fam)
@@ -1729,22 +1679,10 @@ fn checkout_dir(fleet: &std::path::Path, fam: &str) -> std::path::PathBuf {
     found.unwrap_or_else(|| if fleet.join("op").is_dir() { fleet.join("op").join(bare) } else { fleet.join(bare) })
 }
 
-/// `dir = "…"` of REPOS.toml's `[repo.<fam>]` table — REPOS.toml at
-/// <fleet>/op/ao, else <fleet>/ao (a flat fleet).
+/// `dir` of the registry's record of `fam` — REPOS.toml at <fleet>/op/ao,
+/// else <fleet>/ao (a flat fleet).
 fn repos_toml_dir(fleet: &std::path::Path, fam: &str) -> Option<String> {
-    let text = std::fs::read_to_string(fleet.join("op/ao/REPOS.toml")).or_else(|_| std::fs::read_to_string(fleet.join("ao/REPOS.toml"))).ok()?;
-    let mut here = false;
-    for line in text.lines() {
-        let t = line.trim();
-        if t.starts_with('[') {
-            here = repo_key(t) == Some(fam);
-        } else if here {
-            if let Some(v) = t.strip_prefix("dir").map(str::trim_start).and_then(|r| r.strip_prefix('=')) {
-                return v.trim().strip_prefix('"').and_then(|v| v.split('"').next()).map(str::to_string);
-            }
-        }
-    }
-    None
+    fndn_prim::fleet::Registry::of_fleet(fleet)?.dir_of(fam).map(str::to_string)
 }
 
 /// Every checkout of a fleet with its family: the directories under op/,
@@ -1770,35 +1708,7 @@ fn fleet_checkouts(fleet: &std::path::Path) -> Vec<(String, std::path::PathBuf)>
 
 /// The suites of the registry and their direct members, in registry order.
 fn parse_suites(text: &str) -> std::collections::BTreeMap<String, Vec<String>> {
-    let mut suites: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    let mut members: Vec<(String, String)> = Vec::new();
-    let mut cur: Option<String> = None;
-    let val = |l: &str, key: &str| -> Option<String> {
-        let (k, v) = l.split_once('=')?;
-        (k.trim() == key).then(|| v.trim().trim_matches('"').to_string())
-    };
-    for line in text.lines() {
-        let l = line.split('#').next().unwrap_or("").trim();
-        if l.starts_with('[') {
-            cur = repo_key(l).map(str::to_string);
-            continue;
-        }
-        let Some(f) = &cur else { continue };
-        if val(l, "offering").as_deref() == Some("suite") {
-            suites.entry(f.clone()).or_default();
-        }
-        if let Some(s) = val(l, "suite").filter(|s| !s.is_empty()) {
-            members.push((s, f.clone()));
-        }
-    }
-    for (s, m) in members {
-        if let Some(v) = suites.get_mut(&s) {
-            if !v.contains(&m) {
-                v.push(m);
-            }
-        }
-    }
-    suites
+    fndn_prim::fleet::Registry::parse(text).map(|r| r.suites()).unwrap_or_default()
 }
 
 /// The top-level verbs of a command spec (`commands:`' keys).
@@ -1997,7 +1907,7 @@ fn suite_products(suite: &str, suites: &std::collections::BTreeMap<String, Vec<S
 fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     let name = args[0];
     let bases = registry_bases();
-    let Some(text) = bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, "ao").join("REPOS.toml")).ok()) else {
+    let Some(text) = bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, "ao").join(REGISTRY_FILE)).ok()) else {
         return Ok(None);
     };
     let suites = parse_suites(&text);
