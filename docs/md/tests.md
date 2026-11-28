@@ -17,14 +17,14 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 3 |
-| unit tests | `#[test]` in the crates' `src/` | 35 |
+| unit tests | `#[test]` in the crates' `src/` | 36 |
 | integration tests | `#[test]` in the crates' `tests/` | 37 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex` | 35 | 37 | 0 |
+| `aoex` | 36 | 37 | 0 |
 
 ## 2. The commands and their tests
 

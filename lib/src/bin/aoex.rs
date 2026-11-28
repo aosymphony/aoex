@@ -47,6 +47,7 @@ fn main() -> ExitCode {
 /// binary (it lives in `$AO_HOME/bin`, or `$AO_HOME/aoex/bin` resolved) — and
 /// sets each key the environment does not already carry, so every plugin
 /// it starts sees the estate's own roots. A value in the environment wins.
+/// The benchmarks' settings are never ao.env's ([`from_estate_config`]).
 fn load_estate_config() {
     use std::path::PathBuf;
     let mut homes: Vec<PathBuf> = Vec::new();
@@ -71,11 +72,19 @@ fn load_estate_config() {
         }
         if let Some((k, v)) = line.split_once('=') {
             let (k, v) = (k.trim(), v.trim().trim_matches('"'));
-            if k.starts_with("AO_") && std::env::var_os(k).is_none_or(|x| x.is_empty()) {
+            if from_estate_config(k) && std::env::var_os(k).is_none_or(|x| x.is_empty()) {
                 std::env::set_var(k, v);
             }
         }
     }
+}
+
+/// IS A KEY OF `config/ao.env` SET FOR THE PLUGINS: an `AO_` key — not one
+/// of the benchmarks' settings (`AO_BENCH_*`: the family bnch's
+/// `config/bnch/bench.env` and the families' own bench files; the bench
+/// store's `AO_BENCH_STORE` line in ao.env, its former place, is not read).
+fn from_estate_config(key: &str) -> bool {
+    key.starts_with("AO_") && !key.starts_with("AO_BENCH_")
 }
 
 /// THE CALLER'S COMMAND-LINE SESSION. `aoex user login` keeps the session
@@ -1909,28 +1918,6 @@ fn suite_pair_route(suite: &str, w: &str, n: &str, pairs: &[(String, Vec<(String
     pick(other)
 }
 
-/// THE BENCHMARKS IN A SUITE (ao-clap command_spec::bench): `run benchmark`
-/// and `list benchmarks` are the router's words of every family, in either
-/// order and number — never a member's `run` or `list`. They are the
-/// suite's own where it has a command of its own (its `specs/bench`), else
-/// refused, naming the products. `None`: not a benchmark call.
-fn suite_bench_route(suite: &str, w: &str, n: &str, members: &[(String, Vec<String>)], own: bool) -> Option<SuiteRoute> {
-    const VERBS: [&str; 2] = ["run", "list"];
-    const OBJECTS: [&str; 2] = ["benchmark", "benchmarks"];
-    let (verb, object) = if VERBS.contains(&w) { (w, n) } else { (n, w) };
-    if !VERBS.contains(&verb) || !OBJECTS.contains(&object) {
-        return None;
-    }
-    if own {
-        return Some(SuiteRoute::Own);
-    }
-    let verb = format!("{verb} {}", if verb == "run" { "benchmark" } else { "benchmarks" });
-    Some(SuiteRoute::Refuse(format!(
-        "aoex {suite} {w} {n}: the benchmarks are each product's — name the product: {}",
-        members.iter().map(|(m, _)| format!("`aoex {suite} {m} {verb}`")).collect::<Vec<_>>().join(" or ")
-    )))
-}
-
 /// THE SUITE'S PRODUCTS (user 2026-11-21: "all suites must have a gui where
 /// you can see its products"): `list products` (in either order, singular or
 /// plural) is the router's word of every suite — never a member's `list` —
@@ -2039,10 +2026,7 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     if let Some(call) = args.get(2).filter(|_| !product_named).and_then(|next| suite_products_route(name, first, next, &args[3..])) {
         return Ok(Some(call));
     }
-    // the benchmarks: the router's words, never a member's `run` or `list`
-    let bench = args.get(2).filter(|_| !named).and_then(|next| suite_bench_route(name, first, next, &members, own_verbs.is_some()));
     let pair = match (named, args.get(2)) {
-        _ if bench.is_some() => bench,
         (false, Some(next)) => {
             let pairs: Vec<(String, Vec<(String, String)>)> = members
                 .iter()
@@ -2118,23 +2102,32 @@ suite = "ops"   # a product of ops
         assert_eq!(call("list", "products", &["--json"]), Some(want.clone()));
         assert_eq!(call("products", "list", &["--json"]), Some(want));
         assert_eq!(call("list", "product", &[]).map(|v| v.len()), Some(5));
-        // anything else stays the members' (a product's `list`, the benchmarks)
+        // anything else stays the members' (a product's `list`)
         assert_eq!(call("list", "benchmarks", &[]), None);
         assert_eq!(call("list", "daemons", &[]), None);
     }
 
+    /// ao.env gives the plugins its `AO_` keys — the estate's roots — but
+    /// never a benchmarks' setting: `AO_BENCH_STORE` there (its former
+    /// place) names no bench store.
     #[test]
-    fn a_suites_benchmarks_are_its_own_or_a_products() {
-        let ms = m(&[("obsv", &["list", "run"]), ("moni", &["check"])]);
-        // never a member's `run` or `list`: the suite's own command
-        assert_eq!(suite_bench_route("obss", "run", "benchmark", &ms, true), Some(SuiteRoute::Own));
-        assert_eq!(suite_bench_route("obss", "benchmarks", "list", &ms, true), Some(SuiteRoute::Own));
-        // no command of its own: refused, the products named
-        let Some(SuiteRoute::Refuse(why)) = suite_bench_route("obss", "benchmark", "run", &ms, false) else { panic!() };
-        assert!(why.contains("`aoex obss obsv run benchmark`") && why.contains("`aoex obss moni run benchmark`"), "{why}");
-        // anything else: not a benchmark call
-        assert_eq!(suite_bench_route("obss", "run", "backup", &ms, false), None);
-        assert_eq!(suite_bench_route("obss", "list", "results", &ms, false), None);
+    fn ao_env_gives_no_bench_setting() {
+        assert!(from_estate_config("AO_DATA") && from_estate_config("AO_EDITION"));
+        assert!(!from_estate_config("AO_BENCH_STORE") && !from_estate_config("AO_BENCH_MIN_GBPS_CEPHFS"));
+        assert!(!from_estate_config("UNIT_DIR") && !from_estate_config("PATH"));
+    }
+
+    /// THE BENCHMARKS ARE THE FAMILY bnch's: a suite has no benchmark words
+    /// of its own — `run benchmark` is the word `run` of the suite's
+    /// products like any other (`aoex <suite> run benchmark` is no command:
+    /// refused where no product, or two, have a `run`).
+    #[test]
+    fn a_suites_old_benchmark_words_are_no_suite_command() {
+        let ms = m(&[("obsv", &["list", "run"]), ("moni", &["check", "run"])]);
+        let SuiteRoute::Refuse(why) = suite_route("obss", Some("run"), &ms, &[], None) else { panic!() };
+        assert!(why.contains("name the product") && !why.contains("benchmark"), "{why}");
+        let SuiteRoute::Refuse(why) = suite_route("obss", Some("benchmark"), &ms, &[], None) else { panic!() };
+        assert!(why.contains("no product of the suite obss has the command benchmark"), "{why}");
     }
 
     #[test]
