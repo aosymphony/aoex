@@ -23,8 +23,8 @@ path = "src/bin/aoex.rs"
 [dependencies]
 # THE FLEET PRIMITIVES (open leaf): the env dialect (ao.env) and the fleet
 # registry (REPOS.toml, family-deps.yaml) as the shared schemas
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.27", features = ["fleet"] }
-base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.27" }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.32", features = ["fleet"] }
+base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.32" }
 serde_json = "1"
 # the command-line session file: its location and its migration are
 # ao-user's (`user_lib::read_session_file`); no LDAP/OIDC in the dispatcher
