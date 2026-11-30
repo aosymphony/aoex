@@ -14,7 +14,8 @@ settings:
     scope: estate
     store: env-file
     file: config/aoex/runs.env
-    env: AO_AOEX_WL_LAUNCH
+    env: AO_AOEX_RUNS_WL_LAUNCH
+    env_legacy: {name: AO_AOEX_WL_LAUNCH, until: v1.1.39}
     label: wl-launch
     type: enum
     values:
@@ -33,7 +34,7 @@ settings:
       steps run on wlen's `standing` partition, never in `batch`'s slots.
       wlen is the default workload engine and part of every install — there
       is always one, the resident scheduler or a spawned one. Read by every wfen
-      run of aoex from the environment (AO_AOEX_WL_LAUNCH), then from
+      run of aoex from the environment (AO_AOEX_RUNS_WL_LAUNCH), then from
       $AO_HOME/config/aoex/runs.env; the retired AO_AOEX_RUNS_CONTROL (wlen → daemon, wfen
       → spawn) is read once more and reported. The run record says how
       (workload_launch daemon · spawn · in-slot, wl_fallback).
@@ -46,7 +47,8 @@ settings:
     scope: estate
     store: env-file
     file: config/aoex/runs.env
-    env: AO_AOEX_WL_FAST
+    env: AO_AOEX_RUNS_WL_FAST
+    env_legacy: {name: AO_AOEX_WL_FAST, until: v1.1.39}
     label: wl-fast
     type: enum
     values:
@@ -69,7 +71,7 @@ settings:
       (AO_POLICY_WLEN), `standing: true` or a serve / watch command. A fast
       step takes no slot; wlen admits it against the node's cpu, memory and
       io pressure (the thresholds are wlen's wlen.fast.* settings) and
-      becomes its command. Read from the environment (AO_AOEX_WL_FAST),
+      becomes its command. Read from the environment (AO_AOEX_RUNS_WL_FAST),
       then from $AO_HOME/config/aoex/runs.env. The run record says it
       (wl_fast true · false).
     examples:
