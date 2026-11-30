@@ -19,9 +19,21 @@ fn write_script(path: &Path, body: &str) {
 }
 
 /// `aoex <fam> <args>` with the plugins of `dir`, stdio away from the test.
+/// SIGINT and SIGHUP at their defaults: a test run started in the background
+/// of a non-interactive shell (`cmd &`, setsid) inherits SIGINT ignored, and an
+/// ignored signal stays ignored across exec — aoex rightly leaves it so.
 fn start_aoex(dir: &Path, data: &Path, args: &[&str]) -> Child {
-    Command::new(env!("CARGO_BIN_EXE_aoex"))
-        .args(args)
+    use std::os::unix::process::CommandExt;
+    let mut c = Command::new(env!("CARGO_BIN_EXE_aoex"));
+    // SAFETY: signal(2) is async-signal-safe; nothing else runs between fork and exec
+    unsafe {
+        c.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            libc::signal(libc::SIGHUP, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    c.args(args)
         .env_clear()
         .env("AO_DATA", data)
         .env("AO_ON_DEMAND_ACTIVE", "test")
