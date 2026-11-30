@@ -499,3 +499,6 @@ mod tests {
         assert!(resolve(&env, "disc").is_none());
     }
 }
+
+#[cfg(test)]
+mod prim_roots_diff;

@@ -51,7 +51,7 @@ fn main() -> ExitCode {
 fn load_estate_config() {
     use std::path::PathBuf;
     let mut homes: Vec<PathBuf> = Vec::new();
-    if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
+    if let Some(h) = fndn_prim::place::home_given(&|k| std::env::var(k).ok()) {
         homes.push(PathBuf::from(h));
     }
     if let Ok(exe) = std::env::current_exe() {
@@ -1680,8 +1680,8 @@ fn registry_bases() -> Vec<(std::path::PathBuf, bool)> {
     // (base, fleet?): an installed tree holds `<base>/<family>`, a fleet the
     // checkouts of its layout
     let mut bases: Vec<(PathBuf, bool)> = Vec::new();
-    if let Some(h) = std::env::var_os("AO_HOME").filter(|h| !h.is_empty()) {
-        bases.push((PathBuf::from(h), false));
+    if let Some(h) = fndn_prim::place::home_given(&|k| std::env::var(k).ok()) {
+        bases.push((h, false));
     }
     if let Ok(exe) = std::env::current_exe() {
         bases.extend(exe.ancestors().skip(1).map(|a| (a.to_path_buf(), false)));
