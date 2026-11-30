@@ -207,6 +207,13 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     if ESTATE_VERBS.contains(&args[0]) {
         return estate_verb(args[0], &args[1..], elapsed, started);
     }
+    // THE FAMILY FORM of install/uninstall: `aoex <family> install <category…>`
+    // is `aoex install <family> <category…>` (the docs' `aoex bnch install host
+    // bench` reached the family binary, which has no such verb)
+    if let Some(a) = family_estate_form(args) {
+        let a: Vec<&str> = a.iter().map(String::as_str).collect();
+        return estate_verb(a[0], &a[1..], elapsed, started);
+    }
 
     // THE INSTALL MODULE'S OWN WORDS (2026-10-31): `aoex families …` (what
     // can be installed, by class and purpose; what is installed) and `aoex
@@ -452,6 +459,53 @@ fn on_demand(env: &Env, name: &str) -> OnDemand {
 /// cards (`specs/run/wf/base/<verb>.yaml` of ao-sdlc; ao-ao's before the rename round, phase R3). The word after `aoex`
 /// is a family id or one of these, so no family may be named like one.
 const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify"];
+
+/// The estate verbs a family may also be named before: no family binary has
+/// an `install` or `uninstall` of its own but the install module's owner
+/// (`aoex sdlc install admit|on-demand`). `update` and `verify` stay the
+/// families' own verbs (prot verify, vvft update …).
+const FAMILY_FORM_VERBS: &[&str] = &["install", "uninstall"];
+
+/// `aoex <family> install|uninstall [args…]` → `[verb, family, args…]`;
+/// None when the call is not that form (the owner of installing, a flag or an
+/// aoex word first).
+fn family_estate_form(args: &[&str]) -> Option<Vec<String>> {
+    if args.len() < 2 || !FAMILY_FORM_VERBS.contains(&args[1]) {
+        return None;
+    }
+    let first = args[0];
+    let fam = first.strip_prefix("ao-").unwrap_or(first);
+    if first.starts_with('-') || fam == INSTALL_OWNER || ESTATE_VERBS.contains(&fam) || INSTALL_WORDS.contains(&fam)
+        || matches!(fam, "list" | "plugin" | "plugins" | "help" | "prvd" | "gen-specs-cli" | "gen-man" | "keygen" | AO_TRANSLATE)
+    {
+        return None;
+    }
+    let mut out = vec![args[1].to_string(), first.to_string()];
+    out.extend(args[2..].iter().map(|a| a.to_string()));
+    Some(out)
+}
+
+#[cfg(test)]
+mod family_estate_form_tests {
+    use super::family_estate_form;
+
+    #[test]
+    fn the_family_form_is_the_estate_verb() {
+        let ok = |a: &[&str]| family_estate_form(a).unwrap();
+        assert_eq!(ok(&["bnch", "install", "host", "bench"]), ["install", "bnch", "host", "bench"]);
+        assert_eq!(ok(&["ao-prot", "uninstall", "host"]), ["uninstall", "ao-prot", "host"]);
+        assert_eq!(ok(&["pkmg", "install"]), ["install", "pkmg"]);
+        assert_eq!(ok(&["vvft", "install", "--dry-run", "host", "bench"]), ["install", "vvft", "--dry-run", "host", "bench"]);
+        // not the form: the install module's own verbs, the families' update/verify, aoex's words
+        assert!(family_estate_form(&["sdlc", "install", "admit", "prot"]).is_none());
+        assert!(family_estate_form(&["prot", "verify", "x"]).is_none());
+        assert!(family_estate_form(&["vvft", "update", "vm"]).is_none());
+        assert!(family_estate_form(&["install", "install"]).is_none());
+        assert!(family_estate_form(&["--elapsed", "install"]).is_none());
+        assert!(family_estate_form(&["bnch"]).is_none());
+        assert!(family_estate_form(&["bnch", "run", "install"]).is_none());
+    }
+}
 
 /// `aoex <verb> <family>… [category…]` — the estate card `<verb>` of the ao
 /// family run by the workflow engine (`aoex wfen workflow run --file
@@ -847,6 +901,9 @@ fn print_estate_help(verb: &str) {
     println!("  --all takes every installable family. Each family still brings its own");
     println!("  closure (the driver's --install-deps, default true).");
     println!();
+    if FAMILY_FORM_VERBS.contains(&verb) {
+        println!("  `aoex <family> {verb} [category…]` is the same call (`aoex bnch {verb} host bench` = `aoex {verb} bnch host bench`).");
+    }
     println!("  `aoex {verb} ao` is refused: {}", ao_refusal(verb));
 }
 

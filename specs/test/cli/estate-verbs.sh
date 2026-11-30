@@ -2,7 +2,8 @@
 # The estate verbs install, uninstall, update and verify run sdlc's card of
 # that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in
 # dependency order (uninstall reversed); `ao`, an unknown, an embedded and a
-# retired family are refused (2); a dry run reaches the engine as a dry run.
+# retired family are refused (2); a dry run reaches the engine as a dry run; the family form
+# `aoex <family> install|uninstall …` is the same call.
 # The engine and the install module are stand-ins: nothing is installed.
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 estate_plane
@@ -16,6 +17,15 @@ grep -q '2 families — ok: pkmg prot' "$tmp/i2.err"
 aoex install prot --dry-run > "$tmp/i3.txt"
 grep -q '^DRY RUN — aoex install: 1 family in dependency order: prot (category host)' "$tmp/i3.txt"
 grep -q '^wfen dry workflow run --file .*install.yaml --param FAMILY=prot' "$tmp/i3.txt"
+
+# the family form: `aoex <family> install|uninstall <category…>` is the estate verb (the docs' `aoex bnch install host bench`)
+aoex prot install host bench > "$tmp/ff.txt"
+grep -qx "wfen workflow run --file $base/install.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host bench" "$tmp/ff.txt"
+aoex ao-pkmg uninstall host > "$tmp/ff2.txt"
+grep -qx "wfen workflow run --file $base/uninstall.yaml --param FAMILY=pkmg --param DEPLOY_CATEGORY=host" "$tmp/ff2.txt"
+rc=0; aoex nosuch install host > "$tmp/ff3.txt" 2>&1 || rc=$?
+test "$rc" = 2
+grep -q 'aoex install: `nosuch` is not a family of this fleet' "$tmp/ff3.txt"
 
 aoex uninstall --all > "$tmp/u.txt" 2> "$tmp/u.err"
 test "$(grep -o 'FAMILY=[a-z]*' "$tmp/u.txt" | paste -sd' ')" = 'FAMILY=prot FAMILY=pkmg'
