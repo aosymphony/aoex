@@ -133,8 +133,11 @@ fn version_flag_prints_version() {
         "expected 'aoex <version>' line, got {stdout:?}",
     );
     // the release of the checkout it was built from (its cohort tag, how
-    // far past it, -dirty), not the crate's 1.0.0 — the fleet's one rule
-    let release = command_spec::release::describe(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), env!("CARGO_PKG_VERSION"));
+    // far past it, -dirty), not the crate's 1.0.0 — the fleet's one rule;
+    // an AO_RELEASE given to the build (a packager's word, the release gate's
+    // AO_RELEASE=v1.x.y) is said as given
+    let given = std::env::var("AO_RELEASE").ok().filter(|s| !s.trim().is_empty());
+    let release = given.unwrap_or_else(|| command_spec::release::describe(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), env!("CARGO_PKG_VERSION")));
     assert_eq!(stdout.trim(), format!("aoex {release}"));
 }
 
