@@ -23,12 +23,12 @@ path = "src/bin/aoex.rs"
 [dependencies]
 # THE FLEET PRIMITIVES (open leaf): the env dialect (ao.env) and the fleet
 # registry (REPOS.toml, family-deps.yaml) as the shared schemas
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.44", features = ["fleet"] }
-base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.44" }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.45", features = ["fleet"] }
+base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.45" }
 serde_json = "1"
 # the command-line session file: its location and its migration are
 # ao-user's (`user_lib::read_session_file`); no LDAP/OIDC in the dispatcher
-user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.44", default-features = false }
+user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.45", default-features = false }
 
 # a family command runs as aoex's child: signals forwarded, PR_SET_PDEATHSIG
 # on Linux (src/bin/aoex/child.rs)
@@ -36,13 +36,13 @@ user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.44", de
 libc = "0.2"
 
 [dev-dependencies]
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.44", features = ["fixtures"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.45", features = ["fixtures"] }
 # For writing temporary plugin binaries (shell scripts) into a
 # tempdir during integration tests.
 tempfile = "3"
 # `aoex --version` says what the build-time rule says (command_spec::release)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.44" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.45" }
 
 [build-dependencies]
 # build.rs: the release it was built from (command_spec::release::stamp)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.44" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.45" }
