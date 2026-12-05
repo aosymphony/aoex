@@ -66,6 +66,13 @@ test "$(aoex mobs read metric --name x)" = "obsv: read metric --name x"
 # the old name obss runs as mobs for one release and says the new name
 test "$(aoex obss check run 2>"$tmp/alias.txt")" = "moni: check run"
 grep -q "the family obss is now mobs" "$tmp/alias.txt"
+# so do the families idnt (idpr now) and iris (idra now) — user 2026-12-05
+install idpr; install idra
+test "$(aoex idnt show config 2>"$tmp/alias.txt")" = "idpr: show config"
+grep -q "the family idnt is now idpr — \`aoex idpr show config\`" "$tmp/alias.txt"
+test "$(aoex iris show baseline 2>"$tmp/alias.txt")" = "idra: show baseline"
+grep -q "the family iris is now idra" "$tmp/alias.txt"
+uninstall idpr; uninstall idra
 aoex mobs > "$tmp/obss2.txt"
 grep -qE '^  obsv +product +installed ' "$tmp/obss2.txt"
 grep -qE '^  obsv +.*read metric' "$tmp/obss2.txt"
