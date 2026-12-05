@@ -1960,42 +1960,124 @@ fn suite_products(suite: &str, suites: &std::collections::BTreeMap<String, Vec<S
 
 /// `aoex <suite> …` → the argument list to dispatch instead (a member's),
 /// `Ok(None)` = dispatch as usual (no suite, or the suite's own command),
-/// `Err(code)` = said and done (the list printed, or refused).
+/// `Err(code)` = said and done (the groups printed, or refused).
+///
+/// THE SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04: "in a suite the
+/// products, substrates and tools should be accessable (usable); its commands
+/// is the union of the products, substrate, tools commands grouped and
+/// subgrouped"): the members are REPOS.toml's and suites.yaml's
+/// (fndn_prim::suites::members), the groups suites.yaml's. `aoex <suite>`
+/// shows the groups; `aoex <suite> <member> …` is the member's call, always;
+/// `aoex <suite> <command> …` goes to the one member (or the suite's own
+/// command) that has the command, and names the choices when two have it.
 fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     let name = args[0];
     let bases = registry_bases();
-    let Some(text) = bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, "ao").join(REGISTRY_FILE)).ok()) else {
+    let Some((ao_dir, text)) = bases.iter().find_map(|(b, fleet)| {
+        let d = family_dir(b, *fleet, "ao");
+        std::fs::read_to_string(d.join(REGISTRY_FILE)).ok().map(|t| (d, t))
+    }) else {
         return Ok(None);
     };
     let suites = parse_suites(&text);
     if !suites.contains_key(name) {
         return Ok(None);
     }
-    let verbs = |fam: &str| -> Vec<String> {
-        bases
-            .iter()
-            .find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, fam).join("specs/run/cli/cli.yaml")).ok())
-            .map(|t| spec_verbs(&t))
-            .unwrap_or_default()
+    let reg = fndn_prim::fleet::Registry::parse(&text).unwrap_or_default();
+    let data = fndn_prim::suites::SuitesFile::of_ao_dir(&ao_dir).unwrap_or_else(|e| {
+        eprintln!("aoex {name}: {e} — the suite's groups are not shown");
+        Default::default()
+    });
+    let entry = data.suites.get(name);
+    let own = resolve(env, name).is_some();
+    let all = fndn_prim::suites::members(name, &reg, entry, own);
+    // a member is here when its command resolves, or its directory is
+    // installed (a member without a command of its own); a library is
+    // compiled into the others and has no commands
+    let library = |f: &str| reg.get(f).is_some_and(|r| r.embedded());
+    let installed = |f: &str| library(f) || resolve(env, f).is_some() || fndn_prim::place::home_given(&|k| std::env::var(k).ok()).is_some_and(|h| h.join(f).is_dir());
+    let cmds = |f: &str| -> Option<Vec<String>> {
+        if library(f) {
+            return Some(Vec::new());
+        }
+        if !installed(f) {
+            return None;
+        }
+        Some(bases.iter().find_map(|(b, fleet)| fndn_prim::suites::family_commands(f, &family_dir(b, *fleet, f))).unwrap_or_default())
     };
-    let mut nested = Vec::new();
-    let members = suite_products(name, &suites, &verbs, &mut Vec::new(), &mut nested);
-    let own_verbs = resolve(env, name).map(|_| verbs(name));
-    // TWO SYNTAX ORDERS: the first two words name a member's command, in
-    // either order — unless the first word is a member, a nested suite or the
-    // suite's own command
-    let first = args.get(1).copied().unwrap_or("");
-    let named = members.iter().any(|(m, _)| m == first) || nested.iter().any(|n| n == first) || own_verbs.as_deref().is_some_and(|v| v.iter().any(|x| x == first));
+    let first = args.get(1).copied();
+    // THE GROUPS: bare, help, or the listing as JSON
+    let json = args.len() == 3 && args[1] == "--output" && args[2] == "json";
+    if json || matches!(first, None | Some("help" | "--help" | "-h" | "commands")) {
+        print_suite(name, entry, &all, &cmds, &installed, json);
+        return Err(0);
+    }
+    let first = first.unwrap_or("");
     // the products: the router's words of every suite (the GUI daemon
-    // answers), a suite with a command of its own included — unless the
-    // first word names a product or a nested suite
-    let product_named = members.iter().any(|(m, _)| m == first) || nested.iter().any(|n| n == first);
-    if let Some(call) = args.get(2).filter(|_| !product_named).and_then(|next| suite_products_route(name, first, next, &args[3..])) {
+    // answers) — unless the first word names a member or a nested suite
+    let mut nested = Vec::new();
+    let verbs = |fam: &str| -> Vec<String> {
+        bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, fam).join("specs/run/cli/cli.yaml")).ok()).map(|t| spec_verbs(&t)).unwrap_or_default()
+    };
+    let products = suite_products(name, &suites, &verbs, &mut Vec::new(), &mut nested);
+    let member_named = all.iter().any(|m| m.family == first && m.role != "own") || nested.iter().any(|n| n == first) || products.iter().any(|(m, _)| m == first);
+    if let Some(call) = args.get(2).filter(|_| !member_named).and_then(|next| suite_products_route(name, first, next, &args[3..])) {
         return Ok(Some(call));
     }
-    let pair = match (named, args.get(2)) {
-        (false, Some(next)) => {
-            let pairs: Vec<(String, Vec<(String, String)>)> = members
+    // `aoex <suite> <member> …`: the member's call, always (a member not
+    // installed here is the on-demand install's, as `aoex <member> …` is)
+    if member_named {
+        return Ok(Some(args[2..].iter().fold(vec![first.to_string()], |mut v, a| {
+            v.push(a.to_string());
+            v
+        })));
+    }
+    // THE SHORT FORM: the one member whose command the words are — the
+    // suite's own command first
+    let words: Vec<&str> = args[1..].iter().copied().take_while(|w| command_word(w)).collect();
+    let here: Vec<fndn_prim::suites::Member> = all.iter().filter(|m| m.role == "own" || cmds(&m.family).is_some()).cloned().collect();
+    let found = fndn_prim::suites::owners(&words, &here, &cmds);
+    if found.iter().any(|(m, _)| m == name) {
+        return Ok(None);
+    }
+    match found.as_slice() {
+        [(m, _)] => return Ok(Some(std::iter::once(m.clone()).chain(args[1..].iter().map(|s| s.to_string())).collect())),
+        [] => {}
+        many => {
+            let n = many[0].1;
+            let cmd = words[..n].join(" ");
+            eprintln!(
+                "aoex {name} {cmd}: a command of {} — name the member: {}",
+                many.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>().join(" and "),
+                many.iter().map(|(m, _)| format!("`aoex {name} {m} {cmd} …`")).collect::<Vec<_>>().join(" or ")
+            );
+            return Err(EXIT_USAGE);
+        }
+    }
+    // the members not here: the command may be one of theirs — the
+    // groups' patterns say whose
+    let said = words.join(" ");
+    let theirs: Vec<&str> = all
+        .iter()
+        .filter(|m| m.role != "own" && cmds(&m.family).is_none())
+        .filter(|m| entry.is_some_and(|e| e.groups.iter().any(|g| g.commands.iter().any(|(f, ps)| *f == m.family && ps.iter().any(|p| !p.split_whitespace().all(|w| w == "*") && fndn_prim::suites::strength(p, &said).is_some())))))
+        .map(|m| m.family.as_str())
+        .collect();
+    if !theirs.is_empty() {
+        eprintln!(
+            "aoex {name} {said}: a command of {}, not installed here — {}",
+            theirs.join(" or "),
+            theirs.iter().map(|f| format!("`aoex install {f}`")).collect::<Vec<_>>().join(" or ")
+        );
+        return Err(EXIT_USAGE);
+    }
+    // no member has the whole command: the two syntax orders and a single
+    // word, as the members' specs say (the object first, the other number)
+    let installed_products: Vec<(String, Vec<String>)> = products.iter().filter(|(m, _)| installed(m)).cloned().collect();
+    let own_verbs = own.then(|| verbs(name));
+    let pair = match args.get(2) {
+        Some(next) if own_verbs.as_deref().is_none_or(|v| !v.iter().any(|x| x == first)) => {
+            let pairs: Vec<(String, Vec<(String, String)>)> = installed_products
                 .iter()
                 .map(|(m, _)| {
                     let text = bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, m).join("specs/run/cli/cli.yaml")).ok()).unwrap_or_default();
@@ -2006,29 +2088,95 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
         }
         _ => None,
     };
-    match pair.unwrap_or_else(|| suite_route(name, args.get(1).copied(), &members, &nested, own_verbs.as_deref())) {
+    match pair.unwrap_or_else(|| suite_route(name, Some(first), &installed_products, &nested, own_verbs.as_deref())) {
         SuiteRoute::Own => Ok(None),
         SuiteRoute::Member { member, keep_word } => {
             let rest = if keep_word { &args[1..] } else { &args[2..] };
             Ok(Some(std::iter::once(member).chain(rest.iter().map(|s| s.to_string())).collect()))
         }
         SuiteRoute::List => {
-            println!("{name} — a suite: the merged commands of its products ({})", members.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>().join(", "));
-            // the suite's own word: its products (the GUI daemon's listing)
-            println!("  {:<16} the suite's products — `aoex {name} list products`", "list products");
-            let mut all: Vec<(&str, &str)> = members.iter().flat_map(|(m, v)| v.iter().map(move |x| (x.as_str(), m.as_str()))).collect();
-            all.sort();
-            for (v, m) in &all {
-                let shared = all.iter().filter(|(x, _)| x == v).count() > 1;
-                println!("  {v:<16} {m}{}", if shared { "   (also another product's: `aoex <suite> <product> <command>`)" } else { "" });
-            }
+            print_suite(name, entry, &all, &cmds, &installed, false);
             Err(0)
         }
         SuiteRoute::Refuse(m) => {
             eprintln!("{m}");
+            let missing: Vec<&str> = all.iter().filter(|m| m.role != "own" && cmds(&m.family).is_none()).map(|m| m.family.as_str()).collect();
+            if !missing.is_empty() {
+                eprintln!("not installed here: {}", missing.iter().map(|f| format!("{f} (`aoex install {f}`)")).collect::<Vec<_>>().join(", "));
+            }
             Err(EXIT_USAGE)
         }
     }
+}
+
+macro_rules! outln {
+    ($o:expr, $($a:tt)*) => {{
+        $o.push_str(&format!($($a)*));
+        $o.push('\n');
+    }};
+}
+
+/// THE SUITE'S GROUPS (`aoex <suite>`): its members — installed or not, with
+/// the one command that installs one — then every group with its members'
+/// commands; the commands no group takes last, so none is lost. `json`: the
+/// same as one JSON document (the GUI's suite window reads it).
+fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn_prim::suites::Member], cmds: &dyn Fn(&str) -> Option<Vec<String>>, installed: &dyn Fn(&str) -> bool, json: bool) {
+    let g = fndn_prim::suites::group(entry, all, cmds);
+    let title = entry.map(|e| e.title.as_str()).unwrap_or("");
+    let state = |f: &str| if cmds(f).is_some() || installed(f) { "installed" } else { "not installed" };
+    let mut other: Vec<(String, String)> = g.ungrouped.clone();
+    other.extend(g.twice.iter().map(|(m, c, _)| (m.clone(), c.clone())));
+    let mut out = String::new();
+    if json {
+        let v = serde_json::json!({
+            "suite": name,
+            "title": title,
+            "members": all.iter().map(|m| serde_json::json!({
+                "family": m.family, "role": m.role, "why": m.why,
+                "installed": state(&m.family) == "installed",
+                "install": if state(&m.family) == "installed" { String::new() } else { format!("aoex install {}", m.family) },
+                "commands": cmds(&m.family).map(|v| v.len()),
+            })).collect::<Vec<_>>(),
+            "groups": g.groups.iter().map(|x| serde_json::json!({
+                "name": x.name, "title": x.title, "about": x.about,
+                "members": x.members.iter().map(|(f, c)| serde_json::json!({"family": f, "commands": c, "installed": state(f) == "installed"})).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "other": other.iter().map(|(f, c)| serde_json::json!({"family": f, "command": c})).collect::<Vec<_>>(),
+        });
+        let _ = std::io::Write::write_all(&mut std::io::stdout(), format!("{}\n", serde_json::to_string_pretty(&v).unwrap_or_default()).as_bytes());
+        return;
+    }
+    outln!(out, "{name} — {}a suite: the commands of its members, by task", if title.is_empty() { String::new() } else { format!("{title}, ") });
+    out.push('\n');
+    outln!(out, "members:");
+    for m in all {
+        let st = state(&m.family);
+        let how = if st == "installed" { String::new() } else { format!(" — install: `aoex install {}`", m.family) };
+        outln!(out, "  {:<6} {:<9} {:<13} {}{how}", m.family, m.role, st, m.why);
+    }
+    for x in &g.groups {
+        out.push('\n');
+        outln!(out, "{}: {}", if x.title.is_empty() { &x.name } else { &x.title }, x.about);
+        for (f, c) in &x.members {
+            if c.is_empty() {
+                outln!(out, "  {f:<6} (not installed — `aoex install {f}`)");
+            } else {
+                outln!(out, "  {f:<6} {}", c.join(" · "));
+            }
+        }
+    }
+    if !other.is_empty() {
+        out.push('\n');
+        outln!(out, "Other — commands in no group of this release's data");
+        for (f, c) in &other {
+            outln!(out, "  {f:<6} {c}");
+        }
+    }
+    out.push('\n');
+    outln!(out, "  aoex {name} <member> <command> …   a member's command, always");
+    outln!(out, "  aoex {name} <command> …            where one member has the command");
+    outln!(out, "  aoex {name} list products          the suite's products, installed or not");
+    let _ = std::io::Write::write_all(&mut std::io::stdout(), out.as_bytes());
 }
 
 #[cfg(test)]
