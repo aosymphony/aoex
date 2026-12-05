@@ -11,3 +11,4 @@ keygen         single-fake   keygen.sh
 estate-verbs   journey-fake  estate-verbs.sh
 translate      single-fake   translate.sh
 policy-router  journey       policy-router.sh
+suites         journey-fake  suites.sh

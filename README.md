@@ -72,16 +72,21 @@ you drive it.
 
 ## Suites
 
-A suite is a collection of products; its commands are the merge of all its products' commands (user 2026-11-12):
+A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task (user 2026-12-04):
 
-- `aoex <suite> <command> …` runs the product that has the command; `aoex <suite> <product> <command> …` names the product.
+- The members: the families whose `suite` in `REPOS.toml` names the suite, the substrates that are operations of those, the suite itself when it has a command of its own (vift, acds), and the members `op/ao/specs/catalogs/suites.yaml` lists with the reason each belongs.
+- `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install <member>` for one that is not — then every group (the task: for obss watch, investigate, alert, report, configure) with each member's commands in it.
+- `aoex <suite> --output json` is the same listing as JSON; the suite's GUI window reads it.
+- `aoex <suite> <member> <command> …` runs the member's command, always.
+- `aoex <suite> <command> …` runs the one member that has the command; the suite's own command comes first; the longest command decides.
+- A command two members have is refused, naming both forms (`aoex obss moni get policy …` or `aoex obss ntfr get policy …`).
+- A command of a member that is not installed is refused with that member and its install command.
+- The two syntax orders (`aoex vift vm start …`) and the other number of the object go to the product whose spec has the command.
 - A suite in the suite is followed down to its products.
-- A command two products have is refused, naming both.
-- `aoex <suite>` lists the merged commands with their products.
-- A suite that still has a command of its own (an old install, a suite that holds code) keeps its own commands; the others go to its products.
-- `aoex <suite> list products` (or `products list`) is the router's word of every suite, a suite with a command of its own included: the suite's member products — from the registry, never a list kept anywhere — with their short text, edition, class (open, open + closed part, closed), installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex fgui list products --suite <suite>`): the same rows the suite's Products view shows.
+- Commands of a member that no group takes are shown under "Other": nothing is lost; the gate check-suites keeps that list empty.
+- `aoex <suite> list products` (or `products list`) is the router's word of every suite: the suite's member products — with their short text, edition, class, installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex fgui list products --suite <suite>`).
 - A suite has no benchmark words: the benchmarks are the family bnch's (`aoex bnch run | list --family <product>`).
-- Membership is the registry's (`offering = "suite"`, the members' `suite =` in `REPOS.toml`); a product's commands are its spec's (`specs/run/cli/cli.yaml`).
+- The grouping is computed by `fndn_prim::suites`, one reader for aoex, the GUI and the gate.
 
 ## Layout
 
