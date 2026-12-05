@@ -162,6 +162,14 @@ fn extract_elapsed<'a>(args: &[&'a str]) -> (bool, Vec<&'a str>) {
 }
 
 fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    // A FAMILY RENAMED WITH AN ALIAS: the old name still works for one
+    // release, says the new name on stderr, and runs as the new one.
+    if let Some(new) = aliased_family(args) {
+        eprintln!("aoex {}: the family {} is now {new} — `aoex {new} {}` (the old name goes after one release)", args[0], args[0], args[1..].join(" "));
+        let mut a: Vec<&str> = vec![new];
+        a.extend_from_slice(&args[1..]);
+        return run(&a, elapsed, started);
+    }
     // Bare `aoex` or `aoex --help`: print help.
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
         print_help();
@@ -342,6 +350,18 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
     ("dvop", "sdlc"),
 ];
 
+/// FAMILIES RENAMED WITH AN ALIAS for one release: `aoex <old> …` runs as
+/// `aoex <new> …` and says the new name (the suite obss is mobs, user
+/// 2026-12-05: "keeps working as an alias for one release").
+const ALIASED_FAMILIES: &[(&str, &str)] = &[
+    ("obss", "mobs"),
+];
+
+/// The new name of an aliased old family name, or None.
+fn aliased_family(args: &[&str]) -> Option<&'static str> {
+    ALIASED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first()).map(|(_, n)| *n)
+}
+
 /// The refusal of a renamed family's old name: the new command, or None for
 /// a name that is not an old one.
 fn renamed_family(args: &[&str]) -> Option<String> {
@@ -367,6 +387,16 @@ mod renamed_tests {
     fn a_live_name_is_never_an_old_one() {
         for (_, new) in RENAMED_FAMILIES {
             assert!(renamed_family(&[new]).is_none(), "{new} is refused");
+        }
+    }
+
+    #[test]
+    fn an_aliased_name_runs_as_the_new_one() {
+        assert_eq!(aliased_family(&["obss", "check"]), Some("mobs"));
+        assert_eq!(aliased_family(&["mobs", "check"]), None);
+        for (old, new) in ALIASED_FAMILIES {
+            assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
+            assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
         }
     }
 

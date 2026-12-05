@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex obss` and
+# A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and
 # `aoex vift` show their members — installed or not, with the command that
 # installs one — and their commands by task (the groups of suites.yaml);
 # `aoex <suite> <member> <command> …` is the member's call; the short form
@@ -29,41 +29,44 @@ install() {
 }
 uninstall() { rm -rf "$AO_HOME/$1" "$AO_PLUGIN_DIR/aoex-$1"; }
 
-# ── obss with moni and ntfr installed, obsv not ─────────────────────────────
+# ── mobs with moni and ntfr installed, obsv not ─────────────────────────────
 install moni; install ntfr
-aoex obss > "$tmp/obss.txt"
-grep -q '^obss — Observability, a suite' "$tmp/obss.txt"
-grep -qE '^  moni +product +installed ' "$tmp/obss.txt"
-grep -qE '^  obsv +product +not installed .*install: `aoex install obsv`' "$tmp/obss.txt"
-grep -qE '^  prbl +substrate +installed .*no commands of its own' "$tmp/obss.txt"
-for t in 'Watch: ' 'Investigate: ' 'Alert: ' 'Report: ' 'Configure: '; do grep -q "^$t" "$tmp/obss.txt"; done
-grep -qE '^  moni +.*check run' "$tmp/obss.txt"
-grep -q '^  obsv   (not installed — `aoex install obsv`)' "$tmp/obss.txt"
-! grep -q '^Other' "$tmp/obss.txt" || { echo "a command in no group"; exit 1; }
+aoex mobs > "$tmp/mobs.txt"
+grep -q '^mobs — Monitoring and Observability, a suite' "$tmp/mobs.txt"
+grep -qE '^  moni +product +installed ' "$tmp/mobs.txt"
+grep -qE '^  obsv +product +not installed .*install: `aoex install obsv`' "$tmp/mobs.txt"
+grep -qE '^  prbl +substrate +installed .*no commands of its own' "$tmp/mobs.txt"
+for t in 'Watch: ' 'Investigate: ' 'Alert: ' 'Report: ' 'Configure: '; do grep -q "^$t" "$tmp/mobs.txt"; done
+grep -qE '^  moni +.*check run' "$tmp/mobs.txt"
+grep -q '^  obsv   (not installed — `aoex install obsv`)' "$tmp/mobs.txt"
+! grep -q '^Other' "$tmp/mobs.txt" || { echo "a command in no group"; exit 1; }
 # help and the JSON form are the same listing
-aoex obss help | cmp - "$tmp/obss.txt"
-aoex obss --output json > "$tmp/obss.json"
-test "$(jq -r '.groups | map(.name) | join(",")' "$tmp/obss.json")" = "watch,investigate,alert,report,configure"
-test "$(jq -r '.members[] | select(.family == "obsv") | .install' "$tmp/obss.json")" = "aoex install obsv"
-test "$(jq -r '.members[] | select(.family == "moni") | .installed' "$tmp/obss.json")" = true
+aoex mobs help | cmp - "$tmp/mobs.txt"
+aoex mobs --output json > "$tmp/mobs.json"
+test "$(jq -r '.groups | map(.name) | join(",")' "$tmp/mobs.json")" = "watch,investigate,alert,report,configure"
+test "$(jq -r '.members[] | select(.family == "obsv") | .install' "$tmp/mobs.json")" = "aoex install obsv"
+test "$(jq -r '.members[] | select(.family == "moni") | .installed' "$tmp/mobs.json")" = true
 # the member named: always its call
-test "$(aoex obss moni check run --now)" = "moni: check run --now"
-test "$(aoex obss ntfr routes)" = "ntfr: routes"
+test "$(aoex mobs moni check run --now)" = "moni: check run --now"
+test "$(aoex mobs ntfr routes)" = "ntfr: routes"
 # the short form: the one member with the command
-test "$(aoex obss check run)" = "moni: check run"
-test "$(aoex obss send --to x)" = "ntfr: send --to x"
+test "$(aoex mobs check run)" = "moni: check run"
+test "$(aoex mobs send --to x)" = "ntfr: send --to x"
 # two members have it: refused, both named
-rc=0; aoex obss get policy > "$tmp/two.txt" 2>&1 || rc=$?
+rc=0; aoex mobs get policy > "$tmp/two.txt" 2>&1 || rc=$?
 test "$rc" = 2
-grep -q 'a command of moni and ntfr — name the member: `aoex obss moni get policy …` or `aoex obss ntfr get policy …`' "$tmp/two.txt"
+grep -q 'a command of moni and ntfr — name the member: `aoex mobs moni get policy …` or `aoex mobs ntfr get policy …`' "$tmp/two.txt"
 # a command of the member not installed: named, with its install command
-rc=0; aoex obss read metric > "$tmp/missing.txt" 2>&1 || rc=$?
+rc=0; aoex mobs read metric > "$tmp/missing.txt" 2>&1 || rc=$?
 test "$rc" = 2
-grep -q 'aoex obss read metric: a command of obsv, not installed here — `aoex install obsv`' "$tmp/missing.txt"
+grep -q 'aoex mobs read metric: a command of obsv, not installed here — `aoex install obsv`' "$tmp/missing.txt"
 # installed now: the short form reaches it
 install obsv
-test "$(aoex obss read metric --name x)" = "obsv: read metric --name x"
-aoex obss > "$tmp/obss2.txt"
+test "$(aoex mobs read metric --name x)" = "obsv: read metric --name x"
+# the old name obss runs as mobs for one release and says the new name
+test "$(aoex obss check run 2>"$tmp/alias.txt")" = "moni: check run"
+grep -q "the family obss is now mobs" "$tmp/alias.txt"
+aoex mobs > "$tmp/obss2.txt"
 grep -qE '^  obsv +product +installed ' "$tmp/obss2.txt"
 grep -qE '^  obsv +.*read metric' "$tmp/obss2.txt"
 
@@ -93,4 +96,4 @@ uninstall vvft
 aoex vift > "$tmp/vift2.txt"
 grep -qE '^  vvft +product +not installed ' "$tmp/vift2.txt"
 test "$(aoex vift list hosts)" = "vift: list hosts"
-echo "ok: suites obss and vift"
+echo "ok: suites mobs and vift"

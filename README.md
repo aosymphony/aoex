@@ -75,11 +75,11 @@ you drive it.
 A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task (user 2026-12-04):
 
 - The members: the families whose `suite` in `REPOS.toml` names the suite, the substrates that are operations of those, the suite itself when it has a command of its own (vift, acds), and the members `op/ao/specs/catalogs/suites.yaml` lists with the reason each belongs.
-- `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install <member>` for one that is not — then every group (the task: for obss watch, investigate, alert, report, configure) with each member's commands in it.
+- `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
 - `aoex <suite> --output json` is the same listing as JSON; the suite's GUI window reads it.
 - `aoex <suite> <member> <command> …` runs the member's command, always.
 - `aoex <suite> <command> …` runs the one member that has the command; the suite's own command comes first; the longest command decides.
-- A command two members have is refused, naming both forms (`aoex obss moni get policy …` or `aoex obss ntfr get policy …`).
+- A command two members have is refused, naming both forms (`aoex mobs moni get policy …` or `aoex mobs ntfr get policy …`).
 - A command of a member that is not installed is refused with that member and its install command.
 - The two syntax orders (`aoex vift vm start …`) and the other number of the object go to the product whose spec has the command.
 - A suite in the suite is followed down to its products.
