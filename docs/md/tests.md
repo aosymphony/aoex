@@ -13,18 +13,18 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 5 cases in 5 scenario files |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
-| CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 1 |
+| CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 2 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 3 |
-| unit tests | `#[test]` in the crates' `src/` | 39 |
+| unit tests | `#[test]` in the crates' `src/` | 40 |
 | integration tests | `#[test]` in the crates' `tests/` | 37 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex` | 39 | 37 | 0 |
+| `aoex` | 40 | 37 | 0 |
 
 ## 2. The commands and their tests
 
@@ -37,6 +37,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | command | kind | test | check | what it proves |
 |---|---|---|---|---|
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
 | `install` | integration | `aoex` `json_help_includes_well_known_plugins_with_install_status` | test | json help includes well known plugins with install status |
 | `install` | integration | `aoex` `the_install_gate_refuses_before_the_engine_runs` | test | the install gate refuses before the engine runs |
