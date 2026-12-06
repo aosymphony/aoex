@@ -2040,11 +2040,16 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
         }
         Some(bases.iter().find_map(|(b, fleet)| fndn_prim::suites::family_commands(f, &family_dir(b, *fleet, f))).unwrap_or_default())
     };
+    // the objects a member declares (its specs/run/cli/objects.yaml): the
+    // suite's windows subgroup a task's commands as the member's own do
+    let objects = |f: &str| -> Vec<String> {
+        bases.iter().find_map(|(b, fleet)| std::fs::read_to_string(family_dir(b, *fleet, f).join("specs/run/cli/objects.yaml")).ok()).map(|t| declared_objects(&t)).unwrap_or_default()
+    };
     let first = args.get(1).copied();
     // THE GROUPS: bare, help, or the listing as JSON
     let json = args.len() == 3 && args[1] == "--output" && args[2] == "json";
     if json || matches!(first, None | Some("help" | "--help" | "-h" | "commands")) {
-        print_suite(name, entry, &all, &cmds, &installed, json);
+        print_suite(name, entry, &all, &cmds, &installed, &objects, json);
         return Err(0);
     }
     let first = first.unwrap_or("");
@@ -2130,7 +2135,7 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
             Ok(Some(std::iter::once(member).chain(rest.iter().map(|s| s.to_string())).collect()))
         }
         SuiteRoute::List => {
-            print_suite(name, entry, &all, &cmds, &installed, false);
+            print_suite(name, entry, &all, &cmds, &installed, &objects, false);
             Err(0)
         }
         SuiteRoute::Refuse(m) => {
@@ -2155,7 +2160,31 @@ macro_rules! outln {
 /// the one command that installs one — then every group with its members'
 /// commands; the commands no group takes last, so none is lost. `json`: the
 /// same as one JSON document (the GUI's suite window reads it).
-fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn_prim::suites::Member], cmds: &dyn Fn(&str) -> Option<Vec<String>>, installed: &dyn Fn(&str) -> bool, json: bool) {
+/// The words of an objects.yaml (`objects:` — one word per line): the
+/// top-level command words a family declares as objects.
+fn declared_objects(text: &str) -> Vec<String> {
+    let mut inside = false;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let l = line.split('#').next().unwrap_or("").trim_end();
+        if l.trim().is_empty() {
+            continue;
+        }
+        if !l.starts_with(' ') && !l.starts_with('-') {
+            inside = l.trim() == "objects:";
+            continue;
+        }
+        if let Some(w) = l.trim().strip_prefix("- ").filter(|_| inside) {
+            let w = w.trim().trim_matches(|c| c == '\'' || c == '"');
+            if !w.is_empty() {
+                out.push(w.to_string());
+            }
+        }
+    }
+    out
+}
+
+fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn_prim::suites::Member], cmds: &dyn Fn(&str) -> Option<Vec<String>>, installed: &dyn Fn(&str) -> bool, objects: &dyn Fn(&str) -> Vec<String>, json: bool) {
     let g = fndn_prim::suites::group(entry, all, cmds);
     let title = entry.map(|e| e.title.as_str()).unwrap_or("");
     let state = |f: &str| if cmds(f).is_some() || installed(f) { "installed" } else { "not installed" };
@@ -2171,6 +2200,7 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
                 "installed": state(&m.family) == "installed",
                 "install": if state(&m.family) == "installed" { String::new() } else { format!("aoex install {}", m.family) },
                 "commands": cmds(&m.family).map(|v| v.len()),
+                "objects": objects(&m.family),
             })).collect::<Vec<_>>(),
             "groups": g.groups.iter().map(|x| serde_json::json!({
                 "name": x.name, "title": x.title, "about": x.about,
@@ -2241,6 +2271,14 @@ suite = "ops"   # a product of ops
     fn a_spec_gives_its_two_word_commands() {
         let t = "family: vvft\nparameters:\n  agent: {}\ncommands:\n  list:\n    about: x\n    commands:\n      images:\n        about: y\n        parameters:\n          target:\n            help: z\n      vms: {}\n  start:\n    parameters:\n      force: {}\n    commands:\n      vm:\n        about: v\n  info:\n    about: i\nextensions: {}\n";
         assert_eq!(spec_pairs(t), vec![("list".to_string(), "images".to_string()), ("list".into(), "vms".into()), ("start".into(), "vm".into())]);
+    }
+
+    /// a member's declared objects, as its objects.yaml lists them
+    #[test]
+    fn the_declared_objects_of_a_member() {
+        assert_eq!(declared_objects("# prot\nobjects:\n- archive\n- audit  # the audits\n- 'recovery'\n"), vec!["archive", "audit", "recovery"]);
+        assert_eq!(declared_objects("other:\n- x\nobjects:\n  - check\n"), vec!["check"]);
+        assert!(declared_objects("objects: []\n").is_empty());
     }
 
     /// TWO SYNTAX ORDERS IN A SUITE: the two words decide the member, in
