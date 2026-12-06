@@ -355,6 +355,9 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
 /// 2026-12-05: "keeps working as an alias for one release").
 const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("obss", "mobs"),
+    // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
+    ("idnt", "idpr"),
+    ("iris", "idra"),
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -394,6 +397,8 @@ mod renamed_tests {
     fn an_aliased_name_runs_as_the_new_one() {
         assert_eq!(aliased_family(&["obss", "check"]), Some("mobs"));
         assert_eq!(aliased_family(&["mobs", "check"]), None);
+        assert_eq!(aliased_family(&["idnt", "show", "config"]), Some("idpr"));
+        assert_eq!(aliased_family(&["iris", "show", "baseline"]), Some("idra"));
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
             assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
