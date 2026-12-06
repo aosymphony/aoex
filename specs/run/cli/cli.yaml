@@ -31,8 +31,8 @@ about_long: |-
   <family> …` before dispatch — one implementation, aoex-prvd, the
   family's own binary not called; a family named like a prvd verb is
   refused. The ESTATE verbs (user-ruled 2026-10-20): `aoex
-  install|uninstall|update|verify <family> [category…]` run the ao
-  family's card of that name through the workflow engine with
+  install|uninstall|update|verify|rebuild|build <family> [category…]`
+  run the family's estate card of that name through the workflow engine with
   FAMILY=<family>; `aoex install ao` is refused — the platform family
   is installed from its checkout (`scripts/aoex.sh install ao`); no
   family may be named like an estate verb.
@@ -234,6 +234,62 @@ commands:
     - name: category
       required: false
       help: The deploy category, and any driver options after it; empty = host
+  rebuild:
+    about: Rebuild a family on this host's AO estate (the sdlc card `rebuild`)
+    about_long: |-
+      Estate verb: run the sdlc family's `rebuild` card
+      (specs/run/wf/base/rebuild.yaml) through the workflow engine with
+      FAMILY=<family>; the family is compiled anew from its checkout or install source and installed,
+      and the run is recorded in $AO_DATA/sdlc/install/builds.jsonl like every
+      engine run. The family must be one of the fleet registry
+      (REPOS.toml). `aoex rebuild ao` is refused: the platform family is built
+      from its checkout — `scripts/aoex.sh rebuild ao`.
+    positionals:
+    - name: family
+      required: true
+    - name: category
+      required: false
+      help: The deploy category; empty = host
+    parameters:
+      dry-run:
+        help: |-
+          true = a DRY RUN: the families in their order and each one's card
+          previewed by the workflow engine — nothing built; false (default)
+          = the run
+        type: enum
+        value: DRY_RUN
+        default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
+  build:
+    about: Build a family on this host's AO estate (the sdlc card `build`)
+    about_long: |-
+      Estate verb: run the sdlc family's `build` card
+      (specs/run/wf/base/build.yaml) through the workflow engine with
+      FAMILY=<family>; the family is compiled from its checkout or install source, nothing installed,
+      and the run is recorded in $AO_DATA/sdlc/install/builds.jsonl like every
+      engine run. The family must be one of the fleet registry
+      (REPOS.toml). `aoex build ao` is refused: the platform family is built
+      from its checkout — `scripts/aoex.sh build ao`.
+    positionals:
+    - name: family
+      required: true
+    - name: category
+      required: false
+      help: The deploy category; empty = host
+    parameters:
+      dry-run:
+        help: |-
+          true = a DRY RUN: the families in their order and each one's card
+          previewed by the workflow engine — nothing built; false (default)
+          = the run
+        type: enum
+        value: DRY_RUN
+        default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
   translate:
     about: Translate the fleet's texts (the ao card `translate`)
     about_long: |-

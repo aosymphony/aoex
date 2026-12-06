@@ -28,7 +28,7 @@ you drive it.
   old names:
   - `dvop` (now `sdlc`)
 - **Estate verbs** — `aoex install <family>
-  [category…]`, and `uninstall`, `update`, `verify` the same way:
+  [category…]`, and `uninstall`, `update`, `verify`, `rebuild`, `build` the same way:
   `aoex install prot` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
   `$AO_FLEET_ROOT/sdlc`)
