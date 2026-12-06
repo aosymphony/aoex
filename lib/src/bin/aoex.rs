@@ -1385,7 +1385,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 10] = [
+    let verbs: [(&str, &str, &str); 12] = [
         (
             "list",
             "aoex list plugins",

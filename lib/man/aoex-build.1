@@ -1,0 +1,23 @@
+.TH AOEX-BUILD 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-build \- build (aoex estate verb)
+.SH SYNOPSIS
+.nf
+aoex build <family>... | --all [host] [--keep-going] [--dry-run]
+.fi
+.SH DESCRIPTION
+Estate verb: run the sdlc family's card of this name
+(specs/run/wf/base/<verb>.yaml) through the workflow engine
+(aoex wfen workflow run \-\-file <card>) with FAMILY=<family>;
+the card calls the family's deploy driver, scripts/aoex.sh
+<family> <verb> <category...>. The category and any driver
+options after it default to host. The run is recorded like every
+engine run. The family must be one of the fleet registry
+(REPOS.toml); `ao` is refused \(em the platform family is
+installed from its checkout: `scripts/aoex.sh <verb> ao`.
+Several families (every leading word that names one) or \-\-all
+run one card each, in dependency order (family\-deps.yaml;
+reversed for uninstall), stopping at the first failure unless
+\-\-keep\-going; each family still brings its own closure.
+.SH SEE ALSO
+aoex(1).
