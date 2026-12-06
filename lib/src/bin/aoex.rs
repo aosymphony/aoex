@@ -488,7 +488,10 @@ fn on_demand(env: &Env, name: &str) -> OnDemand {
 /// THE ESTATE VERBS — aoex's own top-level words for the sdlc family's estate
 /// cards (`specs/run/wf/base/<verb>.yaml` of ao-sdlc; ao-ao's before the rename round, phase R3). The word after `aoex`
 /// is a family id or one of these, so no family may be named like one.
-const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify"];
+/// (rebuild and build, user 2026-12-04: "build or rebuild or update must be
+/// shown; every update can be a partial build" — the family compiled anew
+/// and installed, or compiled only, from its checkout or install source)
+const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify", "rebuild", "build"];
 
 /// The estate verbs a family may also be named before: no family binary has
 /// an `install` or `uninstall` of its own but the install module's owner
@@ -990,6 +993,14 @@ mod estate_tests {
         assert!(select_families("verify", &["ao", "host"], &known).unwrap_err().contains("`scripts/aoex.sh verify ao`"));
         assert!(select_families("verify", &["nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot"));
         assert_eq!(super::card_owners("verify"), ["sdlc"], "the verify card is sdlc's");
+        // BUILD AND REBUILD (user 2026-12-04) are estate verbs of sdlc's too
+        for verb in ["rebuild", "build"] {
+            assert!(ESTATE_VERBS.contains(&verb));
+            assert_eq!(super::card_owners(verb), ["sdlc"], "the {verb} card is sdlc's");
+            let s = select_families(verb, &["prot", "host"], &known).unwrap();
+            assert_eq!((s.families, s.category), (v(&["prot"]), v(&["host"])));
+            assert!(select_families(verb, &["ao"], &known).unwrap_err().contains(&format!("`scripts/aoex.sh {verb} ao`")));
+        }
         // verify is the same order as install: dependencies first
         let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n");
         assert_eq!(dependency_order(&v(&["prot", "pkmg"]), &deps, false), v(&["pkmg", "prot"]));
@@ -1431,6 +1442,16 @@ fn gen_own_man(args: &[&str]) -> u8 {
             ESTATE_MAN,
         ),
         (
+            "rebuild",
+            "aoex rebuild <family>... | --all [host] [--keep-going] [--dry-run]",
+            ESTATE_MAN,
+        ),
+        (
+            "build",
+            "aoex build <family>... | --all [host] [--keep-going] [--dry-run]",
+            ESTATE_MAN,
+        ),
+        (
             "translate",
             "aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]\n\
              \x20              [--lang CODE,...|--set NAME] [--engine claude|deepl]\n\
@@ -1597,12 +1618,14 @@ fn print_help_json(env: &Env) {
                         "help": "Print wall-clock elapsed time at the end."
                     }
                 ],
-                "subcommands": ["list", "plugin", "install", "uninstall", "update", "verify"]
+                "subcommands": ["list", "plugin", "install", "uninstall", "update", "verify", "rebuild", "build"]
             },
             "install": estate_json("install"),
             "uninstall": estate_json("uninstall"),
             "update": estate_json("update"),
             "verify": estate_json("verify"),
+            "rebuild": estate_json("rebuild"),
+            "build": estate_json("build"),
             "list": {
                 "path": ["list"],
                 "description": "List: plugins.",
