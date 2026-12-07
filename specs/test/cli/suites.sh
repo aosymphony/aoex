@@ -22,6 +22,7 @@ install() {
         [ -f "$d/specs/run/cli/cli.yaml" ] || continue
         mkdir -p "$AO_HOME/$f/specs/run/cli"
         cp "$d/specs/run/cli/cli.yaml" "$AO_HOME/$f/specs/run/cli/"
+        [ ! -f "$d/specs/run/cli/objects.yaml" ] || cp "$d/specs/run/cli/objects.yaml" "$AO_HOME/$f/specs/run/cli/"
         break
     done
     printf '#!/bin/sh\necho "%s: $*"\n' "$f" > "$AO_PLUGIN_DIR/aoex-$f"
@@ -46,6 +47,19 @@ aoex mobs --output json > "$tmp/mobs.json"
 test "$(jq -r '.groups | map(.name) | join(",")' "$tmp/mobs.json")" = "watch,investigate,alert,report,configure"
 test "$(jq -r '.members[] | select(.family == "obsv") | .install' "$tmp/mobs.json")" = "aoex install obsv"
 test "$(jq -r '.members[] | select(.family == "moni") | .installed' "$tmp/mobs.json")" = true
+# THE TASKS ARE THE CATALOGUE'S, IN ITS ORDER, IN BOTH FORMS (user 2026-12-06:
+# "the commands of a suite must be grouped according the grouping in commands
+# by tasks"): the text's headings are the JSON's group titles, one after the
+# other — the listing every window of the suite's GUI is made from
+tasks() { grep -E '^[A-Z][^:]*: ' "$1" | grep -v '^Other' | sed 's/: .*//' | paste -sd, -; }
+test "$(tasks "$tmp/mobs.txt")" = "$(jq -r '.groups | map(.title) | join(",")' "$tmp/mobs.json")"
+test "$(tasks "$tmp/mobs.txt")" = "Watch,Investigate,Alert,Report,Configure"
+# a member's declared objects go with it (its commands window's rows, in the suite's windows too)
+test "$(jq -c '.members[] | select(.family == "moni") | .objects' "$tmp/mobs.json")" = '["check"]'
+test "$(jq -c '.members[] | select(.family == "obsv") | .objects' "$tmp/mobs.json")" = '[]'
+# every command of a member stands in exactly one task
+test "$(jq -r '[.groups[].members[] | select(.family == "moni") | .commands[]] | length' "$tmp/mobs.json")" = "$(jq -r '[.groups[].members[] | select(.family == "moni") | .commands[]] | unique | length' "$tmp/mobs.json")"
+test "$(jq -r '.other | length' "$tmp/mobs.json")" = 0
 # the member named: always its call
 test "$(aoex mobs moni check run --now)" = "moni: check run --now"
 test "$(aoex mobs ntfr routes)" = "ntfr: routes"
@@ -86,6 +100,9 @@ grep -q '^Hosts and capacity: ' "$tmp/vift.txt"
 grep -qE '^  vift +.*capacity' "$tmp/vift.txt"
 grep -qE '^  vvft +.*start vm' "$tmp/vift.txt"
 aoex vift --help | cmp - "$tmp/vift.txt"
+aoex vift --output json > "$tmp/vift.json"
+test "$(tasks "$tmp/vift.txt")" = "$(jq -r '.groups | map(.title) | join(",")' "$tmp/vift.json")"
+test "$(jq -r '.groups[0].title + "," + .groups[-1].title' "$tmp/vift.json")" = "Hosts and capacity,Configure"
 # the suite's own command wins over a member's of the same words
 test "$(aoex vift list hosts)" = "vift: list hosts"
 test "$(aoex vift capacity)" = "vift: capacity"
@@ -103,4 +120,13 @@ uninstall vvft
 aoex vift > "$tmp/vift2.txt"
 grep -qE '^  vvft +product +not installed ' "$tmp/vift2.txt"
 test "$(aoex vift list hosts)" = "vift: list hosts"
-echo "ok: suites mobs and vift"
+
+# EVERY SUITE THE SAME (wwas, a suite without commands of its own): its tasks
+# in the catalogue's order, in both forms
+install wfen; install wlen
+aoex wwas > "$tmp/wwas.txt"
+aoex wwas --output json > "$tmp/wwas.json"
+test "$(tasks "$tmp/wwas.txt")" = "$(jq -r '.groups | map(.title) | join(",")' "$tmp/wwas.json")"
+test "$(jq -r '.groups | map(.title) | join(",")' "$tmp/wwas.json")" = "Workflows,Jobs and queues,Clusters,Federation,Schedules and triggers,Migration in,Configure"
+test "$(jq -r '.other | length' "$tmp/wwas.json")" = 0
+echo "ok: suites mobs, vift and wwas"
