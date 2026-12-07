@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The estate verbs install, uninstall, update and verify run sdlc's card of
+# The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of
 # that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in
 # dependency order (uninstall reversed); `ao`, an unknown, an embedded and a
 # retired family are refused (2); a dry run reaches the engine as a dry run; the family form
@@ -37,7 +37,21 @@ grep -qx "wfen workflow run --file $base/update.yaml --param FAMILY=prot --param
 aoex verify prot host all > "$tmp/v.txt"
 grep -qx "wfen workflow run --file $base/verify.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host all" "$tmp/v.txt"
 
-for v in install uninstall update verify; do
+# rebuild and build (sdlc's cards of that name): dependency order, the category, the dry run
+aoex rebuild prot pkmg host > "$tmp/rb.txt" 2> "$tmp/rb.err"
+test "$(grep -o 'FAMILY=[a-z]*' "$tmp/rb.txt" | paste -sd' ')" = 'FAMILY=pkmg FAMILY=prot'
+grep -q "^wfen workflow run --file $base/rebuild.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host$" "$tmp/rb.txt"
+grep -q '2 families — ok: pkmg prot' "$tmp/rb.err"
+aoex build ao-prot host > "$tmp/b.txt"
+grep -qx "wfen workflow run --file $base/build.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/b.txt"
+aoex build prot --dry-run > "$tmp/b2.txt"
+grep -q '^DRY RUN — aoex build: 1 family in dependency order: prot (category host)' "$tmp/b2.txt"
+grep -q "^wfen dry workflow run --file $base/build.yaml --param FAMILY=prot" "$tmp/b2.txt"
+aoex rebuild prot --dry-run true > "$tmp/rb2.txt"
+grep -q '^DRY RUN — aoex rebuild: 1 family in dependency order: prot (category host)' "$tmp/rb2.txt"
+grep -q "^wfen dry workflow run --file $base/rebuild.yaml --param FAMILY=prot" "$tmp/rb2.txt"
+
+for v in install uninstall update verify rebuild build; do
     rc=0; aoex "$v" ao host > "$tmp/ao.txt" 2>&1 || rc=$?
     test "$rc" = 2
     grep -q "the platform family is installed from its checkout: \`scripts/aoex.sh $v ao\`" "$tmp/ao.txt"

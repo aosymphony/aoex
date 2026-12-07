@@ -49,7 +49,7 @@ plugin() {
 # registry, a stand-in engine and a stand-in install module that admits
 estate_plane() {
     mkdir -p "$AO_HOME/sdlc/specs/run/wf/base" "$AO_HOME/ao/specs/deploy"
-    for v in install uninstall update verify; do printf 'name: %s\n' "$v" > "$AO_HOME/sdlc/specs/run/wf/base/$v.yaml"; done
+    for v in install uninstall update verify rebuild build; do printf 'name: %s\n' "$v" > "$AO_HOME/sdlc/specs/run/wf/base/$v.yaml"; done
     cat > "$AO_HOME/ao/REPOS.toml" <<'TOML'
 [repo.ao-ao]
 offering = "product"
