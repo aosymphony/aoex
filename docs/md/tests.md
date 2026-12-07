@@ -28,7 +28,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 ## 2. The commands and their tests
 
-8 commands; 8 have every test kind their class requires.
+10 commands; 8 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -36,6 +36,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 | command | kind | test | check | what it proves |
 |---|---|---|---|---|
+| `build` | — | — | — | not tested yet |
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
@@ -59,6 +60,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `plugin path` | integration | `aoex` `env_dir_beats_path_when_both_have_the_plugin` | test | env dir beats path when both have the plugin |
 | `plugin path` | integration | `aoex` `plugin_path_resolves_without_execing` | test | plugin path resolves without execing |
 | `plugin path` | integration | `aoex` `plugin_path_for_missing_plugin_is_127` | test | plugin path for missing plugin is 127 |
+| `rebuild` | — | — | — | not tested yet |
 | `translate` | cli | `translate` | asserted | `aoex translate` hands every option to the ao plane's driver (`scripts/ aoex.sh ao translate …`, AO_REPO_ROOT = the plane) and returns its exit code |
 | `translate` | unit | `aoex` `translate_goes_to_the_ao_driver` | test | translate goes to the ao driver |
 | `uninstall` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
@@ -71,7 +73,14 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 ## 3. Not tested yet
 
-Every command has every required kind.
+A required kind without a test, and the rule that requires it.
+
+| command | missing | required because |
+|---|---|---|
+| `build` | cli | every command |
+| `build` | unit | a spec command of a family with Rust crates |
+| `rebuild` | cli | every command |
+| `rebuild` | unit | a spec command of a family with Rust crates |
 
 ## 4. Called, the result not checked
 
