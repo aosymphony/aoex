@@ -3,7 +3,7 @@
 # dispatches every `aoex <verb>`) is its own repo, not buried in a
 # Library. One member crate (api/); cross-repo edges → ao-base
 # (base-cli-common, the shared agent-mode / JSON-help CLI conventions) and
-# → ao-user (user-lib, the command-line session file).
+# → ao-user (usrl-lib, the command-line session file).
 [workspace]
 resolver = "2"
 members = ["lib"]

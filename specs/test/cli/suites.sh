@@ -87,6 +87,11 @@ grep -q "the family idnt is now idpr — \`aoex idpr show config\`" "$tmp/alias.
 test "$(aoex iris show baseline 2>"$tmp/alias.txt")" = "idra: show baseline"
 grep -q "the family iris is now idra" "$tmp/alias.txt"
 uninstall idpr; uninstall idra
+# and the family user (usrm now, user management) — user 2026-12-08
+install usrm
+test "$(aoex user list local-accounts 2>"$tmp/alias.txt")" = "usrm: list local-accounts"
+grep -q "the family user is now usrm — \`aoex usrm list local-accounts\`" "$tmp/alias.txt"
+uninstall usrm
 aoex mobs > "$tmp/obss2.txt"
 grep -qE '^  obsv +product +installed ' "$tmp/obss2.txt"
 grep -qE '^  obsv +.*read metric' "$tmp/obss2.txt"

@@ -82,11 +82,11 @@ fn from_estate_config(key: &str) -> bool {
     key.starts_with("AO_") && !key.starts_with("AO_BENCH_")
 }
 
-/// THE CALLER'S COMMAND-LINE SESSION. `aoex user login` keeps the session
+/// THE CALLER'S COMMAND-LINE SESSION. `aoex usrm login` keeps the session
 /// in ao-user's session file — `AO_SESSION_FILE`, else
 /// `~/.ao/session` (per person), mode 0600; the location, and the
 /// one-time move of a session an older release kept in
-/// `~/.config/ao/session`, are ao-user's (`user_lib::read_session_file`).
+/// `~/.config/ao/session`, are ao-user's (`usrl_lib::read_session_file`).
 /// When the environment carries no AO_SESSION, the dispatcher hands the
 /// file's session to the plugin as AO_SESSION, so every command — and every
 /// run a workflow engine starts for it — knows who is asking. A file others
@@ -102,10 +102,10 @@ fn load_session() {
 }
 
 fn session_from_file() -> Option<String> {
-    match user_lib::read_session_file() {
+    match usrl_lib::read_session_file() {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("aoex: {e} — ignored (`aoex user login` again)");
+            eprintln!("aoex: {e} — ignored (`aoex usrm login` again)");
             None
         }
     }
@@ -358,6 +358,9 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
     ("idnt", "idpr"),
     ("iris", "idra"),
+    // user 2026-12-08: the family user is split — usrl, the user library (no
+    // commands), and usrm, user management (every command of user's)
+    ("user", "usrm"),
 ];
 
 /// The new name of an aliased old family name, or None.
