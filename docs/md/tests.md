@@ -17,18 +17,18 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 2 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 3 |
-| unit tests | `#[test]` in the crates' `src/` | 40 |
+| unit tests | `#[test]` in the crates' `src/` | 42 |
 | integration tests | `#[test]` in the crates' `tests/` | 37 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex` | 40 | 37 | 0 |
+| `aoex` | 42 | 37 | 0 |
 
 ## 2. The commands and their tests
 
-10 commands; 8 have every test kind their class requires.
+10 commands; 10 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -36,8 +36,9 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 | command | kind | test | check | what it proves |
 |---|---|---|---|---|
-| `build` | — | — | — | not tested yet |
-| `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `build` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `build` | unit | `aoex` `rebuild_and_build_run_sdlcs_card_of_that_name` | test | rebuild and build run sdlcs card of that name |
+| `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
 | `install` | integration | `aoex` `json_help_includes_well_known_plugins_with_install_status` | test | json help includes well known plugins with install status |
@@ -60,27 +61,21 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `plugin path` | integration | `aoex` `env_dir_beats_path_when_both_have_the_plugin` | test | env dir beats path when both have the plugin |
 | `plugin path` | integration | `aoex` `plugin_path_resolves_without_execing` | test | plugin path resolves without execing |
 | `plugin path` | integration | `aoex` `plugin_path_for_missing_plugin_is_127` | test | plugin path for missing plugin is 127 |
-| `rebuild` | — | — | — | not tested yet |
+| `rebuild` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `rebuild` | unit | `aoex` `rebuild_and_build_run_sdlcs_card_of_that_name` | test | rebuild and build run sdlcs card of that name |
 | `translate` | cli | `translate` | asserted | `aoex translate` hands every option to the ao plane's driver (`scripts/ aoex.sh ao translate …`, AO_REPO_ROOT = the plane) and returns its exit code |
 | `translate` | unit | `aoex` `translate_goes_to_the_ao_driver` | test | translate goes to the ao driver |
-| `uninstall` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `uninstall` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `uninstall` | unit | `aoex` `dependencies_first_and_reversed_for_uninstall` | test | dependencies first and reversed for uninstall |
 | `uninstall` | integration | `aoex` `several_families_run_in_dependency_order_and_uninstall_reverses` | test | several families run in dependency order and uninstall reverses |
-| `update` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `update` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `update` | unit | `aoex` `update_takes_families_a_category_and_the_dry_run_switch` | test | update takes families a category and the dry run switch |
-| `verify` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update and verify run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `verify` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `verify` | unit | `aoex` `verify_takes_families_keeps_going_and_refuses_ao` | test | verify takes families keeps going and refuses ao |
 
 ## 3. Not tested yet
 
-A required kind without a test, and the rule that requires it.
-
-| command | missing | required because |
-|---|---|---|
-| `build` | cli | every command |
-| `build` | unit | a spec command of a family with Rust crates |
-| `rebuild` | cli | every command |
-| `rebuild` | unit | a spec command of a family with Rust crates |
+Every command has every required kind.
 
 ## 4. Called, the result not checked
 
