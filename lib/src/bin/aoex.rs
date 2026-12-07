@@ -1011,6 +1011,24 @@ mod estate_tests {
         assert_eq!(dependency_order(&v(&["prot", "pkmg"]), &deps, false), v(&["pkmg", "prot"]));
     }
 
+    // tests: rebuild, build
+    #[test]
+    fn rebuild_and_build_run_sdlcs_card_of_that_name() {
+        let known = v(&["pkmg", "prot"]);
+        for verb in ["rebuild", "build"] {
+            let s = select_families(verb, &["ao-prot", "pkmg", "host", "all"], &known).unwrap();
+            assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+            let s = select_families(verb, &["--dry-run", "prot"], &known).unwrap();
+            assert!(s.dry_run && s.families == v(&["prot"]) && s.category.is_empty());
+            assert!(select_families(verb, &["nosuch"], &known).unwrap_err().contains("is not a family of this fleet"));
+            assert_eq!(select_families(verb, &["ao"], &known).unwrap_err(), super::ao_refusal(verb));
+            let card = format!("/h/sdlc/specs/run/wf/base/{verb}.yaml");
+            let args = estate_engine_args(std::path::Path::new(&card), "prot", "host");
+            assert_eq!(args[..4], ["workflow", "run", "--file", card.as_str()]);
+            assert!(args.contains(&"FAMILY=prot".to_string()) && args.contains(&"DEPLOY_CATEGORY=host".to_string()));
+        }
+    }
+
     #[test]
     fn keygen_needs_a_package_and_refuses_before_any_plugin_runs() {
         let now = std::time::Instant::now;
