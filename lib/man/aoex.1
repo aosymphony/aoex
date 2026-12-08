@@ -3,7 +3,7 @@
 aoex \- the AO Platform dispatcher
 .SH SYNOPSIS
 .nf
-aoex [\-e|\-\-elapsed] <family> [args...]
+aoex [\-e|\-\-elapsed] [\-\-ask] <family> [args...]
 aoex list plugins
 aoex plugin path <name>
 aoex gen\-specs\-cli \-\-package <family>
@@ -27,6 +27,15 @@ The ESTATE verbs install, uninstall, update and verify run the
 sdlc family's card of that name through the workflow engine with
 FAMILY=<family>; `aoex install ao` is refused \(em the platform
 family is installed from its checkout: `scripts/aoex.sh install ao`.
+.SH ASK
+\-\-ask (before the family) asks at the terminal for each must
+parameter the command line leaves out \(em an enumeration shows
+its choices, a secret is read without echo, ? shows the help and
+the optional parameters with their defaults \(em then shows the
+whole command line and runs it. Without \-\-ask a missing must
+is the command's own error (exit 2): a script never waits. With
+\-\-ask and no terminal on stdin and stderr the dispatcher names
+the missing musts and exits 2; nothing is run.
 .SH PLUGIN SEARCH ORDER
 .nf
 1. $AO_PLUGIN_DIR
