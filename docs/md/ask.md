@@ -13,11 +13,11 @@ A script, a schedule, a workflow step and a pipe therefore never hang on a quest
 With the dispatcher's own flag `--ask`, written before the family, the missing musts are asked for at the terminal:
 
 ```
-$ aoex --ask user add global-account --email anna@example.com
-aoex user add global-account: 1 must missing — enter it; ? = its help and the optional parameters; Ctrl-D = run nothing
+$ aoex --ask usrm add global-account --email anna@example.com
+aoex usrm add global-account: 1 must missing — enter it; ? = its help and the optional parameters; Ctrl-D = run nothing
 --user — The login name (lower case: letters, digits, . _ @ -)
   --user: anna
-aoex user add global-account --email anna@example.com --user anna
+aoex usrm add global-account --email anna@example.com --user anna
 ```
 
 ## The rules
