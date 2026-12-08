@@ -9,6 +9,12 @@ use aoex::{list_plugins, resolve, Env, Source, WELL_KNOWN_PLUGINS};
 
 #[path = "aoex/child.rs"]
 mod child;
+#[path = "aoex/ask.rs"]
+mod ask;
+
+/// `--ask` (a leading global flag): a family command's missing musts are
+/// asked for at the terminal before it runs (`ask.rs`)
+static ASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 const EXIT_PLUGIN_NOT_FOUND: u8 = 127;
 const EXIT_USAGE: u8 = 2;
@@ -34,7 +40,8 @@ fn main() -> ExitCode {
     // flags come first, before the subcommand. We only look at
     // leading args; once we hit a non-flag, everything else is
     // plugin-bound.
-    let (elapsed, rest) = extract_elapsed(&args);
+    let (elapsed, ask, rest) = extract_leading(&args);
+    ASK.store(ask, std::sync::atomic::Ordering::Relaxed);
 
     let result = run(&rest, elapsed, elapsed_start);
     ExitCode::from(result)
@@ -143,22 +150,32 @@ mod session_tests {
     }
 }
 
-/// Extract the `--elapsed`/`-e` flag from leading args. Returns
-/// `(flag, remaining_args)` where `flag` is true iff the flag was
-/// present in a leading-position (before the plugin name).
-fn extract_elapsed<'a>(args: &[&'a str]) -> (bool, Vec<&'a str>) {
-    let mut elapsed = false;
+/// Extract the dispatcher's own flags from the leading args — `--elapsed`
+/// / `-e` and `--ask`, in any order before the plugin name. Returns
+/// `(elapsed, ask, remaining_args)`; a flag after the plugin name is the
+/// plugin's.
+fn extract_leading<'a>(args: &[&'a str]) -> (bool, bool, Vec<&'a str>) {
+    let (mut elapsed, mut ask) = (false, false);
     let mut i = 0;
     while i < args.len() {
         match args[i] {
-            "--elapsed" | "-e" => {
-                elapsed = true;
-                i += 1;
-            }
+            "--elapsed" | "-e" => elapsed = true,
+            "--ask" => ask = true,
             _ => break,
         }
+        i += 1;
     }
-    (elapsed, args[i..].to_vec())
+    (elapsed, ask, args[i..].to_vec())
+}
+
+#[cfg(test)]
+mod leading_tests {
+    #[test]
+    fn the_dispatchers_flags_lead_in_any_order() {
+        assert_eq!(super::extract_leading(&["--ask", "-e", "user", "add"]), (true, true, vec!["user", "add"]));
+        assert_eq!(super::extract_leading(&["user", "--ask"]), (false, false, vec!["user", "--ask"]));
+        assert_eq!(super::extract_leading(&["--elapsed", "user"]), (true, false, vec!["user"]));
+    }
 }
 
 fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
@@ -308,9 +325,20 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         },
     };
 
+    // `--ask`: the missing musts asked for at the terminal (ask.rs); without
+    // a terminal an error naming them — never a wait
+    let asked: Vec<String> = if ASK.load(std::sync::atomic::Ordering::Relaxed) {
+        match ask::complete(&resolved.path, plugin_name, plugin_args) {
+            ask::Asked::Run(a) => a,
+            ask::Asked::Stop(code) => return code,
+        }
+    } else {
+        plugin_args.iter().map(|x| x.to_string()).collect()
+    };
+
     let status = child::status(
         Command::new(&resolved.path)
-            .args(plugin_args)
+            .args(&asked)
             .stdin(Stdio::inherit())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit()),
@@ -1370,7 +1398,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex \\- the AO Platform dispatcher\n\
          .SH SYNOPSIS\n\
          .nf\n\
-         aoex [\\-e|\\-\\-elapsed] <family> [args...]\n\
+         aoex [\\-e|\\-\\-elapsed] [\\-\\-ask] <family> [args...]\n\
          aoex list plugins\n\
          aoex plugin path <name>\n\
          aoex gen\\-specs\\-cli \\-\\-package <family>\n\
@@ -1394,6 +1422,15 @@ fn gen_own_man(args: &[&str]) -> u8 {
          sdlc family's card of that name through the workflow engine with\n\
          FAMILY=<family>; `aoex install ao` is refused \\(em the platform\n\
          family is installed from its checkout: `scripts/aoex.sh install ao`.\n\
+         .SH ASK\n\
+         \\-\\-ask (before the family) asks at the terminal for each must\n\
+         parameter the command line leaves out \\(em an enumeration shows\n\
+         its choices, a secret is read without echo, ? shows the help and\n\
+         the optional parameters with their defaults \\(em then shows the\n\
+         whole command line and runs it. Without \\-\\-ask a missing must\n\
+         is the command's own error (exit 2): a script never waits. With\n\
+         \\-\\-ask and no terminal on stdin and stderr the dispatcher names\n\
+         the missing musts and exits 2; nothing is run.\n\
          .SH PLUGIN SEARCH ORDER\n\
          .nf\n\
          1. ${}\n\
@@ -1537,7 +1574,7 @@ fn print_help_text(env: &Env) {
     println!("aoex {} — AO Platform dispatcher", env!("AO_RELEASE"));
     println!();
     println!("USAGE:");
-    println!("    aoex [-e|--elapsed] <plugin> [plugin-args...]");
+    println!("    aoex [-e|--elapsed] [--ask] <plugin> [plugin-args...]");
     println!("    aoex list plugins");
     println!("    aoex plugin path <n>");
     println!("    aoex gen-specs-cli --package <family>   (general: the family's spec)");
@@ -1555,6 +1592,11 @@ fn print_help_text(env: &Env) {
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate|--dry-run|--yes, --rules, --status; a --yes run is recorded)");
     println!("    aoex --version");
+    println!();
+    println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");
+    println!("    enumeration shows its choices, a secret is not echoed, ? shows the help and the optional parameters),");
+    println!("    shows the whole line and runs it. Without --ask a missing must is the command's error (exit 2) and");
+    println!("    nothing waits; --ask without a terminal (stdin and stderr) is an error naming the missing musts.");
     println!();
     println!("ON DEMAND: `aoex <family> …` for a family not installed installs it and its closure first, when the");
     println!("    edition and licence allow it and ao.install.on-demand says so (ask | auto | never; ask without a");
@@ -1639,6 +1681,14 @@ fn print_help_json(env: &Env) {
                         "takes_value": false,
                         "required": false,
                         "help": "Print wall-clock elapsed time at the end."
+                    },
+                    {
+                        "name": "ask",
+                        "long": "ask",
+                        "type": "bool",
+                        "takes_value": false,
+                        "required": false,
+                        "help": "Ask at the terminal for each must the family command's line leaves out, then run it; without a terminal, an error naming them (exit 2)."
                     }
                 ],
                 "subcommands": ["list", "plugin", "install", "uninstall", "update", "verify", "rebuild", "build"]
