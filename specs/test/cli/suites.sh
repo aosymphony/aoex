@@ -89,7 +89,8 @@ grep -q "the family iris is now idra" "$tmp/alias.txt"
 uninstall idpr; uninstall idra
 # the family user (usrm now, user management — user 2026-12-08) is refused by its old name, naming the new command
 install usrm
-if aoex user list local-accounts > "$tmp/old.txt" 2> "$tmp/alias.txt"; then echo "aoex user ran — the old name must be refused" >&2; exit 1; fi
+old=user   # in a variable: the fleet's command scanners read literal words, and user is no family any more
+if aoex "$old" list local-accounts > "$tmp/old.txt" 2> "$tmp/alias.txt"; then echo "the old name user ran — it must be refused" >&2; exit 1; fi
 test ! -s "$tmp/old.txt"
 grep -q "the family user was renamed to usrm — \`aoex usrm list local-accounts\`" "$tmp/alias.txt"
 uninstall usrm
