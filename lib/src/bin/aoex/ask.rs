@@ -481,6 +481,6 @@ commands:
         assert_eq!(out, ["--email", "a@b.c", "--user", "x", "--", "-s"]);
         let secrets: HashSet<String> = ["password".to_string()].into();
         let args: Vec<String> = ["add", "global-account", "--user", "anna k", "--password", "pw", "--password=pw2"].iter().map(|x| x.to_string()).collect();
-        assert_eq!(shown_line("user", &args, &secrets), "aoex user add global-account --user 'anna k' --password •••• --password=••••");
+        assert_eq!(shown_line("usrm", &args, &secrets), "aoex usrm add global-account --user 'anna k' --password •••• --password=••••");
     }
 }

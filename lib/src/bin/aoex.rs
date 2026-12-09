@@ -376,6 +376,10 @@ const PLATFORM: &str = "ao";
 /// one (no alias — a family has one name).
 const RENAMED_FAMILIES: &[(&str, &str)] = &[
     ("dvop", "sdlc"),
+    // user 2026-12-08: the family user is split into usrl (the user library,
+    // no commands) and usrm (user management, every command of user's); its
+    // one release as an alias is over
+    ("user", "usrm"),
 ];
 
 /// FAMILIES RENAMED WITH AN ALIAS for one release: `aoex <old> …` runs as
@@ -386,9 +390,6 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
     ("idnt", "idpr"),
     ("iris", "idra"),
-    // user 2026-12-08: the family user is split — usrl, the user library (no
-    // commands), and usrm, user management (every command of user's)
-    ("user", "usrm"),
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -413,6 +414,9 @@ mod renamed_tests {
         assert!(m.contains("renamed to sdlc") && m.contains("`aoex sdlc gate list --output json`"), "{m}");
         assert!(renamed_family(&["sdlc", "gate", "list"]).is_none());
         assert!(renamed_family(&[]).is_none());
+        let u = renamed_family(&["user", "list", "local-accounts"]).unwrap(); // the split family
+        assert!(u.contains("renamed to usrm") && u.contains("`aoex usrm list local-accounts`"), "{u}");
+        assert!(aliased_family(&["user", "list", "local-accounts"]).is_none(), "user is no alias any more");
     }
 
     /// No table may send a live name anywhere (a loop, or a refusal of the
