@@ -2311,6 +2311,8 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
     }
     outln!(out, "{name} — {}a suite: the commands of its members, by task", if title.is_empty() { String::new() } else { format!("{title}, ") });
     out.push('\n');
+    outln!(out, "Usage: aoex {name} [MEMBER] <COMMAND> [OPTIONS]");
+    out.push('\n');
     outln!(out, "members:");
     for m in all {
         let st = state(&m.family);
