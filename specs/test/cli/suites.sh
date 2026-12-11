@@ -51,7 +51,7 @@ test "$(jq -r '.members[] | select(.family == "moni") | .installed' "$tmp/mobs.j
 # "the commands of a suite must be grouped according the grouping in commands
 # by tasks"): the text's headings are the JSON's group titles, one after the
 # other — the listing every window of the suite's GUI is made from
-tasks() { grep -E '^[A-Z][^:]*: ' "$1" | grep -v '^Other' | sed 's/: .*//' | paste -sd, -; }
+tasks() { grep -E '^[A-Z][^:]*: ' "$1" | grep -v -e '^Other' -e '^Usage: ' | sed 's/: .*//' | paste -sd, -; }
 test "$(tasks "$tmp/mobs.txt")" = "$(jq -r '.groups | map(.title) | join(",")' "$tmp/mobs.json")"
 test "$(tasks "$tmp/mobs.txt")" = "Watch,Investigate,Alert,Report,Configure"
 # a member's declared objects go with it (its commands window's rows, in the suite's windows too)
