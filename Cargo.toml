@@ -17,4 +17,4 @@ authors      = ["AOmation GmbH <info@aomation.de>"]
 readme       = "README.md"
 
 [workspace.dependencies]
-base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.54" }
+base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.55" }
