@@ -704,11 +704,17 @@ fn a_family_not_installed_is_installed_on_demand_and_the_call_goes_on() {
 fn the_install_gate_refuses_before_the_engine_runs() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
-    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"install admit --quiet\" ] && echo \"refused $4\" >&2 && exit 3\nexit 9\n");
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"check admission --quiet\" ] && echo \"refused $4\" >&2 && exit 3\nexit 9\n");
     let a = run_estate(&["install", "prot"], &plugins, &home);
     assert_eq!(a.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&a.stderr).contains("refused prot"));
     assert!(a.stdout.is_empty(), "the engine is not called");
+    // an install module from before the gate was `check admission` answers by its earlier name
+    write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"install admit --quiet\" ] && echo \"refused earlier $4\" >&2 && exit 3\nexit 2\n");
+    let b = run_estate(&["install", "prot"], &plugins, &home);
+    assert_eq!(b.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&b.stderr).contains("refused earlier prot"));
+    assert!(b.stdout.is_empty(), "the engine is not called");
 }
 
 #[test]

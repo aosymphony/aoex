@@ -486,7 +486,15 @@ fn admit(families: &[String]) -> u8 {
         eprintln!("aoex install: the install gate (aoex-{INSTALL_OWNER}) is not installed — the platform family is incomplete: `scripts/aoex.sh update ao` (its closure brings {INSTALL_OWNER})");
         return EXIT_REFUSED;
     };
-    match child::status(Command::new(&m.path).args(["install", "admit", "--quiet"]).args(families)) {
+    // `check admission`: 0 admitted, 3 refused. Any other answer is asked again
+    // by the command's earlier name — an install module installed before it
+    // had this one knows only that
+    let ask = |words: [&str; 2]| child::status(Command::new(&m.path).args(words).arg("--quiet").args(families));
+    let said = match ask(["check", "admission"]) {
+        Ok(s) if !matches!(s.code(), Some(0 | 3)) => ask(["install", "admit"]),
+        r => r,
+    };
+    match said {
         Ok(s) => s.code().unwrap_or(1) as u8,
         Err(e) => {
             eprintln!("aoex install: failed to exec {}: {e}", m.path.display());
@@ -535,7 +543,7 @@ const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify", "reb
 
 /// The estate verbs a family may also be named before: no family binary has
 /// an `install` or `uninstall` of its own but the install module's owner
-/// (`aoex sdlc install admit|on-demand`). `update` and `verify` stay the
+/// (`aoex sdlc install on-demand|licence`). `update` and `verify` stay the
 /// families' own verbs (prot verify, vvft update …).
 const FAMILY_FORM_VERBS: &[&str] = &["install", "uninstall"];
 
@@ -570,7 +578,7 @@ mod family_estate_form_tests {
         assert_eq!(ok(&["pkmg", "install"]), ["install", "pkmg"]);
         assert_eq!(ok(&["vvft", "install", "--dry-run", "host", "bench"]), ["install", "vvft", "--dry-run", "host", "bench"]);
         // not the form: the install module's own verbs, the families' update/verify, aoex's words
-        assert!(family_estate_form(&["sdlc", "install", "admit", "prot"]).is_none());
+        assert!(family_estate_form(&["sdlc", "install", "on-demand", "prot"]).is_none());
         assert!(family_estate_form(&["prot", "verify", "x"]).is_none());
         assert!(family_estate_form(&["vvft", "update", "vm"]).is_none());
         assert!(family_estate_form(&["install", "install"]).is_none());
@@ -1595,7 +1603,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex verify <family> [category…]        (estate: the sdlc card `verify`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
     println!("    aoex families available [--class C] [--purpose W]   (what can be installed, by class and purpose; installed; closure <f>)");
-    println!("    aoex licence show|verify [<file>]|install <file>|keys   (the edition's licence)");
+    println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate|--dry-run|--yes, --rules, --status; a --yes run is recorded)");
     println!("    aoex --version");
