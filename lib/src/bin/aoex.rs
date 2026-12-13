@@ -387,6 +387,8 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
 /// 2026-12-05: "keeps working as an alias for one release").
 const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("obss", "mobs"),
+    // the suite idau is uars, the users and rights suite (user 2026-12-13)
+    ("idau", "uars"),
     // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
     ("idnt", "idpr"),
     ("iris", "idra"),
@@ -432,6 +434,8 @@ mod renamed_tests {
     fn an_aliased_name_runs_as_the_new_one() {
         assert_eq!(aliased_family(&["obss", "check"]), Some("mobs"));
         assert_eq!(aliased_family(&["mobs", "check"]), None);
+        assert_eq!(aliased_family(&["idau", "list", "accounts"]), Some("uars"));
+        assert_eq!(aliased_family(&["uars"]), None);
         assert_eq!(aliased_family(&["idnt", "show", "config"]), Some("idpr"));
         assert_eq!(aliased_family(&["iris", "show", "baseline"]), Some("idra"));
         for (old, new) in ALIASED_FAMILIES {
