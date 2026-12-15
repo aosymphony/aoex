@@ -875,3 +875,45 @@ fn make_executable(path: impl AsRef<std::path::Path>) {
     assert!(st.success(), "install {} failed", path.display());
     std::fs::rename(&fresh, path).unwrap();
 }
+
+/// THE LAYERS OF AN ENVIRONMENT SETTING: a family's own value reaches its
+/// command, a nested command of another family gets ITS value, a variable
+/// given to the call wins, and without a value over the host's line nothing
+/// is set.
+#[test]
+fn a_family_gets_its_own_value_of_an_environment_setting() {
+    let t = TempDir::new().unwrap();
+    let (home, data, bin) = (t.path().join("home"), t.path().join("data"), t.path().join("bin"));
+    let put = |p: PathBuf, s: &str| {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, s).unwrap();
+    };
+    put(home.join("config/ao.env"), "AO_DEMO_RUNS_LIMIT=4\n");
+    put(
+        home.join("demo/specs/configs/settings.yaml"),
+        "family: demo\nsettings:\n  - { key: demo.runs.limit, group: resources, scope: estate, store: ao-env, label: l, type: int, default: 1, help: h }\n  - { key: demo.runs.start, group: runs, scope: estate, store: env-file, file: config/demo.env, label: l, type: string, default: '00:00', help: h }\n",
+    );
+    put(home.join("ao/specs/deploy/family-deps.yaml"), "families:\n- { family: prot, class: product, require-all: [ao, pkmg, prot] }\n- { family: pkmg, class: substrate, require-all: [ao, pkmg] }\n");
+    fs::create_dir_all(&bin).unwrap();
+    let say = "echo \"$0 ${AO_DEMO_RUNS_LIMIT:-none} ${AO_DEMO_RUNS_START:-none} mark=${AO_CFGS_LAYERED:+yes}\" | sed 's,.*/aoex-,,'";
+    fs::write(bin.join("aoex-pkmg"), format!("#!/bin/sh\n{say}\n")).unwrap();
+    fs::write(bin.join("aoex-prot"), format!("#!/bin/sh\n{say}\n[ -z \"$1\" ] || {} pkmg\n", aoex_bin().display())).unwrap();
+    make_executable(&bin.join("aoex-pkmg"));
+    make_executable(&bin.join("aoex-prot"));
+    let call = |args: &[&str], env: &[(&str, &str)]| {
+        let mut c = Command::new(aoex_bin());
+        c.args(args).env_clear().env("AO_HOME", &home).env("AO_DATA", &data).env("AO_PLUGIN_DIR", &bin).env("PATH", "/usr/bin:/bin").env("AO_ON_DEMAND_ACTIVE", "test").env("USER", "anna").envs(env.iter().copied());
+        let o = c.output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).lines().map(str::to_string).collect::<Vec<_>>()
+    };
+    assert_eq!(call(&["prot", "x"], &[]), ["prot 4 none mark=", "pkmg 4 none mark="], "no layer: the host's line alone");
+    put(data.join("prot/cfgs/env.json"), r#"{"values": {"demo.runs.limit": 9, "demo.runs.start": "06:00"}}"#);
+    assert_eq!(call(&["prot", "x"], &[]), ["prot 9 06:00 mark=yes", "pkmg 4 none mark="], "prot's values are not handed down to pkmg");
+    assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkmg 9 06:00 mark=yes"], "in a run of prot they are pkmg's");
+    put(data.join("pkmg/cfgs/env.json"), r#"{"values": {"demo.runs.limit": 2}}"#);
+    assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkmg 2 06:00 mark=yes"]);
+    assert_eq!(call(&["pkmg"], &[("AO_DEMO_RUNS_LIMIT", "7")]), ["pkmg 7 none mark="], "given to the call");
+    put(data.join("ao/cfgs/layer.json"), r#"{"values": {}, "forced": ["demo.runs.limit"]}"#);
+    assert_eq!(call(&["pkmg"], &[]), ["pkmg 4 none mark="], "forced: the host's value");
+}

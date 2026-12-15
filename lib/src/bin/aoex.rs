@@ -29,6 +29,7 @@ fn main() -> ExitCode {
     // hand keeps the two modes cleanly separated.
     let argv: Vec<String> = std::env::args().collect();
     let elapsed_start = Instant::now();
+    drop_layered();
     load_estate_config();
     load_session();
 
@@ -79,6 +80,50 @@ fn load_estate_config() {
             std::env::set_var(k, v);
         }
     }
+}
+
+/// WHAT A DISPATCHER ABOVE THIS ONE SET FROM THE LAYERS of the environment
+/// settings was for ITS family (`cfgs_lib::envlayers`): taken out before
+/// the estate's configuration is read, so this call's family gets its own.
+/// A variable changed since is the caller's and stays.
+fn drop_layered() {
+    let env = |k: &str| std::env::var(k).ok();
+    for k in cfgs_lib::envlayers::inherited(&env) {
+        std::env::remove_var(k);
+    }
+    std::env::remove_var(cfgs_lib::envlayers::MARK);
+}
+
+/// THE ENVIRONMENT SETTINGS A FAMILY'S COMMAND GETS over the host's lines:
+/// the family's own value, the running product's, the account's — and the
+/// mark naming them. Nothing where no layer holds a value.
+fn layered_env(family: &str) -> Vec<(String, String)> {
+    let env = |k: &str| std::env::var(k).ok();
+    let (Some(home), Some(data)) = (fndn_prim::place::home_given(&env), env("AO_DATA").filter(|d| !d.trim().is_empty())) else {
+        return Vec::new();
+    };
+    let data = std::path::PathBuf::from(data);
+    let caller = cfgs_lib::layers::run_caller();
+    let set = cfgs_lib::envlayers::project(&home, &data, family, caller.as_deref(), &|| account(&home, &data), &env);
+    if set.is_empty() {
+        return Vec::new();
+    }
+    let mark = serde_json::to_string(&set).unwrap_or_default();
+    set.into_iter().chain([(cfgs_lib::envlayers::MARK.to_string(), mark)]).collect()
+}
+
+/// The account of this call: the session's, or the operating-system user on
+/// an estate without accounts.
+fn account(home: &std::path::Path, data: &std::path::Path) -> Option<String> {
+    let users = usrl_lib::users_file_in(data);
+    if users.is_file() {
+        let roles = std::env::var("AO_ROLES_FILE").ok().filter(|v| !v.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| home.join("config").join("roles.yaml"));
+        let auth = usrl_lib::Auth::with_paths(users, roles);
+        if auth.enrolled() {
+            return usrl_lib::current_session().and_then(|t| auth.session(&t)).map(|i| i.user);
+        }
+    }
+    Some(cfgs_lib::stores::local_user())
 }
 
 /// IS A KEY OF `config/ao.env` SET FOR THE PLUGINS: an `AO_` key — not one
@@ -339,6 +384,7 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let status = child::status(
         Command::new(&resolved.path)
             .args(&asked)
+            .envs(layered_env(plugin_name))
             .stdin(Stdio::inherit())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit()),
