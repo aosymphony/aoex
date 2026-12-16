@@ -624,6 +624,17 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         }
     };
     let known = known_families(&ao.repos);
+    if args.contains(&"--purge") {
+        let (purge, approval) = match purge_call(verb, args, &known) {
+            Ok(p) => p,
+            Err(m) => {
+                eprintln!("aoex {verb}: {m}");
+                return EXIT_USAGE;
+            }
+        };
+        let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
+        return purge_families(&dependency_order(&purge.families, &deps, true), purge.dry_run, approval.as_deref());
+    }
     let sel = match select_families(verb, args, &known) {
         Ok(s) => s,
         Err(m) => {
@@ -719,6 +730,73 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     first_code
+}
+
+/// `aoex uninstall <family>… --purge [--dry-run true|false]`: the families
+/// and the dry run, which is true unless `--dry-run false` is said. It takes
+/// whole families, named one by one: no category, no `--all`. `--approval
+/// <id>` is handed on to the command that asks for it, `aoex ao purge family`;
+/// an approval is of one command, so of one family.
+fn purge_call(verb: &str, args: &[&str], known: &[String]) -> Result<(Selection, Option<String>), String> {
+    if verb != "uninstall" {
+        return Err("--purge is an option of uninstall".into());
+    }
+    if args.contains(&"--all") {
+        return Err("--purge deletes a family's data for good: name the families, --all is not taken".into());
+    }
+    let said = args.iter().any(|a| *a == "--dry-run" || a.starts_with("--dry-run="));
+    let mut approval = None;
+    let mut rest: Vec<&str> = Vec::new();
+    let mut words = args.iter().copied();
+    while let Some(a) = words.next() {
+        match a {
+            "--purge" => {}
+            "--approval" => approval = Some(words.next().ok_or("--approval needs the approval's id")?.to_string()),
+            _ => match a.strip_prefix("--approval=") {
+                Some(id) => approval = Some(id.to_string()),
+                None => rest.push(a),
+            },
+        }
+    }
+    let mut sel = select_families(verb, &rest, known)?;
+    if sel.category == ["host"] {
+        sel.category.clear();
+    }
+    if !sel.category.is_empty() || sel.keep_going {
+        return Err(format!("--purge takes families and --dry-run only, not `{}`", if sel.keep_going { "--keep-going".into() } else { sel.category.join(" ") }));
+    }
+    if approval.is_some() && sel.families.len() > 1 {
+        return Err("an approval is of one command: purge the families one by one".into());
+    }
+    sel.dry_run = sel.dry_run || !said;
+    Ok((sel, approval))
+}
+
+/// Each family by `aoex ao purge family`, which uninstalls it, deletes what
+/// it leaves behind and asks for the second pair of eyes on a production
+/// estate; the first that fails ends the call.
+fn purge_families(families: &[String], dry_run: bool, approval: Option<&str>) -> u8 {
+    let Some(ao) = resolve(&Env::from_process(), "ao") else {
+        eprintln!("aoex uninstall: --purge needs aoex-ao, which is not installed");
+        return EXIT_PLUGIN_NOT_FOUND;
+    };
+    for f in families {
+        let said = if dry_run { "true" } else { "false" };
+        let mut call = Command::new(&ao.path);
+        call.args(["purge", "family", "--family", f, "--dry-run", said]);
+        if let Some(id) = approval {
+            call.args(["--approval", id]);
+        }
+        match child::status(&mut call) {
+            Ok(s) if s.success() => {}
+            Ok(s) => return s.code().unwrap_or(1) as u8,
+            Err(e) => {
+                eprintln!("aoex uninstall: failed to exec {}: {e}", ao.path.display());
+                return 1;
+            }
+        }
+    }
+    0
 }
 
 /// What an estate call names: its families, the category (with any driver
@@ -986,6 +1064,10 @@ fn print_estate_help(verb: &str) {
     println!("  --all takes every installable family. Each family still brings its own");
     println!("  closure (the driver's --install-deps, default true).");
     println!();
+    if verb == "uninstall" {
+        println!("  --purge: also the family's data, configuration and account. It names what it would");
+        println!("  delete; --dry-run false deletes it for good (four eyes on a production estate).");
+    }
     if FAMILY_FORM_VERBS.contains(&verb) {
         println!("  `aoex <family> {verb} [category…]` is the same call (`aoex bnch {verb} host bench` = `aoex {verb} bnch host bench`).");
     }
@@ -994,7 +1076,7 @@ fn print_estate_help(verb: &str) {
 
 #[cfg(test)]
 mod estate_tests {
-    use super::{dependency_order, estate_engine_args, parse_families, parse_require_all, select_families, ESTATE_VERBS, INSTALL_WORDS};
+    use super::{dependency_order, estate_engine_args, parse_families, parse_require_all, purge_call, select_families, ESTATE_VERBS, INSTALL_WORDS};
 
     fn v(x: &[&str]) -> Vec<String> {
         x.iter().map(|s| s.to_string()).collect()
@@ -1019,6 +1101,23 @@ mod estate_tests {
         assert!(s.dry_run && s.families == v(&["prot"]));
         let s = select_families("update", &["--dry-run=false", "prot"], &known).unwrap();
         assert!(!s.dry_run);
+    }
+
+    #[test]
+    fn a_purge_is_a_dry_run_unless_told_and_names_its_families() {
+        let known = v(&["pkmg", "prot"]);
+        for args in [&["prot", "--purge"][..], &["--purge", "prot"], &["prot", "host", "--purge"], &["--dry-run", "prot", "--purge"]] {
+            let (s, _) = purge_call("uninstall", args, &known).unwrap();
+            assert_eq!((s.families, s.dry_run), (v(&["prot"]), true), "{args:?}");
+        }
+        for args in [&["prot", "--purge", "--dry-run", "false"][..], &["pkmg", "prot", "--dry-run=false", "--purge"]] {
+            assert!(!purge_call("uninstall", args, &known).unwrap().0.dry_run, "{args:?}");
+        }
+        assert_eq!(purge_call("uninstall", &["prot", "--purge", "--dry-run", "false", "--approval", "ap-1"], &known).unwrap().1.as_deref(), Some("ap-1"));
+        assert!(purge_call("uninstall", &["prot", "pkmg", "--purge", "--approval", "ap-1"], &known).is_err());
+        for (verb, args) in [("update", &["prot", "--purge"][..]), ("uninstall", &["--all", "--purge"]), ("uninstall", &["prot", "bin", "--purge"]), ("uninstall", &["prot", "--keep-going", "--purge"]), ("uninstall", &["ao", "--purge"])] {
+            assert!(purge_call(verb, args, &known).is_err(), "{verb} {args:?}");
+        }
     }
 
     #[test]
