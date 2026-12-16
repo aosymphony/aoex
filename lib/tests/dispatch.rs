@@ -917,3 +917,31 @@ fn a_family_gets_its_own_value_of_an_environment_setting() {
     put(data.join("ao/cfgs/layer.json"), r#"{"values": {}, "forced": ["demo.runs.limit"]}"#);
     assert_eq!(call(&["pkmg"], &[]), ["pkmg 4 none mark="], "forced: the host's value");
 }
+
+/// A command two members have is named with its member — unless the suite has
+/// a command level of that name itself: then the suite answers, its help too.
+#[test]
+fn a_suites_own_command_level_goes_before_its_members() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    fs::write(
+        home.join("ao/REPOS.toml"),
+        "[repo.ao-vift]\noffering = \"suite\"\n[repo.ao-vvft]\noffering = \"product\"\nsuite = \"vift\"\n[repo.ao-vcft]\noffering = \"product\"\nsuite = \"vift\"\n",
+    )
+    .unwrap();
+    let member = "commands:\n  check: {about: the self-test}\n  watch: {about: watch}\n";
+    for (fam, spec) in [("vift", "commands:\n  check:\n    commands:\n      placement: {about: the rules}\n"), ("vvft", member), ("vcft", member)] {
+        let dir = home.join(fam).join("specs/run/cli");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("cli.yaml"), spec).unwrap();
+        write_plugin(&plugins.join(format!("aoex-{fam}")), fam, 0);
+    }
+    for args in [&["vift", "check", "--help"][..], &["vift", "check"][..]] {
+        let o = run_estate(args, &plugins, &home);
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(String::from_utf8_lossy(&o.stdout).contains("vift"), "{args:?}: the suite answers");
+    }
+    let o = run_estate(&["vift", "watch"], &plugins, &home);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("a command of vvft and vcft"), "{}", String::from_utf8_lossy(&o.stderr));
+}

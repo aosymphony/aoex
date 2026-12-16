@@ -2341,6 +2341,12 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
         many => {
             let n = many[0].1;
             let cmd = words[..n].join(" ");
+            // the suite's own command first, a level of its own too (`aoex
+            // vift check`, which has subcommands and runs alone)
+            let level = format!("{cmd} ");
+            if here.iter().any(|m| m.role == "own" && cmds(&m.family).is_some_and(|c| c.iter().any(|c| c.starts_with(&level)))) {
+                return Ok(None);
+            }
             eprintln!(
                 "aoex {name} {cmd}: a command of {} — name the member: {}",
                 many.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>().join(" and "),
