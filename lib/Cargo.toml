@@ -25,6 +25,9 @@ path = "src/bin/aoex.rs"
 # registry (REPOS.toml, family-deps.yaml) as the shared schemas
 fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.62", features = ["fleet"] }
 base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.62" }
+# THE LAYERS OF AN ENVIRONMENT SETTING: the value a family, the running
+# product or the account has over the host's line (`cfgs_lib::envlayers`)
+cfgs-lib = { git = "https://github.com/aosymphony/cfgs.git", tag = "v1.1.62" }
 serde_json = "1"
 # `--ask`: the family's command line read from its gen-specs-cli (src/bin/aoex/ask.rs)
 serde_yaml = "0.9"
