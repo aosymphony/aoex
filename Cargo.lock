@@ -81,6 +81,7 @@ name = "aoex"
 version = "1.0.0"
 dependencies = [
  "base-cli-common",
+ "cfgs-lib",
  "command-spec",
  "fndn-prim",
  "libc",
@@ -168,6 +169,17 @@ name = "cfg-if"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
+
+[[package]]
+name = "cfgs-lib"
+version = "1.0.0"
+source = "git+https://github.com/aosymphony/cfgs.git?tag=v1.1.65#6936454e16441e7395caa53e2b76f0bba2dcf113"
+dependencies = [
+ "fndn-prim",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+]
 
 [[package]]
 name = "chrono"
