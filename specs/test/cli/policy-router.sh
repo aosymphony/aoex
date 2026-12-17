@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # kinds: integration
-# tests: set policy, get policy
-# The router's own commands `set policy` and `get policy` — the same code in
-# every family — through the dispatcher against three real families (moni,
-# prot, sens): a dry run stores nothing; a set writes version 1, a second set
+# tests: set policy, get policy, delete policy
+# The router's own commands `set policy`, `get policy` and `delete policy` —
+# the same code in every family — through the dispatcher against three real
+# families (moni, prot, sens): a dry run stores nothing; a set writes version 1, a second set
 # version 2; get shows the newest by name, a kept version by name@version, one
 # command's policies and the JSON form, in both syntax orders; a flag that is
 # no parameter of the command, an unknown name and an unknown version are
-# refused; a command takes the stored values with --policy. Skips when a
-# family's binary is not built.
+# refused; a command takes the stored values with --policy; a dry run of
+# delete deletes nothing, a delete takes the current file (get no longer
+# finds it), its versions stay. Skips when a family's binary is not built.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 tmp="${CASE_TMP:-$(mktemp -d)}"
@@ -85,3 +86,23 @@ grep -q '^0 open' "$tmp/moni.run"
 # a family's policies are its own
 aoex sens get policy --json > "$tmp/sens.all"
 test "$(jq -r '[.policies[].command] | join(",")' "$tmp/sens.all")" = list
+
+# delete_round <family> <command>: the dry run deletes nothing; the delete
+# takes the current file (get no longer finds the name), its versions stay
+delete_round() {
+    local fam="$1" cmd="$2" o="$tmp/$1" rc
+    local dir="$AO_DATA/$fam/policies/${cmd// /.}"
+    aoex "$fam" delete policy --name central --command "$cmd" --dry-run true > "$o.deldry"
+    grep -q "^DRY RUN — $cmd policy central (version 2) would be deleted, restorable for [0-9]* days; nothing changed" "$o.deldry"
+    test -f "$dir/central.yaml"
+    aoex "$fam" delete policy --name central --command "$cmd" > "$o.del"
+    grep -q "^$cmd policy central deleted (version 2; its versions stay) — restorable until " "$o.del"
+    test ! -e "$dir/central.yaml"
+    test -f "$dir/versions/central.2.yaml"
+    rc=0; aoex "$fam" get policy --name central > "$o.gone" 2>&1 || rc=$?
+    test "$rc" != 0
+}
+
+delete_round moni "list problems"
+delete_round prot "housekeeping plan"
+delete_round sens list
