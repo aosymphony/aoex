@@ -35,17 +35,17 @@ install moni; install ntfr
 aoex mobs > "$tmp/mobs.txt"
 grep -q '^mobs — Monitoring and Observability, a suite' "$tmp/mobs.txt"
 grep -qE '^  moni +product +installed ' "$tmp/mobs.txt"
-grep -qE '^  obsv +product +not installed .*install: `aoex install obsv`' "$tmp/mobs.txt"
+grep -qE '^  obsv +product +not installed .*install: `aoex install --family obsv`' "$tmp/mobs.txt"
 grep -qE '^  prbl +substrate +installed .*no commands of its own' "$tmp/mobs.txt"
 for t in 'Watch: ' 'Investigate: ' 'Alert: ' 'Report: ' 'Configure: '; do grep -q "^$t" "$tmp/mobs.txt"; done
 grep -qE '^  moni +.*check run' "$tmp/mobs.txt"
-grep -q '^  obsv   (not installed — `aoex install obsv`)' "$tmp/mobs.txt"
+grep -q '^  obsv   (not installed — `aoex install --family obsv`)' "$tmp/mobs.txt"
 ! grep -q '^Other' "$tmp/mobs.txt" || { echo "a command in no group"; exit 1; }
 # help and the JSON form are the same listing
 aoex mobs help | cmp - "$tmp/mobs.txt"
 aoex mobs --output json > "$tmp/mobs.json"
 test "$(jq -r '.groups | map(.name) | join(",")' "$tmp/mobs.json")" = "watch,investigate,alert,report,configure"
-test "$(jq -r '.members[] | select(.family == "obsv") | .install' "$tmp/mobs.json")" = "aoex install obsv"
+test "$(jq -r '.members[] | select(.family == "obsv") | .install' "$tmp/mobs.json")" = "aoex install --family obsv"
 test "$(jq -r '.members[] | select(.family == "moni") | .installed' "$tmp/mobs.json")" = true
 # THE TASKS ARE THE CATALOGUE'S, IN ITS ORDER, IN BOTH FORMS (user 2026-12-06:
 # "the commands of a suite must be grouped according the grouping in commands
@@ -73,7 +73,7 @@ grep -q 'a command of moni and ntfr — name the member: `aoex mobs moni get pol
 # a command of the member not installed: named, with its install command
 rc=0; aoex mobs read metric > "$tmp/missing.txt" 2>&1 || rc=$?
 test "$rc" = 2
-grep -q 'aoex mobs read metric: a command of obsv, not installed here — `aoex install obsv`' "$tmp/missing.txt"
+grep -q 'aoex mobs read metric: a command of obsv, not installed here — `aoex install --family obsv`' "$tmp/missing.txt"
 # installed now: the short form reaches it
 install obsv
 test "$(aoex mobs read metric --name x)" = "obsv: read metric --name x"
@@ -102,7 +102,7 @@ grep -qE '^  obsv +.*read metric' "$tmp/obss2.txt"
 install vift; install vvft
 aoex vift > "$tmp/vift.txt"
 grep -qE '^  vift +own +installed ' "$tmp/vift.txt"
-grep -qE '^  vcft +product +not installed .*`aoex install vcft`' "$tmp/vift.txt"
+grep -qE '^  vcft +product +not installed .*`aoex install --family vcft`' "$tmp/vift.txt"
 grep -q '^Hosts and capacity: ' "$tmp/vift.txt"
 grep -qE '^  vift +.*capacity' "$tmp/vift.txt"
 grep -qE '^  vvft +.*start vm' "$tmp/vift.txt"
@@ -119,7 +119,7 @@ test "$(aoex vift vvft list hosts)" = "vvft: list hosts"
 test "$(aoex vift vm start x)" = "vvft: vm start x"
 rc=0; aoex vift start container x > "$tmp/vc.txt" 2>&1 || rc=$?
 test "$rc" = 2
-grep -q 'a command of vcft, not installed here — `aoex install vcft`' "$tmp/vc.txt"
+grep -q 'a command of vcft, not installed here — `aoex install --family vcft`' "$tmp/vc.txt"
 install vcft
 test "$(aoex vift start container x)" = "vcft: start container x"
 # a member removed again: listed, nothing breaks

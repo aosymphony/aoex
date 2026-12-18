@@ -10,7 +10,7 @@ aoex gen\-specs\-cli \-\-package <family>
 aoex gen\-man \-\-package <family> [\-\-out <dir>]
 aoex keygen \-\-package <family> [args]
 aoex <family> prvd [args...]
-aoex install|uninstall|update|verify <family>... | --all [category...]
+aoex install|uninstall|update|verify|rebuild|build \-\-family <family>... | \-\-all true [\-\-category <category>]
 aoex \-\-version
 .fi
 .SH DESCRIPTION
@@ -25,7 +25,7 @@ command as `aoex prvd <family> ...` \(em the family's
 providers \(em and a family named like a prvd verb is refused.
 The ESTATE verbs install, uninstall, update and verify run the
 sdlc family's card of that name through the workflow engine with
-FAMILY=<family>; `aoex install ao` is refused \(em the platform
+FAMILY=<family>; `aoex install \-\-family ao` is refused \(em the platform
 family is installed from its checkout: `scripts/aoex.sh install ao`.
 .SH ASK
 \-\-ask (before the family) asks at the terminal for each must

@@ -1,0 +1,16 @@
+# specs/run/cli/former.yaml — the former forms of the dispatcher's own commands (accepted with a warning until `until`, then refused).
+family: aoex
+until: v1.1.69
+commands: []
+flags: []
+positionals:       # the family and the category as positional words: aoex install prot host all -> aoex install --family prot --category host --component all
+  - {command: install, flags: [--family, --category, --component], repeat: true}
+  - {command: uninstall, flags: [--family, --category, --component], repeat: true}
+  - {command: update, flags: [--family, --category, --component], repeat: true}
+  - {command: verify, flags: [--family, --category, --component], repeat: true}
+  - {command: rebuild, flags: [--family, --category, --component], repeat: true}
+  - {command: build, flags: [--family, --category, --component], repeat: true}
+by-hand:           # old forms the table cannot express, kept in the dispatcher's code for this release (free text, one line each)
+  - "install|uninstall|update|verify|rebuild|build <family> <family>… [category [component…]] = … --family <family> --family <family>… [--category <category>] [--component <component>]… — every leading word that names a family of the registry is one, the next word is the category, the rest its components; the table reads the second word as the category (lib/src/bin/aoex.rs select_families, former_lines)"
+  - "<family> install|uninstall|update|verify|rebuild|build [category [component…]] = <family> … [--category <category>] [--component <component>]… — the family form of the same commands (lib/src/bin/aoex.rs family_estate_form)"
+  - "the switches of these commands without their value (--all, --keep-going, --dry-run, --purge) and of translate (--estimate, --dry-run, --yes, --rules, --status, --review) = the switch with true — the dispatcher parses by hand, the warning and the refusal have the shared wording (lib/src/bin/aoex.rs former_lines, translate_driver_args)"

@@ -271,18 +271,19 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // THE ESTATE VERBS (user-ruled 2026-10-20: "no aoex install <family>;
     // for example aoex install prot; aoex install|uninstall|... ao is
     // invalid. aoex.sh install <family> (including ao) is valid"):
-    // `aoex install|uninstall|update|verify <family> [args…]` runs the ao
-    // family's card of that name with FAMILY=<family>, through the
-    // workflow engine — the card is the implementation.
+    // `aoex install|uninstall|update|verify|rebuild|build --family <family>
+    // [--category <category>]` runs the sdlc family's card of that name with
+    // FAMILY=<family>, through the workflow engine — the card is the
+    // implementation.
     if ESTATE_VERBS.contains(&args[0]) {
-        return estate_verb(args[0], &args[1..], elapsed, started);
+        return estate_verb(args[0], &args[1..], None, elapsed, started);
     }
-    // THE FAMILY FORM of install/uninstall: `aoex <family> install <category…>`
-    // is `aoex install <family> <category…>` (the docs' `aoex bnch install host
-    // bench` reached the family binary, which has no such verb)
+    // THE FAMILY FORM of the estate verbs: `aoex <family> install --category
+    // <category>` is `aoex install --family <family> --category <category>`
+    // (the family binary has no such verb)
     if let Some(a) = family_estate_form(args) {
         let a: Vec<&str> = a.iter().map(String::as_str).collect();
-        return estate_verb(a[0], &a[1..], elapsed, started);
+        return estate_verb(a[0], &a[1..], Some(args[0]), elapsed, started);
     }
 
     // THE INSTALL MODULE'S OWN WORDS (2026-10-31): `aoex families …` (what
@@ -597,7 +598,7 @@ const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify", "reb
 /// families' own verbs (prot verify, vvft update …).
 const FAMILY_FORM_VERBS: &[&str] = &["install", "uninstall"];
 
-/// `aoex <family> install|uninstall [args…]` → `[verb, family, args…]`;
+/// `aoex <family> install|uninstall [args…]` → `[verb, --family, family, args…]`;
 /// None when the call is not that form (the owner of installing, a flag or an
 /// aoex word first).
 fn family_estate_form(args: &[&str]) -> Option<Vec<String>> {
@@ -611,7 +612,7 @@ fn family_estate_form(args: &[&str]) -> Option<Vec<String>> {
     {
         return None;
     }
-    let mut out = vec![args[1].to_string(), first.to_string()];
+    let mut out = vec![args[1].to_string(), "--family".to_string(), first.to_string()];
     out.extend(args[2..].iter().map(|a| a.to_string()));
     Some(out)
 }
@@ -623,10 +624,11 @@ mod family_estate_form_tests {
     #[test]
     fn the_family_form_is_the_estate_verb() {
         let ok = |a: &[&str]| family_estate_form(a).unwrap();
-        assert_eq!(ok(&["bnch", "install", "host", "bench"]), ["install", "bnch", "host", "bench"]);
-        assert_eq!(ok(&["ao-prot", "uninstall", "host"]), ["uninstall", "ao-prot", "host"]);
-        assert_eq!(ok(&["pkmg", "install"]), ["install", "pkmg"]);
-        assert_eq!(ok(&["vvft", "install", "--dry-run", "host", "bench"]), ["install", "vvft", "--dry-run", "host", "bench"]);
+        assert_eq!(ok(&["bnch", "install", "--category", "host", "--component", "bench"]), ["install", "--family", "bnch", "--category", "host", "--component", "bench"]);
+        assert_eq!(ok(&["bnch", "install", "host", "bench"]), ["install", "--family", "bnch", "host", "bench"]);
+        assert_eq!(ok(&["ao-prot", "uninstall", "host"]), ["uninstall", "--family", "ao-prot", "host"]);
+        assert_eq!(ok(&["pkmg", "install"]), ["install", "--family", "pkmg"]);
+        assert_eq!(ok(&["vvft", "install", "--dry-run", "true", "host", "bench"]), ["install", "--family", "vvft", "--dry-run", "true", "host", "bench"]);
         // not the form: the install module's own verbs, the families' update/verify, aoex's words
         assert!(family_estate_form(&["sdlc", "install", "on-demand", "prot"]).is_none());
         assert!(family_estate_form(&["prot", "verify", "x"]).is_none());
@@ -638,27 +640,30 @@ mod family_estate_form_tests {
     }
 }
 
-/// `aoex <verb> <family>… [category…]` — the estate card `<verb>` of the ao
-/// family run by the workflow engine (`aoex wfen workflow run --file
-/// <card>`, recorded like every run) with FAMILY=<family> and the args as
-/// DEPLOY_CATEGORY (default `host`). The platform family itself is refused:
+/// `aoex <verb> --family <family> [--category <category>] [--component
+/// <component>]…` — the estate card `<verb>` of the sdlc family run by the
+/// workflow engine (`aoex wfen workflow run --file <card>`, recorded like
+/// every run) with FAMILY=<family> and the category, its components and the
+/// driver's options as DEPLOY_CATEGORY (default `host`). `family_form`: the
+/// family word of `aoex <family> <verb> …`, as typed. The former form
+/// `aoex <verb> <family>… [category…]` and the bare switches are taken with
+/// a warning until [`FORMER_UNTIL`] ([`former_notes`]). The platform family itself is refused:
 /// it is installed from its checkout (`scripts/aoex.sh <verb> ao`), and the
 /// dispatcher is part of it.
 ///
 /// SEVERAL FAMILIES IN ONE CALL (user 2026-10-25: "remove inst and add
 /// multi-family install to aoex install" — what `aoex inst` offered):
-/// every leading word that names a family of the fleet is a family, the
-/// rest is the category; `--all` takes every installable family. They run
+/// `--family` is repeated; `--all true` takes every installable family. They run
 /// one card each, in dependency order (family-deps.yaml `require-all`:
 /// what a family needs first — reversed for uninstall), and stop at the
-/// first failure unless `--keep-going`. Each family's own closure is still
+/// first failure unless `--keep-going true`. Each family's own closure is still
 /// the driver's (`--install-deps`, default true).
-fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8 {
+fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bool, started: Instant) -> u8 {
     let Some(&first) = args.first() else {
-        eprintln!("aoex {verb}: which family? — `aoex {verb} <family>… [category…]` (e.g. `aoex {verb} prot host`, `aoex {verb} pkmg prot`, `aoex {verb} --all`)");
+        eprintln!("aoex {verb}: which family? — `aoex {verb} --family <family> [--category <category>]` (e.g. `aoex {verb} --family prot --category host`, `aoex {verb} --family pkmg --family prot`, `aoex {verb} --all true`)");
         return EXIT_USAGE;
     };
-    if first == "-h" || first == "--help" || first == "help" {
+    if args.iter().any(|a| matches!(*a, "-h" | "--help")) || first == "help" {
         print_estate_help(verb);
         return 0;
     }
@@ -670,7 +675,14 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
         }
     };
     let known = known_families(&ao.repos);
-    if args.contains(&"--purge") {
+    // the call as it was typed, for the note on a former form
+    let typed = match family_form {
+        Some(f) => format!("aoex {f} {verb} {}", args.get(2..).unwrap_or_default().join(" ")),
+        None => format!("aoex {verb} {}", args.join(" ")),
+    };
+    let typed = typed.trim_end();
+    let as_of = former_as_of();
+    if purge_asked(args) {
         let (purge, approval) = match purge_call(verb, args, &known) {
             Ok(p) => p,
             Err(m) => {
@@ -678,16 +690,28 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
                 return EXIT_USAGE;
             }
         };
-        let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
-        return purge_families(&dependency_order(&purge.families, &deps, true), purge.dry_run, approval.as_deref());
+        if purge.purge {
+            if let Err(m) = former_notes(verb, typed, family_form, &purge, approval.as_deref(), &as_of) {
+                eprintln!("error: {m}");
+                return EXIT_USAGE;
+            }
+            let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
+            return purge_families(&dependency_order(&purge.families, &deps, true), purge.dry_run, approval.as_deref());
+        }
     }
-    let sel = match select_families(verb, args, &known) {
+    // `--purge false` is no purge: the call without it
+    let plain: Vec<&str> = if purge_asked(args) { without_purge(args) } else { args.to_vec() };
+    let sel = match select_families(verb, &plain, &known) {
         Ok(s) => s,
         Err(m) => {
             eprintln!("aoex {verb}: {m}");
             return EXIT_USAGE;
         }
     };
+    if let Err(m) = former_notes(verb, typed, family_form, &sel, None, &as_of) {
+        eprintln!("error: {m}");
+        return EXIT_USAGE;
+    }
     let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
     let families = dependency_order(&sel.families, &deps, verb == "uninstall");
     // THE INSTALL GATE (2026-10-31): an install goes ahead only for what the
@@ -778,25 +802,51 @@ fn estate_verb(verb: &str, args: &[&str], elapsed: bool, started: Instant) -> u8
     first_code
 }
 
-/// `aoex uninstall <family>… --purge [--dry-run true|false]`: the families
-/// and the dry run, which is true unless `--dry-run false` is said. It takes
-/// whole families, named one by one: no category, no `--all`. `--approval
-/// <id>` is handed on to the command that asks for it, `aoex ao purge family`;
-/// an approval is of one command, so of one family.
+/// Does the call say `--purge` (bare, with a value, or `--purge=…`)?
+fn purge_asked(args: &[&str]) -> bool {
+    args.iter().any(|a| *a == "--purge" || a.starts_with("--purge="))
+}
+
+/// The call without `--purge` and its value.
+fn without_purge<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut words = args.iter().copied().peekable();
+    while let Some(a) = words.next() {
+        if a == "--purge" {
+            if matches!(words.peek().copied(), Some("true" | "false")) {
+                words.next();
+            }
+        } else if !a.starts_with("--purge=") {
+            out.push(a);
+        }
+    }
+    out
+}
+
+/// `aoex uninstall --family <family>… --purge true [--dry-run true|false]`:
+/// the families and the dry run, which is true unless `--dry-run false` is
+/// said. It takes whole families, named one by one: no category, no `--all`.
+/// `--approval <id>` is handed on to the command that asks for it, `aoex ao
+/// purge family`; an approval is of one command, so of one family.
+/// `--purge false` is no purge (`purge` of the selection says which).
 fn purge_call(verb: &str, args: &[&str], known: &[String]) -> Result<(Selection, Option<String>), String> {
-    if verb != "uninstall" {
-        return Err("--purge is an option of uninstall".into());
-    }
-    if args.contains(&"--all") {
-        return Err("--purge deletes a family's data for good: name the families, --all is not taken".into());
-    }
     let said = args.iter().any(|a| *a == "--dry-run" || a.starts_with("--dry-run="));
     let mut approval = None;
+    let (mut purge, mut bare) = (false, false);
     let mut rest: Vec<&str> = Vec::new();
-    let mut words = args.iter().copied();
+    let mut words = args.iter().copied().peekable();
     while let Some(a) = words.next() {
         match a {
-            "--purge" => {}
+            "--purge" => match words.peek().copied() {
+                Some(v @ ("true" | "false")) => {
+                    purge = v == "true";
+                    words.next();
+                }
+                _ => (purge, bare) = (true, true),
+            },
+            "--purge=true" => purge = true,
+            "--purge=false" => purge = false,
+            _ if a.starts_with("--purge=") => return Err("--purge takes true or false".into()),
             "--approval" => approval = Some(words.next().ok_or("--approval needs the approval's id")?.to_string()),
             _ => match a.strip_prefix("--approval=") {
                 Some(id) => approval = Some(id.to_string()),
@@ -804,17 +854,31 @@ fn purge_call(verb: &str, args: &[&str], known: &[String]) -> Result<(Selection,
             },
         }
     }
-    let mut sel = select_families(verb, &rest, known)?;
-    if sel.category == ["host"] {
-        sel.category.clear();
+    if !purge {
+        return Ok((Selection::default(), None));
     }
+    if verb != "uninstall" {
+        return Err("--purge is an option of uninstall".into());
+    }
+    if rest.iter().any(|a| *a == "--all" || a.starts_with("--all=")) {
+        return Err("--purge deletes a family's data for good: name the families, --all is not taken".into());
+    }
+    let mut sel = select_families(verb, &rest, known)?;
+    sel.purge = true;
+    if bare {
+        sel.bare.push("--purge");
+    }
+    // the category named is the first word of the list
+    sel.cat = sel.cat.take().filter(|c| c != "host");
+    sel.category = sel.cat.iter().chain(&sel.components).chain(&sel.driver).cloned().collect();
     if !sel.category.is_empty() || sel.keep_going {
-        return Err(format!("--purge takes families and --dry-run only, not `{}`", if sel.keep_going { "--keep-going".into() } else { sel.category.join(" ") }));
+        return Err(format!("--purge true takes families and --dry-run only, not `{}`", if sel.keep_going { "--keep-going".into() } else { sel.category.join(" ") }));
     }
     if approval.is_some() && sel.families.len() > 1 {
         return Err("an approval is of one command: purge the families one by one".into());
     }
     sel.dry_run = sel.dry_run || !said;
+    sel.dry_said = Some(sel.dry_run).filter(|_| said);
     Ok((sel, approval))
 }
 
@@ -845,69 +909,265 @@ fn purge_families(families: &[String], dry_run: bool, approval: Option<&str>) ->
     0
 }
 
-/// What an estate call names: its families, the category (with any driver
-/// options), whether to go on after a failure.
-#[derive(Debug, PartialEq)]
+/// What an estate call names: its families, the category (with its
+/// components and any driver options), whether to go on after a failure —
+/// and how it was typed, for the note on a former form.
+#[derive(Debug, Default, PartialEq)]
 struct Selection {
     families: Vec<String>,
+    /// DEPLOY_CATEGORY's words: the category, its components, the driver's options
     category: Vec<String>,
     keep_going: bool,
-    /// `--dry-run`: the families in their order and each one's card
+    /// `--dry-run true`: the families in their order and each one's card
     /// previewed by the engine (`AO_DRY_RUN=1`) — nothing installed
     dry_run: bool,
+    /// `--all true`: every installable family
+    all: bool,
+    /// `--purge true` (uninstall)
+    purge: bool,
+    /// the category and its components, as named or as positional words
+    cat: Option<String>,
+    components: Vec<String>,
+    /// the driver's options, handed on as they are
+    driver: Vec<String>,
+    /// `--dry-run` as said (none: not said)
+    dry_said: Option<bool>,
+    /// A FORMER FORM was typed: a family or the category as a positional word
+    positional: bool,
+    /// … or a switch without its value
+    bare: Vec<&'static str>,
 }
 
-/// Leading words that name a known family (an `ao-` prefix is allowed) are
-/// families; `--all` takes them all; `--keep-going` anywhere before the
-/// category; the first other word starts the category. `ao` is refused (it
-/// installs from its checkout), an unknown first word too.
+/// THE WORDS OF AN ESTATE CALL. Today's form: `--family <family>` (repeated
+/// for more; an `ao-` prefix is allowed), `--category <category>`,
+/// `--component <component>` (repeated), `--all true`, `--keep-going true`,
+/// `--dry-run true|false`; the first word that is none of these starts the
+/// driver's options, which are handed on. The former form is still read:
+/// leading words that name a known family are families, a switch without a
+/// value is true, the first other word is the category and the words after
+/// it its components. `ao` is refused (it installs from its checkout), an
+/// unknown family too.
 fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Selection, String> {
-    let mut sel = Selection { families: Vec::new(), category: Vec::new(), keep_going: false, dry_run: false };
-    let mut all = false;
+    let mut sel = Selection::default();
+    let family = |sel: &mut Selection, word: &str, named: bool| -> Result<bool, String> {
+        let f = word.strip_prefix("ao-").unwrap_or(word);
+        if f == "ao" {
+            return Err(ao_refusal(verb));
+        }
+        if !known.iter().any(|k| k == f) {
+            return if named { Err(format!("`{word}` is not a family of this fleet; the families: {}", known.join(", "))) } else { Ok(false) };
+        }
+        if !sel.families.iter().any(|x| x == f) {
+            sel.families.push(f.to_string());
+        }
+        Ok(true)
+    };
+    // `--category "host bench"` is the category and a component
+    let category = |sel: &mut Selection, value: &str| -> Result<(), String> {
+        let mut words = value.split_whitespace();
+        let Some(first) = words.next() else { return Err("--category needs a category (host, docker, podman, k8s, helm, operator, systemd)".into()) };
+        if sel.cat.is_some() {
+            return Err("--category is said twice: one category, its components by --component".into());
+        }
+        sel.cat = Some(first.to_string());
+        sel.components.extend(words.map(str::to_string));
+        Ok(())
+    };
     let mut i = 0;
     while i < args.len() {
         let a = args[i];
-        match a {
-            "--all" => all = true,
-            "--keep-going" => sel.keep_going = true,
-            // THE DRY RUN (ao-ao docs/md/dry-run.md): `--dry-run`, `--dry-run
-            // true|false`, `--dry-run=…`
-            "--dry-run" | "--dry-run=true" => {
-                sel.dry_run = true;
-                if matches!(args.get(i + 1).copied(), Some("true" | "false")) {
-                    sel.dry_run = args[i + 1] == "true";
-                    i += 1;
+        let (flag, glued) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (a, None),
+        };
+        match flag {
+            "--all" | "--keep-going" | "--dry-run" => {
+                let name: &'static str = match flag {
+                    "--all" => "--all",
+                    "--keep-going" => "--keep-going",
+                    _ => "--dry-run",
+                };
+                let on = match (glued, args.get(i + 1).copied()) {
+                    (Some("true"), _) => true,
+                    (Some("false"), _) => false,
+                    (Some(_), _) => return Err(format!("{name} takes true or false")),
+                    (None, Some(v @ ("true" | "false"))) => {
+                        i += 1;
+                        v == "true"
+                    }
+                    // the switch without its value: a former form
+                    (None, _) => {
+                        sel.bare.push(name);
+                        true
+                    }
+                };
+                match name {
+                    "--all" => sel.all = on,
+                    "--keep-going" => sel.keep_going = on,
+                    _ => (sel.dry_run, sel.dry_said) = (on, Some(on)),
                 }
             }
-            "--dry-run=false" => sel.dry_run = false,
-            _ => {
-                let f = a.strip_prefix("ao-").unwrap_or(a);
-                if f == "ao" {
-                    return Err(ao_refusal(verb));
-                }
-                if known.iter().any(|k| k == f) {
-                    if !sel.families.iter().any(|x| x == f) {
-                        sel.families.push(f.to_string());
+            "--family" | "--category" | "--component" => {
+                let value = match glued {
+                    Some(v) => v,
+                    None => {
+                        i += 1;
+                        args.get(i).copied().filter(|v| !v.starts_with("--")).ok_or_else(|| format!("{flag} needs a value"))?
                     }
-                } else {
+                };
+                match flag {
+                    "--family" => {
+                        family(&mut sel, value, true)?;
+                    }
+                    "--category" => category(&mut sel, value)?,
+                    _ => sel.components.push(value.to_string()),
+                }
+            }
+            _ if a.starts_with('-') => break,
+            // a family as a positional word: the former form
+            _ => {
+                if !family(&mut sel, a, false)? {
                     break;
                 }
+                sel.positional = true;
             }
         }
         i += 1;
     }
-    sel.category = args[i..].iter().map(|s| s.to_string()).collect();
-    if all {
+    // the former form's category: the words up to the first option — the
+    // category, then its components
+    let rest = &args[i..];
+    let words = rest.iter().take_while(|a| !a.starts_with('-')).count();
+    if words > 0 {
+        if sel.cat.is_some() || !sel.components.is_empty() {
+            return Err(format!("`{}` stands alone: the category is --category <category>, a component --component <component>", rest[0]));
+        }
+        sel.cat = Some(rest[0].to_string());
+        sel.components.extend(rest[1..words].iter().map(|s| s.to_string()));
+        sel.positional = true;
+    }
+    // what follows is the driver's — but for the family, the category and a
+    // component named after one of its options
+    let mut tail = rest[words..].iter().copied();
+    while let Some(a) = tail.next() {
+        let (flag, glued) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (a, None),
+        };
+        if !matches!(flag, "--family" | "--category" | "--component") {
+            sel.driver.push(a.to_string());
+            continue;
+        }
+        let value = match glued {
+            Some(v) => v,
+            None => tail.next().filter(|v| !v.starts_with("--")).ok_or_else(|| format!("{flag} needs a value"))?,
+        };
+        match flag {
+            "--family" => {
+                family(&mut sel, value, true)?;
+            }
+            "--category" => category(&mut sel, value)?,
+            _ => sel.components.push(value.to_string()),
+        }
+    }
+    sel.category = sel.cat.iter().chain(&sel.components).chain(&sel.driver).cloned().collect();
+    if sel.all {
         if !sel.families.is_empty() {
-            return Err("--all takes every family — name families or --all, not both".into());
+            return Err("--all true takes every family — name families or --all true, not both".into());
         }
         sel.families = known.to_vec();
     }
     if sel.families.is_empty() {
-        let first = args.iter().find(|a| !a.starts_with("--")).copied().unwrap_or("");
-        return Err(format!("`{first}` is not a family of this fleet; the families: {}", known.join(", ")));
+        return Err(match &sel.cat {
+            // the former form's first word: no family of the fleet
+            Some(first) if sel.positional => format!("`{first}` is not a family of this fleet; the families: {}", known.join(", ")),
+            _ => format!("which family? — --family <family> (repeated for more) or --all true; the families: {}", known.join(", ")),
+        });
     }
     Ok(sel)
+}
+
+/// The release that refuses the former forms of the dispatcher's own
+/// commands (the families' is their table's, `specs/run/cli/former.yaml`).
+const FORMER_UNTIL: &str = "v1.1.69";
+
+/// The release the former forms are judged against: `AO_FORMER_AS_OF`, else
+/// this binary's own — the families' rule (`command_spec::former::as_of`),
+/// said here because the dispatcher carries no command layer.
+fn former_as_of() -> String {
+    std::env::var("AO_FORMER_AS_OF").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| env!("AO_RELEASE").to_string())
+}
+
+/// Is the release `as_of` (`1.1.69`, `1.1.68-3-g1a2b3c4`) [`FORMER_UNTIL`] or
+/// a later one? A release that cannot be read is not.
+fn former_expired(as_of: &str) -> bool {
+    let version = |s: &str| -> Option<(u32, u32, u32)> {
+        let lead: String = s.trim().trim_start_matches('v').chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+        let mut p = lead.split('.').map(|n| n.parse::<u32>().ok());
+        Some((p.next()??, p.next()??, p.next()??))
+    };
+    matches!((version(FORMER_UNTIL), version(as_of)), (Some(u), Some(r)) if r >= u)
+}
+
+/// The warning line of a former form — the families' wording.
+fn former_warning(old: &str, new: &str) -> String {
+    format!("warning: {old} is an old form — write {new} (the old one is refused from {FORMER_UNTIL})")
+}
+
+/// TODAY'S FORM of an estate call, as a command line.
+fn todays_form(verb: &str, family_form: Option<&str>, sel: &Selection, approval: Option<&str>) -> String {
+    let mut w: Vec<String> = match family_form {
+        Some(f) => vec!["aoex".into(), f.into(), verb.into()],
+        None => vec!["aoex".into(), verb.into()],
+    };
+    if sel.all {
+        w.extend(["--all".into(), "true".into()]);
+    } else if family_form.is_none() {
+        w.extend(sel.families.iter().flat_map(|f| ["--family".to_string(), f.clone()]));
+    }
+    if let Some(c) = &sel.cat {
+        w.extend(["--category".into(), c.clone()]);
+    }
+    w.extend(sel.components.iter().flat_map(|c| ["--component".to_string(), c.clone()]));
+    w.extend(sel.driver.iter().cloned());
+    if sel.keep_going {
+        w.extend(["--keep-going".into(), "true".into()]);
+    }
+    if sel.purge {
+        w.extend(["--purge".into(), "true".into()]);
+    }
+    if let Some(d) = sel.dry_said {
+        w.extend(["--dry-run".into(), d.to_string()]);
+    }
+    if let Some(id) = approval {
+        w.extend(["--approval".into(), id.into()]);
+    }
+    w.join(" ")
+}
+
+/// THE NOTE ON A FORMER FORM: a family or the category typed as a positional
+/// word is one warning that says the whole call in today's form; a switch
+/// without its value is a warning of its own. From [`FORMER_UNTIL`] on the
+/// former form is refused (Err: the message, exit 2) and nothing runs.
+fn former_notes(verb: &str, typed: &str, family_form: Option<&str>, sel: &Selection, approval: Option<&str>, as_of: &str) -> Result<(), String> {
+    for line in former_lines(verb, typed, family_form, sel, approval, as_of)? {
+        eprintln!("{line}");
+    }
+    Ok(())
+}
+
+/// The warning lines of [`former_notes`].
+fn former_lines(verb: &str, typed: &str, family_form: Option<&str>, sel: &Selection, approval: Option<&str>, as_of: &str) -> Result<Vec<String>, String> {
+    let mut notes: Vec<(String, String)> = Vec::new();
+    if sel.positional {
+        notes.push((typed.to_string(), todays_form(verb, family_form, sel, approval)));
+    } else {
+        notes.extend(sel.bare.iter().map(|b| (format!("{b} without a value"), format!("{b} true"))));
+    }
+    if let Some((old, new)) = notes.first().filter(|_| former_expired(as_of)) {
+        return Err(format!("{old} is an old form, refused since {FORMER_UNTIL} — write {new}"));
+    }
+    Ok(notes.iter().map(|(old, new)| former_warning(old, new)).collect())
 }
 
 /// family-deps.yaml's `require-all` per family — the shared schema
@@ -960,6 +1220,14 @@ fn translate_verb(args: &[&str], elapsed: bool, started: Instant) -> u8 {
             return EXIT_USAGE;
         }
     };
+    let (driver_args, notes) = translate_driver_args(args);
+    if let Some(bare) = notes.first().filter(|_| former_expired(&former_as_of())) {
+        eprintln!("error: {bare} without a value is an old form, refused since {FORMER_UNTIL} — write {bare} true");
+        return EXIT_USAGE;
+    }
+    for bare in &notes {
+        eprintln!("{}", former_warning(&format!("{bare} without a value"), &format!("{bare} true")));
+    }
     let driver = translate_driver(&ao);
     if !driver.is_file() {
         eprintln!("aoex translate: the ao driver {} is missing — reinstall the platform family", driver.display());
@@ -970,7 +1238,7 @@ fn translate_verb(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let status = child::status(
         Command::new("bash")
             .arg(&driver)
-            .args(translate_driver_args(args))
+            .args(driver_args)
             .env("AO_REPO_ROOT", &repo)
             .stdin(Stdio::inherit())
             .stdout(Stdio::inherit())
@@ -994,18 +1262,45 @@ fn translate_driver(ao: &AoPlane) -> std::path::PathBuf {
     ao.repos.with_file_name("scripts").join("aoex.sh")
 }
 
-/// The driver's command line: `ao translate <the caller's options>`.
-fn translate_driver_args(args: &[&str]) -> Vec<String> {
+/// The switches of `aoex translate`: each takes true or false.
+const TRANSLATE_SWITCHES: &[&str] = &["--estimate", "--dry-run", "--yes", "--rules", "--status", "--review"];
+
+/// The driver's command line: `ao translate <the caller's options>` — and
+/// the switches that were typed without their value (a former form). The
+/// driver takes a switch by its presence: `--estimate true` is handed on as
+/// `--estimate`, `--estimate false` is left out.
+fn translate_driver_args(args: &[&str]) -> (Vec<String>, Vec<&'static str>) {
     let mut v = vec!["ao".to_string(), AO_TRANSLATE.to_string()];
-    v.extend(args.iter().map(|a| a.to_string()));
-    v
+    let mut bare = Vec::new();
+    let mut words = args.iter().copied().peekable();
+    while let Some(a) = words.next() {
+        let (flag, glued) = match a.split_once('=') {
+            Some((f, g @ ("true" | "false"))) => (f, Some(g)),
+            _ => (a, None),
+        };
+        let Some(switch) = TRANSLATE_SWITCHES.iter().copied().find(|s| *s == flag) else {
+            v.push(a.to_string());
+            continue;
+        };
+        let on = match glued.or_else(|| words.next_if(|w| matches!(*w, "true" | "false"))) {
+            Some(value) => value == "true",
+            None => {
+                bare.push(switch);
+                true
+            }
+        };
+        if on {
+            v.push(switch.to_string());
+        }
+    }
+    (v, bare)
 }
 
 /// The refusal of `aoex <verb> ao`.
 fn ao_refusal(verb: &str) -> String {
     format!(
         "the platform family is installed from its checkout: `scripts/aoex.sh {verb} ao` \
-         (`aoex {verb} <family>` is for the other families; aoex itself is part of ao)"
+         (`aoex {verb} --family <family>` is for the other families; aoex itself is part of ao)"
     )
 }
 
@@ -1096,33 +1391,39 @@ fn parse_families(text: &str) -> Vec<String> {
 }
 
 fn print_estate_help(verb: &str) {
-    println!("usage: aoex {verb} <family>… [category…] | aoex {verb} --all [category…]   [--keep-going] [--dry-run]");
-    println!("  --dry-run: the families in their order, and each one's card previewed by the workflow engine — nothing installed");
+    println!("usage: aoex {verb} --family <family> [--family <family>]… | --all true");
+    println!("       [--category <category>] [--component <component>]… [--keep-going true] [--dry-run true]{}", if verb == "uninstall" { " [--purge true]" } else { "" });
+    println!("  --family <family>: the family (repeated for more)");
+    println!("  --all true: every installable family");
+    println!("  --category <category>: the deploy category (host, docker, podman, k8s, helm, operator, systemd); default host");
+    println!("  --component <component>: a component of the category (repeated for more); none = the family's own set");
+    println!("  --keep-going true: go on with the next family after a failure");
+    println!("  --dry-run true: the families in their order, and each one's card previewed by the workflow engine — nothing installed");
     println!();
     println!("  Runs the sdlc family's `{verb}` card (specs/run/wf/base/{verb}.yaml) through the");
     println!("  workflow engine with FAMILY=<family>: the card calls the family's deploy driver");
-    println!("  (`scripts/aoex.sh <family> {verb} <category…>`). The category (and any driver");
-    println!("  options after it) default to `host`. The run is recorded like every engine run.");
-    println!();
+    println!("  (`scripts/aoex.sh <family> {verb} <category> <component>…`). The driver's own options");
+    println!("  (--release <tag>, --engine-restart idle, …) come last and are handed on. The run is");
+    println!("  recorded like every engine run.");
     println!();
     println!("  Several families run one card each, in dependency order (family-deps.yaml;");
-    println!("  reversed for uninstall), and stop at the first failure unless --keep-going;");
-    println!("  --all takes every installable family. Each family still brings its own");
-    println!("  closure (the driver's --install-deps, default true).");
+    println!("  reversed for uninstall), and stop at the first failure unless --keep-going true.");
+    println!("  Each family still brings its own closure (the driver's --install-deps, default true).");
     println!();
     if verb == "uninstall" {
-        println!("  --purge: also the family's data, configuration and account. It names what it would");
+        println!("  --purge true: also the family's data, configuration and account. It names what it would");
         println!("  delete; --dry-run false deletes it for good (four eyes on a production estate).");
     }
     if FAMILY_FORM_VERBS.contains(&verb) {
-        println!("  `aoex <family> {verb} [category…]` is the same call (`aoex bnch {verb} host bench` = `aoex {verb} bnch host bench`).");
+        println!("  `aoex <family> {verb} [--category <category>]` is the same call (`aoex bnch {verb} --category host --component bench` = `aoex {verb} --family bnch --category host --component bench`).");
     }
-    println!("  `aoex {verb} ao` is refused: {}", ao_refusal(verb));
+    println!("  The former form `aoex {verb} <family>… [category…]` and a switch without its value are taken with a warning until {FORMER_UNTIL}.");
+    println!("  `aoex {verb} --family ao` is refused: {}", ao_refusal(verb));
 }
 
 #[cfg(test)]
 mod estate_tests {
-    use super::{dependency_order, estate_engine_args, parse_families, parse_require_all, purge_call, select_families, ESTATE_VERBS, INSTALL_WORDS};
+    use super::{dependency_order, estate_engine_args, former_lines, parse_families, parse_require_all, purge_call, select_families, todays_form, ESTATE_VERBS, INSTALL_WORDS};
 
     fn v(x: &[&str]) -> Vec<String> {
         x.iter().map(|s| s.to_string()).collect()
@@ -1147,6 +1448,133 @@ mod estate_tests {
         assert!(s.dry_run && s.families == v(&["prot"]));
         let s = select_families("update", &["--dry-run=false", "prot"], &known).unwrap();
         assert!(!s.dry_run);
+    }
+
+    /// TODAY'S FORM of each of the six estate commands: the family, the
+    /// category and its components by their flags, the switches with their value.
+    #[test]
+    fn todays_form_names_the_family_and_the_category() {
+        let known = v(&["pkmg", "prot", "wfen"]);
+        for verb in ESTATE_VERBS {
+            let s = select_families(verb, &["--family", "prot", "--category", "host"], &known).unwrap();
+            assert_eq!((&s.families, &s.category, s.positional, s.bare.is_empty()), (&v(&["prot"]), &v(&["host"]), false, true), "{verb}");
+            assert!(former_lines(verb, "", None, &s, None, "1.1.68").unwrap().is_empty(), "{verb}: today's form has no note");
+            assert!(former_lines(verb, "", None, &s, None, "1.1.69").unwrap().is_empty(), "{verb}: and is never refused");
+            // the family alone: the category is the default
+            let s = select_families(verb, &["--family=ao-prot"], &known).unwrap();
+            assert_eq!((s.families, s.category.is_empty(), s.positional), (v(&["prot"]), true, false), "{verb}");
+            // several families, the flags in any order, the components, the switches
+            let s = select_families(verb, &["--category", "host", "--family", "prot", "--component", "bench", "--family", "pkmg", "--component=all", "--keep-going", "true", "--dry-run", "true"], &known).unwrap();
+            assert_eq!((&s.families, &s.category, s.keep_going, s.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "all"]), true, true), "{verb}");
+            assert!(!s.positional && s.bare.is_empty(), "{verb}");
+            // a category with its component in one value
+            assert_eq!(select_families(verb, &["--family", "prot", "--category", "host bench"], &known).unwrap().category, v(&["host", "bench"]), "{verb}");
+            // every family; false is not said
+            let s = select_families(verb, &["--all", "true", "--keep-going", "false", "--dry-run=false"], &known).unwrap();
+            assert_eq!((&s.families, s.keep_going, s.dry_run, s.bare.is_empty()), (&known, false, false, true), "{verb}");
+            assert_eq!(select_families(verb, &["--all=false", "--family", "prot"], &known).unwrap().families, v(&["prot"]), "{verb}");
+            // the driver's options come last and are handed on as they are
+            let s = select_families(verb, &["--family", "prot", "--category", "host", "--release", "v1.1.65", "--prebuilt", "true"], &known).unwrap();
+            assert_eq!((&s.category, s.positional), (&v(&["host", "--release", "v1.1.65", "--prebuilt", "true"]), false), "{verb}");
+            // … and the category named after one of them is still the category
+            let s = select_families(verb, &["--family", "prot", "--engine-restart", "idle", "--category", "host"], &known).unwrap();
+            assert_eq!(s.category, v(&["host", "--engine-restart", "idle"]), "{verb}");
+            // refused
+            assert_eq!(select_families(verb, &["--family", "ao"], &known).unwrap_err(), super::ao_refusal(verb), "{verb}");
+            assert!(select_families(verb, &["--family", "nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot, wfen"), "{verb}");
+            assert!(select_families(verb, &["--family"], &known).unwrap_err().contains("--family needs a value"), "{verb}");
+            assert!(select_families(verb, &["--family", "--category", "host"], &known).unwrap_err().contains("--family needs a value"), "{verb}");
+            assert!(select_families(verb, &["--category", "host"], &known).unwrap_err().contains("which family? — --family <family>"), "{verb}");
+            assert!(select_families(verb, &["--all", "true", "--family", "prot"], &known).unwrap_err().contains("not both"), "{verb}");
+            assert!(select_families(verb, &["--family", "prot", "--category", "host", "--category", "docker"], &known).unwrap_err().contains("--category is said twice"), "{verb}");
+            assert!(select_families(verb, &["--family", "prot", "--category", "host", "bench"], &known).unwrap_err().contains("`bench` stands alone"), "{verb}");
+            assert!(select_families(verb, &["--family", "prot", "--dry-run=maybe"], &known).unwrap_err().contains("--dry-run takes true or false"), "{verb}");
+        }
+    }
+
+    /// THE FORMER FORM of each of the six estate commands still selects what
+    /// it selected, and is named with today's form; from v1.1.69 it is refused.
+    #[test]
+    fn the_former_form_runs_as_before_and_is_named() {
+        let known = v(&["pkmg", "prot", "wfen"]);
+        let note = |verb: &str, typed: &[&str], as_of: &str| -> Result<Vec<String>, String> {
+            let s = select_families(verb, typed, &known).unwrap();
+            former_lines(verb, &format!("aoex {verb} {}", typed.join(" ")), None, &s, None, as_of)
+        };
+        for verb in ESTATE_VERBS {
+            // the family and the category as positional words: the same selection as today's form
+            let old = select_families(verb, &["prot", "host"], &known).unwrap();
+            let new = select_families(verb, &["--family", "prot", "--category", "host"], &known).unwrap();
+            assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&new.families, &new.category, new.keep_going, new.dry_run), "{verb}");
+            assert!(old.positional && !new.positional, "{verb}");
+            assert_eq!(
+                note(verb, &["prot", "host"], "1.1.68").unwrap(),
+                [format!("warning: aoex {verb} prot host is an old form — write aoex {verb} --family prot --category host (the old one is refused from v1.1.69)")],
+                "{verb}"
+            );
+            assert_eq!(note(verb, &["prot"], "1.1.68").unwrap(), [format!("warning: aoex {verb} prot is an old form — write aoex {verb} --family prot (the old one is refused from v1.1.69)")], "{verb}");
+            // several families, a component, a driver option, bare switches: one line says the whole call
+            let old = select_families(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], &known).unwrap();
+            assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "--release", "v1.1.65"]), true, true), "{verb}");
+            assert_eq!(
+                note(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], "1.1.68").unwrap(),
+                [format!(
+                    "warning: aoex {verb} --dry-run prot ao-pkmg --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkmg --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.69)"
+                )],
+                "{verb}"
+            );
+            // a switch without its value beside today's flags: its own line
+            assert_eq!(
+                note(verb, &["--all", "--keep-going"], "1.1.68").unwrap(),
+                ["warning: --all without a value is an old form — write --all true (the old one is refused from v1.1.69)", "warning: --keep-going without a value is an old form — write --keep-going true (the old one is refused from v1.1.69)"],
+                "{verb}"
+            );
+            assert_eq!(note(verb, &["--family", "prot", "--dry-run"], "1.1.68-3-g1a2b3c4").unwrap().len(), 1, "{verb}");
+            // from the release that refuses the former forms on
+            assert_eq!(note(verb, &["prot", "host"], "1.1.69").unwrap_err(), format!("aoex {verb} prot host is an old form, refused since v1.1.69 — write aoex {verb} --family prot --category host"), "{verb}");
+            assert_eq!(note(verb, &["--all"], "v1.1.70").unwrap_err(), "--all without a value is an old form, refused since v1.1.69 — write --all true", "{verb}");
+            assert!(note(verb, &["--all", "true"], "1.1.69").unwrap().is_empty(), "{verb}");
+        }
+        // the family form names the family by its place: only the category is a former form there
+        let s = select_families("install", &["--family", "bnch", "host", "bench"], &v(&["bnch"])).unwrap();
+        assert_eq!(todays_form("install", Some("bnch"), &s, None), "aoex bnch install --category host --component bench");
+        assert_eq!(
+            former_lines("install", "aoex bnch install host bench", Some("bnch"), &s, None, "1.1.68").unwrap(),
+            ["warning: aoex bnch install host bench is an old form — write aoex bnch install --category host --component bench (the old one is refused from v1.1.69)"]
+        );
+        let s = select_families("uninstall", &["--family", "bnch"], &v(&["bnch"])).unwrap();
+        assert!(former_lines("uninstall", "aoex bnch uninstall", Some("bnch"), &s, None, "1.1.69").unwrap().is_empty());
+        // the release is read as the families read it
+        assert!(super::former_expired("1.1.69") && super::former_expired("v1.2.0") && super::former_expired("1.1.69-2-gabc"));
+        assert!(!super::former_expired("1.1.68") && !super::former_expired("1.1.68-41-g0aa9da7d-dirty") && !super::former_expired("unknown"));
+    }
+
+    /// uninstall --purge true: today's form, the bare switch, and no purge.
+    #[test]
+    fn a_purge_takes_its_value() {
+        let known = v(&["pkmg", "prot"]);
+        let (s, approval) = purge_call("uninstall", &["--family", "prot", "--purge", "true", "--dry-run", "false", "--approval", "ap-1"], &known).unwrap();
+        assert_eq!((s.families.clone(), s.purge, s.dry_run, s.positional, s.bare.is_empty(), approval.as_deref()), (v(&["prot"]), true, false, false, true, Some("ap-1")));
+        assert_eq!(todays_form("uninstall", None, &s, approval.as_deref()), "aoex uninstall --family prot --purge true --dry-run false --approval ap-1");
+        let (s, _) = purge_call("uninstall", &["--purge=true", "--family", "prot", "--category", "host"], &known).unwrap();
+        assert!(s.purge && s.dry_run && s.category.is_empty(), "the category host is the whole family");
+        // the bare switch is the former form
+        let (s, _) = purge_call("uninstall", &["prot", "--purge"], &known).unwrap();
+        assert_eq!((s.purge, s.positional, s.bare.clone()), (true, true, vec!["--purge"]));
+        assert_eq!(
+            former_lines("uninstall", "aoex uninstall prot --purge", None, &s, None, "1.1.68").unwrap(),
+            ["warning: aoex uninstall prot --purge is an old form — write aoex uninstall --family prot --purge true (the old one is refused from v1.1.69)"]
+        );
+        let (s, _) = purge_call("uninstall", &["--family", "prot", "--purge"], &known).unwrap();
+        assert_eq!(former_lines("uninstall", "", None, &s, None, "1.1.68").unwrap(), ["warning: --purge without a value is an old form — write --purge true (the old one is refused from v1.1.69)"]);
+        // --purge false is no purge
+        assert!(!purge_call("uninstall", &["--family", "prot", "--purge", "false"], &known).unwrap().0.purge);
+        assert_eq!(super::without_purge(&["--family", "prot", "--purge", "false", "--dry-run", "true"]), ["--family", "prot", "--dry-run", "true"]);
+        assert_eq!(super::without_purge(&["--purge=false", "prot"]), ["prot"]);
+        assert!(super::purge_asked(&["prot", "--purge=true"]) && super::purge_asked(&["--purge"]) && !super::purge_asked(&["prot", "--purged"]));
+        assert!(purge_call("uninstall", &["--family", "prot", "--purge=perhaps"], &known).unwrap_err().contains("--purge takes true or false"));
+        assert!(purge_call("uninstall", &["--all", "true", "--purge", "true"], &known).unwrap_err().contains("--all is not taken"));
+        assert!(purge_call("update", &["--family", "prot", "--purge", "true"], &known).unwrap_err().contains("--purge is an option of uninstall"));
     }
 
     #[test]
@@ -1255,7 +1683,14 @@ mod estate_tests {
     fn translate_goes_to_the_ao_driver() {
         let ao = super::AoPlane { repos: "/a/ao/REPOS.toml".into(), card: "/a/ao/specs/run/wf/base/translate.yaml".into() };
         assert_eq!(super::translate_driver(&ao), std::path::PathBuf::from("/a/ao/scripts/aoex.sh"));
-        assert_eq!(super::translate_driver_args(&["--estimate", "--set", "all"]), ["ao", "translate", "--estimate", "--set", "all"]);
+        // a switch takes true or false; the driver is handed the switch alone
+        let (words, bare) = super::translate_driver_args(&["--estimate", "true", "--set", "all", "--yes", "false", "--status=true", "--review=false", "--rule", "true"]);
+        assert_eq!(words, ["ao", "translate", "--estimate", "--set", "all", "--status", "--rule", "true"]);
+        assert!(bare.is_empty());
+        // the former form: the switch without its value, read as true and named
+        let (words, bare) = super::translate_driver_args(&["--estimate", "--set", "all", "--dry-run"]);
+        assert_eq!(words, ["ao", "translate", "--estimate", "--set", "all", "--dry-run"]);
+        assert_eq!(bare, ["--estimate", "--dry-run"]);
         // no family may be named like the ao command word
         for p in aoex::WELL_KNOWN_PLUGINS {
             assert_ne!(p.short, super::AO_TRANSLATE, "family {} equals ao's translate command", p.short);
@@ -1528,15 +1963,18 @@ const ESTATE_MAN: &str = "Estate verb: run the sdlc family's card of this name\n
      (specs/run/wf/base/<verb>.yaml) through the workflow engine\n\
      (aoex wfen workflow run \\-\\-file <card>) with FAMILY=<family>;\n\
      the card calls the family's deploy driver, scripts/aoex.sh\n\
-     <family> <verb> <category...>. The category and any driver\n\
-     options after it default to host. The run is recorded like every\n\
-     engine run. The family must be one of the fleet registry\n\
-     (REPOS.toml); `ao` is refused \\(em the platform family is\n\
+     <family> <verb> <category> <component...>. \\-\\-category names the\n\
+     category (default host), \\-\\-component a component of it (repeated);\n\
+     the driver's own options come last and are handed on. The run is\n\
+     recorded like every engine run. The family must be one of the fleet\n\
+     registry (REPOS.toml); `ao` is refused \\(em the platform family is\n\
      installed from its checkout: `scripts/aoex.sh <verb> ao`.\n\
-     Several families (every leading word that names one) or \\-\\-all\n\
+     Several families (\\-\\-family repeated) or \\-\\-all true\n\
      run one card each, in dependency order (family\\-deps.yaml;\n\
      reversed for uninstall), stopping at the first failure unless\n\
-     \\-\\-keep\\-going; each family still brings its own closure.";
+     \\-\\-keep\\-going true; each family still brings its own closure.\n\
+     The former form, aoex <verb> <family>... [category...], and a switch\n\
+     without its value are taken with a warning until v1.1.69.";
 
 /// `aoex gen-man --package aoex --out <dir>`: the dispatcher's OWN
 /// man page, from the same surface `--help` prints — the source stays
@@ -1569,7 +2007,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
          aoex keygen \\-\\-package <family> [args]\n\
          aoex <family> prvd [args...]\n\
-         aoex install|uninstall|update|verify <family>... | --all [category...]\n\
+         aoex install|uninstall|update|verify|rebuild|build \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>]\n\
          aoex \\-\\-version\n\
          .fi\n\
          .SH DESCRIPTION\n\
@@ -1584,7 +2022,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          providers \\(em and a family named like a prvd verb is refused.\n\
          The ESTATE verbs install, uninstall, update and verify run the\n\
          sdlc family's card of that name through the workflow engine with\n\
-         FAMILY=<family>; `aoex install ao` is refused \\(em the platform\n\
+         FAMILY=<family>; `aoex install \\-\\-family ao` is refused \\(em the platform\n\
          family is installed from its checkout: `scripts/aoex.sh install ao`.\n\
          .SH ASK\n\
          \\-\\-ask (before the family) asks at the terminal for each must\n\
@@ -1647,41 +2085,41 @@ fn gen_own_man(args: &[&str]) -> u8 {
         ),
         (
             "install",
-            "aoex install <family>... | --all [category...] [--keep-going] [--dry-run]",
+            "aoex install \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>] [\\-\\-component <component>]... [\\-\\-keep\\-going true] [\\-\\-dry\\-run true]",
             ESTATE_MAN,
         ),
         (
             "uninstall",
-            "aoex uninstall <family>... | --all [category...] [--keep-going] [--dry-run]",
+            "aoex uninstall \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>] [\\-\\-component <component>]... [\\-\\-keep\\-going true] [\\-\\-dry\\-run true] [\\-\\-purge true]",
             ESTATE_MAN,
         ),
         (
             "update",
-            "aoex update <family>... | --all [category...] [--keep-going] [--dry-run]",
+            "aoex update \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>] [\\-\\-component <component>]... [\\-\\-keep\\-going true] [\\-\\-dry\\-run true]",
             ESTATE_MAN,
         ),
         (
             "verify",
-            "aoex verify <family>... | --all [category...] [--keep-going] [--dry-run]",
+            "aoex verify \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>] [\\-\\-component <component>]... [\\-\\-keep\\-going true] [\\-\\-dry\\-run true]",
             ESTATE_MAN,
         ),
         (
             "rebuild",
-            "aoex rebuild <family>... | --all [host] [--keep-going] [--dry-run]",
+            "aoex rebuild \\-\\-family <family>... | \\-\\-all true [\\-\\-category host] [\\-\\-keep\\-going true] [\\-\\-dry\\-run true]",
             ESTATE_MAN,
         ),
         (
             "build",
-            "aoex build <family>... | --all [host] [--keep-going] [--dry-run]",
+            "aoex build \\-\\-family <family>... | \\-\\-all true [\\-\\-category host] [\\-\\-keep\\-going true] [\\-\\-dry\\-run true]",
             ESTATE_MAN,
         ),
         (
             "translate",
             "aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]\n\
              \x20              [--lang CODE,...|--set NAME] [--engine claude|deepl]\n\
-             \x20              [--estimate|--dry-run|--yes] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]\n\
-             \x20              [--rules [--rule NAME]] [--status] [--review]\n\
-             aoex translate --patent <family|general> --office de|ep|us [--estimate|--dry-run|--yes]",
+             \x20              [--estimate true|--dry-run true|--yes true] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]\n\
+             \x20              [--rules true [--rule NAME]] [--status true] [--review true]\n\
+             aoex translate --patent <family|general> --office de|ep|us [--estimate true|--dry-run true|--yes true]",
             "The platform family's TRANSLATE command: all translation work of the\n\
              fleet, on demand \\(em the runtime messages, the GUI texts and the\n\
              documents into any language (a code, or a set of\n\
@@ -1746,15 +2184,17 @@ fn print_help_text(env: &Env) {
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
     println!("    aoex <family> <general-cmd> [args]      (family-scoped spelling of the same)");
     println!("    aoex <family> prvd [args]               (= aoex prvd <family> [args]: the family's providers)");
-    println!("    aoex install <family>… [category…]      (estate: the sdlc card `install` per family, dependency order; --all; default host)");
-    println!("    aoex uninstall <family> [category…]     (estate: the sdlc card `uninstall`)");
-    println!("    aoex update <family> [category…]        (estate: the sdlc card `update`)");
-    println!("    aoex verify <family> [category…]        (estate: the sdlc card `verify`)");
+    println!("    aoex install --family <family> [--category <category>]   (estate: the sdlc card `install` per family, dependency order;");
+    println!("                                            --family repeated or --all true; default category host)");
+    println!("    aoex uninstall --family <family> [--category <category>] (estate: the sdlc card `uninstall`)");
+    println!("    aoex update --family <family> [--category <category>]    (estate: the sdlc card `update`)");
+    println!("    aoex verify --family <family> [--category <category>]    (estate: the sdlc card `verify`)");
+    println!("    aoex rebuild|build --family <family>    (estate: the sdlc cards `rebuild` and `build`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
     println!("    aoex families available [--class C] [--purpose W]   (what can be installed, by class and purpose; installed; closure <f>)");
     println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
-    println!("                                            --estimate|--dry-run|--yes, --rules, --status; a --yes run is recorded)");
+    println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
     println!("    aoex --version");
     println!();
     println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");
@@ -1917,11 +2357,11 @@ fn estate_json(verb: &str) -> serde_json::Value {
     serde_json::json!({
         "path": [verb],
         "description": format!(
-            "Run the sdlc family's `{verb}` card through the workflow engine for <family> \
-             (positional; then the category, default host). `ao` is refused: {}",
+            "Run the sdlc family's `{verb}` card through the workflow engine for the family named \
+             (--family, repeated for more, or --all true; --category, default host). `ao` is refused: {}",
             ao_refusal(verb)
         ),
-        "flags": [],
+        "flags": ["--family", "--category", "--component", "--all", "--keep-going", "--dry-run"],
         "subcommands": []
     })
 }
@@ -2368,7 +2808,7 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
         eprintln!(
             "aoex {name} {said}: a command of {}, not installed here — {}",
             theirs.join(" or "),
-            theirs.iter().map(|f| format!("`aoex install {f}`")).collect::<Vec<_>>().join(" or ")
+            theirs.iter().map(|f| format!("`aoex install --family {f}`")).collect::<Vec<_>>().join(" or ")
         );
         return Err(EXIT_USAGE);
     }
@@ -2403,7 +2843,7 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
             eprintln!("{m}");
             let missing: Vec<&str> = all.iter().filter(|m| m.role != "own" && cmds(&m.family).is_none()).map(|m| m.family.as_str()).collect();
             if !missing.is_empty() {
-                eprintln!("not installed here: {}", missing.iter().map(|f| format!("{f} (`aoex install {f}`)")).collect::<Vec<_>>().join(", "));
+                eprintln!("not installed here: {}", missing.iter().map(|f| format!("{f} (`aoex install --family {f}`)")).collect::<Vec<_>>().join(", "));
             }
             Err(EXIT_USAGE)
         }
@@ -2459,7 +2899,7 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
             "members": all.iter().map(|m| serde_json::json!({
                 "family": m.family, "role": m.role, "why": m.why,
                 "installed": state(&m.family) == "installed",
-                "install": if state(&m.family) == "installed" { String::new() } else { format!("aoex install {}", m.family) },
+                "install": if state(&m.family) == "installed" { String::new() } else { format!("aoex install --family {}", m.family) },
                 "commands": cmds(&m.family).map(|v| v.len()),
                 "objects": objects(&m.family),
             })).collect::<Vec<_>>(),
@@ -2479,7 +2919,7 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
     outln!(out, "members:");
     for m in all {
         let st = state(&m.family);
-        let how = if st == "installed" { String::new() } else { format!(" — install: `aoex install {}`", m.family) };
+        let how = if st == "installed" { String::new() } else { format!(" — install: `aoex install --family {}`", m.family) };
         outln!(out, "  {:<6} {:<9} {:<13} {}{how}", m.family, m.role, st, m.why);
     }
     for x in &g.groups {
@@ -2487,7 +2927,7 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
         outln!(out, "{}: {}", if x.title.is_empty() { &x.name } else { &x.title }, x.about);
         for (f, c) in &x.members {
             if c.is_empty() {
-                outln!(out, "  {f:<6} (not installed — `aoex install {f}`)");
+                outln!(out, "  {f:<6} (not installed — `aoex install --family {f}`)");
             } else {
                 outln!(out, "  {f:<6} {}", c.join(" · "));
             }

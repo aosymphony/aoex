@@ -3,21 +3,24 @@
 aoex\-rebuild \- rebuild (aoex estate verb)
 .SH SYNOPSIS
 .nf
-aoex rebuild <family>... | --all [host] [--keep-going] [--dry-run]
+aoex rebuild \-\-family <family>... | \-\-all true [\-\-category host] [\-\-keep\-going true] [\-\-dry\-run true]
 .fi
 .SH DESCRIPTION
 Estate verb: run the sdlc family's card of this name
 (specs/run/wf/base/<verb>.yaml) through the workflow engine
 (aoex wfen workflow run \-\-file <card>) with FAMILY=<family>;
 the card calls the family's deploy driver, scripts/aoex.sh
-<family> <verb> <category...>. The category and any driver
-options after it default to host. The run is recorded like every
-engine run. The family must be one of the fleet registry
-(REPOS.toml); `ao` is refused \(em the platform family is
+<family> <verb> <category> <component...>. \-\-category names the
+category (default host), \-\-component a component of it (repeated);
+the driver's own options come last and are handed on. The run is
+recorded like every engine run. The family must be one of the fleet
+registry (REPOS.toml); `ao` is refused \(em the platform family is
 installed from its checkout: `scripts/aoex.sh <verb> ao`.
-Several families (every leading word that names one) or \-\-all
+Several families (\-\-family repeated) or \-\-all true
 run one card each, in dependency order (family\-deps.yaml;
 reversed for uninstall), stopping at the first failure unless
-\-\-keep\-going; each family still brings its own closure.
+\-\-keep\-going true; each family still brings its own closure.
+The former form, aoex <verb> <family>... [category...], and a switch
+without its value are taken with a warning until v1.1.69.
 .SH SEE ALSO
 aoex(1).

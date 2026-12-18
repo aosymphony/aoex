@@ -52,7 +52,7 @@ policy_round() {
     grep -qE -- "--$par +$v1\$" "$o.get1"
     grep -q '^description: the first' "$o.get1"
     # JSON, one command's policies; the other syntax order is the same command
-    aoex "$fam" get policy --name central --command "$cmd" --json > "$o.json"
+    aoex "$fam" get policy --name central --command "$cmd" --output json > "$o.json"
     test "$(jq -r '.family' "$o.json")" = "$fam"
     test "$(jq -r '.policies | length' "$o.json")" = 1
     test "$(jq -r '.policies[0] | "\(.command)|\(.name)|\(.version)|\(.pinned)|\(.form)"' "$o.json")" = "$cmd|central|2|central@2|parameter"
@@ -84,7 +84,7 @@ policy_round sens list kind role pattern
 aoex moni list problems --policy central > "$tmp/moni.run" 2>&1
 grep -q '^0 open' "$tmp/moni.run"
 # a family's policies are its own
-aoex sens get policy --json > "$tmp/sens.all"
+aoex sens get policy --output json > "$tmp/sens.all"
 test "$(jq -r '[.policies[].command] | join(",")' "$tmp/sens.all")" = list
 
 # delete_round <family> <command>: the dry run deletes nothing; the delete

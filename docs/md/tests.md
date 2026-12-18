@@ -17,14 +17,14 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 2 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 4 |
-| unit tests | `#[test]` in the crates' `src/` | 49 |
-| integration tests | `#[test]` in the crates' `tests/` | 39 |
+| unit tests | `#[test]` in the crates' `src/` | 52 |
+| integration tests | `#[test]` in the crates' `tests/` | 40 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex` | 49 | 39 | 0 |
+| `aoex` | 52 | 40 | 0 |
 
 ## 2. The commands and their tests
 
@@ -40,13 +40,16 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `build` | unit | `aoex` `rebuild_and_build_run_sdlcs_card_of_that_name` | test | rebuild and build run sdlcs card of that name |
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
+| `install` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
 | `install` | integration | `ao:fleet-verb-cards` (fleet-verb-cards) | exit | family ao's fleet verb cards are current and each builds the command line of its verb for its family subcommand. |
 | `install` | integration | `aoex` `json_help_includes_well_known_plugins_with_install_status` | test | json help includes well known plugins with install status |
 | `install` | integration | `aoex` `the_install_gate_refuses_before_the_engine_runs` | test | the install gate refuses before the engine runs |
 | `install` | integration | `aoex` `families_and_licence_reach_the_install_module` | test | families and licence reach the install module |
+| `install` | integration | `aoex` `the_estate_verb_runs_the_sdlc_card_through_the_engine` | test | the estate verb runs the sdlc card through the engine |
+| `install` | integration | `aoex` `several_families_run_in_dependency_order_and_uninstall_reverses` | test | several families run in dependency order and uninstall reverses |
 | `install` | integration | `aoex` `the_estate_verb_refuses_ao_and_unknown_families` | test | the estate verb refuses ao and unknown families |
-| `install` | integration | `aoex` `the_install_module_is_sdlc_only` | test | the install module is sdlc only |
+| `install` | integration | 2 more in `aoex` | test | |
 | `keygen` | cli | `keygen` | asserted | `aoex keygen --package <family>` hands the call to the family's own keygen with every other argument unchanged and returns its exit code |
 | `keygen` | unit | `aoex` `keygen_needs_a_package_and_refuses_before_any_plugin_runs` | test | keygen needs a package and refuses before any plugin runs |
 | `list plugins` | cli | `plugins` | asserted | `aoex list plugins` names every resolvable family binary with its source and path, in both syntax orders |
@@ -69,13 +72,16 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `translate` | unit | `aoex` `translate_goes_to_the_ao_driver` | test | translate goes to the ao driver |
 | `translate` | integration | `ao:translate` (translate) | asserted | `aoex translate` — the estimate per kind × language × engine for a set of languages, the status, the refusals of help and of patents, and a zero-budget real run recorded by the engine with its cost line. |
 | `uninstall` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
+| `uninstall` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |
 | `uninstall` | unit | `aoex` `dependencies_first_and_reversed_for_uninstall` | test | dependencies first and reversed for uninstall |
 | `uninstall` | integration | `aoex` `several_families_run_in_dependency_order_and_uninstall_reverses` | test | several families run in dependency order and uninstall reverses |
 | `update` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `update` | unit | `aoex` `update_takes_families_a_category_and_the_dry_run_switch` | test | update takes families a category and the dry run switch |
+| `update` | integration | `aoex` `the_estate_verb_runs_the_sdlc_card_through_the_engine` | test | the estate verb runs the sdlc card through the engine |
 | `verify` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `verify` | unit | `aoex` `verify_takes_families_keeps_going_and_refuses_ao` | test | verify takes families keeps going and refuses ao |
 | `verify` | integration | `ao:fleet-verb-cards` (fleet-verb-cards) | exit | family ao's fleet verb cards are current and each builds the command line of its verb for its family subcommand. |
+| `verify` | integration | `aoex` `the_estate_verb_runs_the_sdlc_card_through_the_engine` | test | the estate verb runs the sdlc card through the engine |
 
 ## 3. Not tested yet
 

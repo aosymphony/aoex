@@ -602,14 +602,23 @@ fn the_family_prvd_form_reaches_aoex_prvd() {
     assert!(String::from_utf8_lossy(&e.stderr).contains("is a prvd verb"));
 }
 
-/// THE ESTATE VERBS (user-ruled 2026-10-20): `aoex install <family> …` runs
-/// the ao family's `install` card through the workflow engine with
-/// FAMILY=<family>; `aoex install ao` is refused; an unknown family is
+/// THE ESTATE VERBS (user-ruled 2026-10-20): `aoex install --family <family> …`
+/// runs the sdlc family's `install` card through the workflow engine with
+/// FAMILY=<family>; `aoex install --family ao` is refused; an unknown family is
 /// refused naming the known ones.
 fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Output {
+    run_estate_as_of(args, plugins, ao_home, None)
+}
+
+/// [`run_estate`] judged as the release `as_of` (AO_FORMER_AS_OF: from
+/// v1.1.69 on a former form is refused).
+fn run_estate_as_of(args: &[&str], plugins: &Path, ao_home: &Path, as_of: Option<&str>) -> std::process::Output {
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
+    if let Some(release) = as_of {
+        cmd.env("AO_FORMER_AS_OF", release);
+    }
     cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-sdlc is next to the binary)
@@ -627,7 +636,7 @@ fn estate_plane(tmp: &Path) -> (PathBuf, PathBuf) {
     fs::create_dir_all(&plugins).unwrap();
     fs::create_dir_all(&base).unwrap();
     fs::create_dir_all(home.join("ao")).unwrap();
-    for v in ["install", "uninstall", "update", "verify"] {
+    for v in ["install", "uninstall", "update", "verify", "rebuild", "build"] {
         fs::write(base.join(format!("{v}.yaml")), format!("name: {v}\n")).unwrap();
     }
     fs::write(
@@ -705,13 +714,13 @@ fn the_install_gate_refuses_before_the_engine_runs() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
     write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"check admission --quiet\" ] && echo \"refused $4\" >&2 && exit 3\nexit 9\n");
-    let a = run_estate(&["install", "prot"], &plugins, &home);
+    let a = run_estate(&["install", "--family", "prot"], &plugins, &home);
     assert_eq!(a.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&a.stderr).contains("refused prot"));
     assert!(a.stdout.is_empty(), "the engine is not called");
     // an install module from before the gate was `check admission` answers by its earlier name
     write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\n[ \"$1 $2 $3\" = \"install admit --quiet\" ] && echo \"refused earlier $4\" >&2 && exit 3\nexit 2\n");
-    let b = run_estate(&["install", "prot"], &plugins, &home);
+    let b = run_estate(&["install", "--family", "prot"], &plugins, &home);
     assert_eq!(b.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&b.stderr).contains("refused earlier prot"));
     assert!(b.stdout.is_empty(), "the engine is not called");
@@ -734,15 +743,84 @@ fn the_estate_verb_runs_the_sdlc_card_through_the_engine() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
     let card = home.join("sdlc/specs/run/wf/base/install.yaml");
-    let a = run_estate(&["install", "prot"], &plugins, &home);
+    let a = run_estate(&["install", "--family", "prot"], &plugins, &home);
     assert!(a.status.success(), "exit = {:?} {}", a.status.code(), String::from_utf8_lossy(&a.stderr));
     assert_eq!(
         String::from_utf8_lossy(&a.stdout).trim(),
         format!("wfen workflow run --file {} --param FAMILY=prot --param DEPLOY_CATEGORY=host", card.display())
     );
-    // the args pass through as the category; ao-<family> is accepted
-    let b = run_estate(&["verify", "ao-prot", "host", "all"], &plugins, &home);
+    assert!(!String::from_utf8_lossy(&a.stderr).contains("old form"), "today's form has no note: {}", String::from_utf8_lossy(&a.stderr));
+    // the category and its component; ao-<family> is accepted
+    let b = run_estate(&["verify", "--family", "ao-prot", "--category", "host", "--component", "all"], &plugins, &home);
     assert!(String::from_utf8_lossy(&b.stdout).contains("verify.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host all"));
+    // the driver's options come last and are handed on
+    let c = run_estate(&["update", "--family", "prot", "--category", "host", "--release", "v1.1.65"], &plugins, &home);
+    assert!(String::from_utf8_lossy(&c.stdout).contains("update.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host --release v1.1.65"));
+}
+
+/// BOTH FORMS OF EACH OF THE SIX ESTATE COMMANDS: today's
+/// (`--family`, `--category`) and the former one (the family and the category
+/// as positional words) reach the engine with the same words; the former one
+/// is named on stderr with today's, and refused from v1.1.69 on.
+#[test]
+fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
+    let tmp = TempDir::new().unwrap();
+    let (plugins, home) = estate_plane(tmp.path());
+    let text = |b: &[u8]| String::from_utf8_lossy(b).to_string();
+    for v in ["install", "uninstall", "update", "verify", "rebuild", "build"] {
+        let card = home.join(format!("sdlc/specs/run/wf/base/{v}.yaml"));
+        let engine = format!("wfen workflow run --file {} --param FAMILY=prot --param DEPLOY_CATEGORY=host", card.display());
+        // today's form
+        let new = run_estate(&[v, "--family", "prot", "--category", "host"], &plugins, &home);
+        assert!(new.status.success(), "{v}: {}", text(&new.stderr));
+        assert_eq!(text(&new.stdout).trim(), engine, "{v}");
+        assert!(!text(&new.stderr).contains("old form"), "{v}: {}", text(&new.stderr));
+        let alone = run_estate(&[v, "--family", "prot"], &plugins, &home);
+        assert_eq!(text(&alone.stdout).trim(), engine, "{v}: the category is host by default");
+        // the former form: the same call of the engine, and the warning
+        let old = run_estate(&[v, "prot", "host"], &plugins, &home);
+        assert!(old.status.success(), "{v}: {}", text(&old.stderr));
+        assert_eq!(text(&old.stdout), text(&new.stdout), "{v}: the former form runs what today's runs");
+        assert!(
+            text(&old.stderr).lines().any(|l| l == format!("warning: aoex {v} prot host is an old form — write aoex {v} --family prot --category host (the old one is refused from v1.1.69)")),
+            "{v}: {}",
+            text(&old.stderr)
+        );
+        let bare = run_estate(&[v, "prot"], &plugins, &home);
+        assert_eq!(text(&bare.stdout).trim(), engine, "{v}");
+        assert!(text(&bare.stderr).contains(&format!("warning: aoex {v} prot is an old form — write aoex {v} --family prot (the old one")), "{v}: {}", text(&bare.stderr));
+        // a component and a driver option, as the scripts of the fleet write them
+        let old = run_estate(&[v, "ao-prot", "host", "all", "--release", "v1.1.65"], &plugins, &home);
+        let new = run_estate(&[v, "--family", "prot", "--category", "host", "--component", "all", "--release", "v1.1.65"], &plugins, &home);
+        assert!(text(&old.stdout).contains(&format!("{v}.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host all --release v1.1.65")), "{v}: {}", text(&old.stdout));
+        assert_eq!(text(&old.stdout), text(&new.stdout), "{v}");
+        assert!(text(&old.stderr).contains(&format!("write aoex {v} --family prot --category host --component all --release v1.1.65 (the old one")), "{v}: {}", text(&old.stderr));
+        // a switch without its value
+        let old = run_estate(&[v, "--all"], &plugins, &home);
+        let new = run_estate(&[v, "--all", "true"], &plugins, &home);
+        assert!(old.status.success() && new.status.success(), "{v}");
+        assert_eq!(text(&old.stdout), text(&new.stdout), "{v}");
+        assert!(text(&old.stderr).contains("warning: --all without a value is an old form — write --all true (the old one is refused from v1.1.69)"), "{v}: {}", text(&old.stderr));
+        assert!(!text(&new.stderr).contains("old form"), "{v}");
+        // from the release that refuses the former forms on: nothing runs
+        for former in [&[v, "prot", "host"][..], &[v, "prot"], &[v, "--all"], &[v, "--family", "prot", "--dry-run"]] {
+            let over = run_estate_as_of(former, &plugins, &home, Some("1.1.69"));
+            assert_eq!(over.status.code(), Some(2), "{former:?}");
+            assert!(over.stdout.is_empty(), "{former:?}: the engine is not called");
+            assert!(text(&over.stderr).contains("is an old form, refused since v1.1.69 — write "), "{former:?}: {}", text(&over.stderr));
+        }
+        let still = run_estate_as_of(&[v, "--family", "prot", "--category", "host", "--dry-run", "false"], &plugins, &home, Some("1.1.69"));
+        assert!(still.status.success(), "{v}: {}", text(&still.stderr));
+        assert_eq!(text(&still.stdout).trim(), engine, "{v}: today's form is never refused");
+    }
+    // the family form: the family by its place, the category by its flag
+    let new = run_estate(&["prot", "install", "--category", "host", "--component", "bench"], &plugins, &home);
+    assert!(text(&new.stdout).contains("install.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host bench"), "{}", text(&new.stdout));
+    assert!(!text(&new.stderr).contains("old form"), "{}", text(&new.stderr));
+    let old = run_estate(&["prot", "uninstall", "host"], &plugins, &home);
+    assert!(text(&old.stdout).contains("uninstall.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host"));
+    assert!(text(&old.stderr).contains("warning: aoex prot uninstall host is an old form — write aoex prot uninstall --category host (the old one"), "{}", text(&old.stderr));
+    assert!(!text(&run_estate(&["prot", "install"], &plugins, &home).stderr).contains("old form"));
 }
 
 #[test]
@@ -766,38 +844,49 @@ fn several_families_run_in_dependency_order_and_uninstall_reverses() {
             .filter_map(|l| l.split("FAMILY=").nth(1).map(|r| r.split_whitespace().next().unwrap_or("").to_string()))
             .collect()
     };
-    let a = run_estate(&["install", "prot", "pkmg", "host"], &plugins, &home);
+    let a = run_estate(&["install", "--family", "prot", "--family", "pkmg", "--category", "host"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
     assert_eq!(fams(&a), ["pkmg", "prot"], "pkmg first: prot requires it");
     assert!(String::from_utf8_lossy(&a.stderr).contains("2 families — ok: pkmg prot"));
-    let b = run_estate(&["uninstall", "--all"], &plugins, &home);
+    let b = run_estate(&["uninstall", "--all", "true"], &plugins, &home);
     assert_eq!(fams(&b), ["prot", "pkmg"], "reversed");
+    // the former form: several families as leading words
+    let c = run_estate(&["install", "prot", "pkmg", "host"], &plugins, &home);
+    assert_eq!(fams(&c), ["pkmg", "prot"]);
+    assert!(String::from_utf8_lossy(&c.stderr).contains("write aoex install --family prot --family pkmg --category host (the old one is refused from v1.1.69)"), "{}", String::from_utf8_lossy(&c.stderr));
 }
 
 #[test]
 fn the_estate_verb_refuses_ao_and_unknown_families() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
-    for v in ["install", "uninstall", "update", "verify"] {
-        let a = run_estate(&[v, "ao", "host"], &plugins, &home);
-        assert_eq!(a.status.code(), Some(2), "{v} ao");
-        let e = String::from_utf8_lossy(&a.stderr);
-        assert!(e.contains(&format!("the platform family is installed from its checkout: `scripts/aoex.sh {v} ao`")), "{e}");
-        assert!(a.stdout.is_empty(), "the engine is not called for ao");
+    for v in ["install", "uninstall", "update", "verify", "rebuild", "build"] {
+        for call in [&[v, "--family", "ao", "--category", "host"][..], &[v, "ao", "host"]] {
+            let a = run_estate(call, &plugins, &home);
+            assert_eq!(a.status.code(), Some(2), "{call:?}");
+            let e = String::from_utf8_lossy(&a.stderr);
+            assert!(e.contains(&format!("the platform family is installed from its checkout: `scripts/aoex.sh {v} ao`")), "{e}");
+            assert!(a.stdout.is_empty(), "the engine is not called for ao");
+        }
     }
     for fam in ["nosuch", "base", "gone"] {
-        let b = run_estate(&["install", fam], &plugins, &home);
-        assert_eq!(b.status.code(), Some(2), "{fam}");
-        let e = String::from_utf8_lossy(&b.stderr);
-        assert!(e.contains("is not a family of this fleet") && e.contains("the families: prot"), "{e}");
+        for call in [&["install", "--family", fam][..], &["install", fam]] {
+            let b = run_estate(call, &plugins, &home);
+            assert_eq!(b.status.code(), Some(2), "{call:?}");
+            let e = String::from_utf8_lossy(&b.stderr);
+            assert!(e.contains("is not a family of this fleet") && e.contains("the families: prot"), "{e}");
+            assert!(b.stdout.is_empty(), "{call:?}: the engine is not called");
+        }
     }
     let c = run_estate(&["install"], &plugins, &home);
     assert_eq!(c.status.code(), Some(2));
     let h = run_estate(&["install", "--help"], &plugins, &home);
-    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex install <family>"));
+    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex install --family <family>"));
+    let h = run_estate(&["install", "--family", "prot", "--help"], &plugins, &home);
+    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex install --family <family>"));
     // listed in the help
     let top = run_estate(&["--help"], &plugins, &home);
-    assert!(String::from_utf8_lossy(&top.stdout).contains("aoex install <family>"));
+    assert!(String::from_utf8_lossy(&top.stdout).contains("aoex install --family <family>"));
 }
 
 /// THE INSTALL MODULE IS aoex-sdlc, and only aoex-sdlc: aoex-ao (the
@@ -833,13 +922,13 @@ fn the_estate_verb_runs_only_sdlcs_card() {
         fs::create_dir_all(&base).unwrap();
         fs::write(base.join("install.yaml"), "name: install\n").unwrap();
     }
-    let a = run_estate(&["install", "prot"], &plugins, &home);
+    let a = run_estate(&["install", "--family", "prot"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
     let out = String::from_utf8_lossy(&a.stdout);
     assert!(out.contains(&format!("--file {} ", home.join("sdlc/specs/run/wf/base/install.yaml").display())), "{out}");
     // no sdlc card: refused, naming sdlc — ao's is not taken instead
     fs::remove_file(home.join("sdlc/specs/run/wf/base/install.yaml")).unwrap();
-    let b = run_estate(&["install", "prot"], &plugins, &home);
+    let b = run_estate(&["install", "--family", "prot"], &plugins, &home);
     assert_eq!(b.status.code(), Some(2), "{}", String::from_utf8_lossy(&b.stdout));
     assert!(b.stdout.is_empty(), "the engine is not called");
     assert!(String::from_utf8_lossy(&b.stderr).contains("the `install` card (sdlc) is not found"), "{}", String::from_utf8_lossy(&b.stderr));
