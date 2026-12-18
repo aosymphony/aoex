@@ -27,28 +27,33 @@ you drive it.
   (exit 2, "renamed to <new>"), with the new command; nothing runs. The
   old names:
   - `dvop` (now `sdlc`)
-- **Estate verbs** — `aoex install <family>
-  [category…]`, and `uninstall`, `update`, `verify`, `rebuild`, `build` the same way:
-  `aoex install prot` runs the sdlc family's `install` card
+- **Estate verbs** — `aoex install --family <family>
+  [--category <category>]`, and `uninstall`, `update`, `verify`, `rebuild`, `build` the same way:
+  `aoex install --family prot` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
   `$AO_FLEET_ROOT/sdlc`)
   through the workflow engine — `aoex wfen
   workflow run --file <card> --param FAMILY=prot --param
   DEPLOY_CATEGORY=host` — so the run is recorded like every engine run;
-  the card calls the family's deploy driver. The family must be one of
+  the card calls the family's deploy driver. `--category` names the
+  deploy category (default `host`), `--component` a component of it
+  (repeated for more); the driver's own options come last and are handed on.
+  The family must be one of
   the fleet registry (`REPOS.toml`; retired and embedded families are
-  not installable). **`aoex install ao` is refused** (exit 2): the
+  not installable). **`aoex install --family ao` is refused** (exit 2): the
   platform family is installed from its checkout, with the driver's
   verb-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate verb (a
   test gates it, as it gates the prvd verbs).
-  **Several families in one call**: `aoex install pkmg prot wfen [category…]` — every leading
-  word that names a family is one, the rest is the category — or
-  `aoex install --all`; one card per family in dependency order
+  **Several families in one call**: `aoex install --family pkmg --family prot --family wfen [--category <category>]` — or
+  `aoex install --all true`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
-  failure unless `--keep-going`, with a summary line (ok / failed / not
+  failure unless `--keep-going true`, with a summary line (ok / failed / not
   run). Each family still brings its own closure (the driver's
   `--install-deps`, default true).
+  **The former form** — the family and the category as positional words, a switch
+  without its value — runs as before with a warning that names today's
+  form, and is refused from v1.1.69 on (`specs/run/cli/former.yaml`).
 - **The install module's words** — `aoex families …` and `aoex licence …`
   run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
@@ -75,7 +80,7 @@ you drive it.
 A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task (user 2026-12-04):
 
 - The members: the families whose `suite` in `REPOS.toml` names the suite, the substrates that are operations of those, the suite itself when it has a command of its own (vift, acds), and the members `op/ao/specs/catalogs/suites.yaml` lists with the reason each belongs.
-- `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
+- `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install --family <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
 - `aoex <suite> --output json` is the same listing as JSON; the suite's GUI window reads it.
 - `aoex <suite> <member> <command> …` runs the member's command, always.
 - `aoex <suite> <command> …` runs the one member that has the command; the suite's own command comes first; the longest command decides.

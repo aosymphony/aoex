@@ -5,9 +5,9 @@ aoex\-translate \- translate (the ao family's command)
 .nf
 aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]
                [--lang CODE,...|--set NAME] [--engine claude|deepl]
-               [--estimate|--dry-run|--yes] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]
-               [--rules [--rule NAME]] [--status] [--review]
-aoex translate --patent <family|general> --office de|ep|us [--estimate|--dry-run|--yes]
+               [--estimate true|--dry-run true|--yes true] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]
+               [--rules true [--rule NAME]] [--status true] [--review true]
+aoex translate --patent <family|general> --office de|ep|us [--estimate true|--dry-run true|--yes true]
 .fi
 .SH DESCRIPTION
 The platform family's TRANSLATE command: all translation work of the
