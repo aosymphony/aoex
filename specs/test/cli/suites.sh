@@ -87,6 +87,13 @@ grep -q "the family idnt is now idpr — \`aoex idpr show config\`" "$tmp/alias.
 test "$(aoex iris show baseline 2>"$tmp/alias.txt")" = "idra: show baseline"
 grep -q "the family iris is now idra" "$tmp/alias.txt"
 uninstall idpr; uninstall idra
+# so do the five parts of the suite icts under their old names (user 2026-12-16)
+for pair in icas:icam icsv:icsm ifas:icaf ifsv:icsf iclc:iclm; do was=${pair%%:*}; now=${pair##*:}   # RENAME-KEEP
+    install "$now"
+    test "$(aoex "$was" show config 2>"$tmp/alias.txt")" = "$now: show config"
+    grep -q "the family $was is now $now — \`aoex $now show config\`" "$tmp/alias.txt"
+    uninstall "$now"
+done
 # the family user (usrm now, user management — user 2026-12-08) is refused by its old name, naming the new command
 install usrm
 old=user   # in a variable: the fleet's command scanners read literal words, and user is no family any more

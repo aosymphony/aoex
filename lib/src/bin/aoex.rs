@@ -439,6 +439,12 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
     ("idnt", "idpr"),
     ("iris", "idra"),
+    // user 2026-12-16: the parts of the suite icts have new names; the old ones run as the new ones for one release
+    ("icas", "icam"), // RENAME-KEEP
+    ("icsv", "icsm"), // RENAME-KEEP
+    ("ifas", "icaf"), // RENAME-KEEP
+    ("ifsv", "icsf"), // RENAME-KEEP
+    ("iclc", "iclm"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -485,6 +491,10 @@ mod renamed_tests {
         assert_eq!(aliased_family(&["uars"]), None);
         assert_eq!(aliased_family(&["idnt", "show", "config"]), Some("idpr"));
         assert_eq!(aliased_family(&["iris", "show", "baseline"]), Some("idra"));
+        for (old, new) in [("icas", "icam"), ("icsv", "icsm"), ("ifas", "icaf"), ("ifsv", "icsf"), ("iclc", "iclm")] { // RENAME-KEEP
+            assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
+            assert_eq!(aliased_family(&[new, "list", "assets"]), None);
+        }
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
             assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
