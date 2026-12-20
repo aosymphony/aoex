@@ -616,9 +616,8 @@ fn run_estate_as_of(args: &[&str], plugins: &Path, ao_home: &Path, as_of: Option
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
     cmd.env_clear();
-    if let Some(release) = as_of {
-        cmd.env("AO_FORMER_AS_OF", release);
-    }
+    // judged as the release before the refusal unless the test names another
+    cmd.env("AO_FORMER_AS_OF", as_of.unwrap_or("1.1.70"));
     cmd.env("AO_DATA", scratch_data());
     // no on-demand install from a test of something else (it would ask the
     // install module of whatever aoex-sdlc is next to the binary)
@@ -672,7 +671,7 @@ fn lone_aoex(dir: &Path) -> PathBuf {
 }
 
 /// ON-DEMAND INSTALL (2026-10-31): a family with no command is handed to the
-/// install module (`aoex-sdlc install on-demand <family>`); on 0 the command
+/// install module (`aoex-sdlc install on-demand --family <family>`); on 0 the command
 /// runs, unchanged; on 3 the call stops with 3; on 127 it is "plugin not found".
 fn run_plain(args: &[&str], plugins: &Path) -> std::process::Output {
     let mut cmd = Command::new(lone_aoex(plugins.parent().unwrap_or(plugins)));

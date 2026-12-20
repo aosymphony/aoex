@@ -1116,7 +1116,17 @@ fn former_expired(as_of: &str) -> bool {
         let mut p = lead.split('.').map(|n| n.parse::<u32>().ok());
         Some((p.next()??, p.next()??, p.next()??))
     };
-    matches!((version(FORMER_UNTIL), version(as_of)), (Some(u), Some(r)) if r >= u)
+    // a build PAST a tag (`1.1.70-3-g1a2b3c4`) is judged as the release it is on the way to — the
+    // families' rule (command_spec::former): a gate before the tag refuses what the release refuses
+    let judged = |s: &str| -> Option<(u32, u32, u32)> {
+        let (a, b, c) = version(s)?;
+        let s = s.trim().trim_start_matches('v');
+        let rest = &s[s.find(|ch: char| !(ch.is_ascii_digit() || ch == '.')).unwrap_or(s.len())..];
+        let mut parts = rest.trim_start_matches('-').split('-');
+        let past = parts.next().is_some_and(|n| !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()) && n != "0") && parts.next().is_some_and(|g| g.starts_with('g'));
+        Some(if past { (a, b, c + 1) } else { (a, b, c) })
+    };
+    matches!((version(FORMER_UNTIL), judged(as_of)), (Some(u), Some(r)) if r >= u)
 }
 
 /// The warning line of a former form — the families' wording.
@@ -1542,6 +1552,7 @@ mod estate_tests {
             assert_eq!(note(verb, &["--family", "prot", "--dry-run"], "1.1.68-3-g1a2b3c4").unwrap().len(), 1, "{verb}");
             // from the release that refuses the former forms on
             assert_eq!(note(verb, &["prot", "host"], "1.1.71").unwrap_err(), format!("aoex {verb} prot host is an old form, refused since v1.1.71 — write aoex {verb} --family prot --category host"), "{verb}");
+            assert!(note(verb, &["prot", "host"], "1.1.70-4-g1a2b3c4").is_err() && note(verb, &["prot", "host"], "1.1.70-dirty").is_ok() && note(verb, &["prot", "host"], "1.1.69-4-g1a2b3c4").is_ok(), "a build past v1.1.70 is on the way to v1.1.71");
             assert_eq!(note(verb, &["--all"], "v1.1.71").unwrap_err(), "--all without a value is an old form, refused since v1.1.71 — write --all true", "{verb}");
             assert!(note(verb, &["--all", "true"], "1.1.71").unwrap().is_empty(), "{verb}");
         }
@@ -1572,8 +1583,8 @@ mod estate_tests {
         let (s, _) = purge_call("uninstall", &["prot", "--purge"], &known).unwrap();
         assert_eq!((s.purge, s.positional, s.bare.clone()), (true, true, vec!["--purge"]));
         assert_eq!(
-            former_lines("uninstall", "aoex uninstall prot --purge", None, &s, None, "1.1.68").unwrap(),
-            ["warning: aoex uninstall prot --purge is an old form — write aoex uninstall --family prot --purge true (the old one is refused from v1.1.71)"]
+            former_lines("uninstall", "aoex uninstall prot --purge", None, &s, None, "1.1.68").unwrap(), // former-form: keep
+            ["warning: aoex uninstall prot --purge is an old form — write aoex uninstall --family prot --purge true (the old one is refused from v1.1.71)"] // former-form: keep
         );
         let (s, _) = purge_call("uninstall", &["--family", "prot", "--purge"], &known).unwrap();
         assert_eq!(former_lines("uninstall", "", None, &s, None, "1.1.68").unwrap(), ["warning: --purge without a value is an old form — write --purge true (the old one is refused from v1.1.71)"]);

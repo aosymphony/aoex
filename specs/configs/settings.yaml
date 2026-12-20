@@ -21,7 +21,7 @@ settings:
     values:
       - { value: default, meaning: "the fleet default — wfen's setting wfen.runs.wl-launch-default (daemon unless it says spawn)" }
       - { value: daemon, meaning: "the resident wlen scheduler places the steps of aoex's runs; when none holds the plane's tick, wlen is spawned instead (said once, recorded as wl_fallback)" }
-      - { value: spawn, meaning: "wlen is spawned for every step (aoex-wlen run --spawn): it places and runs the job itself, under the plane's partitions — wlen's built-in ones on a plane without a cluster config" }
+      - { value: spawn, meaning: "wlen is spawned for every step (aoex-wlen run --spawn true): it places and runs the job itself, under the plane's partitions — wlen's built-in ones on a plane without a cluster config" }
     default: default
     help: >-
       How every run of the family aoex — a command typed at a shell, a card
@@ -53,7 +53,7 @@ settings:
     type: enum
     values:
       - { value: default, meaning: "the fleet default — wfen's setting wfen.runs.wl-fast-default (auto unless it says yes or no)" }
-      - { value: "yes", meaning: "every step of aoex's runs that wlen can run fast is a fast run (aoex-wlen run --fast): admission against the node's overload and soft limits, no job record, no slot — standing steps too" }
+      - { value: "yes", meaning: "every step of aoex's runs that wlen can run fast is a fast run (aoex-wlen run --fast true): admission against the node's overload and soft limits, no job record, no slot — standing steps too" }
       - { value: "no", meaning: "every step of aoex's runs is a full wlen job: a record, an id, a slot of a partition" }
     default: default
     help: >-
@@ -63,7 +63,7 @@ settings:
       functionality is not used at all (to make the call to wlen as fast as
       possible)"; "in the fast version only the cpu, memory or io use is
       controlled to avoid overloading"). Automatic (the fleet default auto):
-      a step or a typed command is FAST — `aoex-wlen run --fast`, still a
+      a step or a typed command is FAST — `aoex-wlen run --fast true`, still a
       wlen process, spawned or reading the resident scheduler's sample —
       unless it needs the scheduler: a runner ssh, slurm, htcondor or wlen,
       a named partition (WLEN_PARTITION), a resource request (WLEN_CORES,

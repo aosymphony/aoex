@@ -58,7 +58,7 @@ you drive it.
   run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc check admission | install on-demand`).
-- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (ao-clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run <name> --family <family>`, `aoex bnch list`.
+- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (ao-clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run --benchmark <name> --family <family>`, `aoex bnch list`.
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s

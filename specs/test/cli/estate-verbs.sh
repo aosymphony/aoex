@@ -12,6 +12,8 @@
 estate_plane
 base="$AO_HOME/sdlc/specs/run/wf/base"
 
+# judged as the release before the refusal unless a line names another: an old form still runs, with its warning
+export AO_FORMER_AS_OF=1.1.70
 aoex install --family prot > "$tmp/i.txt" 2> "$tmp/i.err"
 grep -qx "wfen workflow run --file $base/install.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/i.txt"
 test "$(grep -c 'old form' "$tmp/i.err" || true)" = 0

@@ -20,6 +20,8 @@ cat > "$AO_HOME/ao/scripts/aoex.sh" <<'SH'
 echo "driver root=$AO_REPO_ROOT args=$*"
 case "$*" in *--budget-chars\ 0*) exit 4;; esac
 SH
+# judged as the release before the refusal unless a line names another: an old form still runs, with its warning
+export AO_FORMER_AS_OF=1.1.70
 aoex translate --estimate true --set all --kind messages > "$tmp/t.txt" 2> "$tmp/t.err"
 grep -qx "driver root=$AO_HOME/ao args=ao translate --estimate --set all --kind messages" "$tmp/t.txt"
 test "$(grep -c 'old form' "$tmp/t.err" || true)" = 0
