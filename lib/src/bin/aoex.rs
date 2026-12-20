@@ -268,8 +268,8 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return general_command(args[0], &args[1..], elapsed, started);
     }
 
-    // THE ESTATE VERBS (user-ruled 2026-10-20: "no aoex install <family>;
-    // for example aoex install prot; aoex install|uninstall|... ao is
+    // THE ESTATE VERBS (user-ruled 2026-10-20: "no aoex install --family <family>;
+    // for example aoex install --family prot; aoex install|uninstall|... ao is
     // invalid. aoex.sh install <family> (including ao) is valid"):
     // `aoex install|uninstall|update|verify|rebuild|build --family <family>
     // [--category <category>]` runs the sdlc family's card of that name with
