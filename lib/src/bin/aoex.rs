@@ -1099,7 +1099,7 @@ fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Select
 
 /// The release that refuses the former forms of the dispatcher's own
 /// commands (the families' is their table's, `specs/run/cli/former.yaml`).
-const FORMER_UNTIL: &str = "v1.1.69";
+const FORMER_UNTIL: &str = "v1.1.70";
 
 /// The release the former forms are judged against: `AO_FORMER_AS_OF`, else
 /// this binary's own — the families' rule (`command_spec::former::as_of`),
@@ -1108,7 +1108,7 @@ fn former_as_of() -> String {
     std::env::var("AO_FORMER_AS_OF").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| env!("AO_RELEASE").to_string())
 }
 
-/// Is the release `as_of` (`1.1.69`, `1.1.68-3-g1a2b3c4`) [`FORMER_UNTIL`] or
+/// Is the release `as_of` (`1.1.70`, `1.1.68-3-g1a2b3c4`) [`FORMER_UNTIL`] or
 /// a later one? A release that cannot be read is not.
 fn former_expired(as_of: &str) -> bool {
     let version = |s: &str| -> Option<(u32, u32, u32)> {
@@ -1469,7 +1469,7 @@ mod estate_tests {
             let s = select_families(verb, &["--family", "prot", "--category", "host"], &known).unwrap();
             assert_eq!((&s.families, &s.category, s.positional, s.bare.is_empty()), (&v(&["prot"]), &v(&["host"]), false, true), "{verb}");
             assert!(former_lines(verb, "", None, &s, None, "1.1.68").unwrap().is_empty(), "{verb}: today's form has no note");
-            assert!(former_lines(verb, "", None, &s, None, "1.1.69").unwrap().is_empty(), "{verb}: and is never refused");
+            assert!(former_lines(verb, "", None, &s, None, "1.1.70").unwrap().is_empty(), "{verb}: and is never refused");
             // the family alone: the category is the default
             let s = select_families(verb, &["--family=ao-prot"], &known).unwrap();
             assert_eq!((s.families, s.category.is_empty(), s.positional), (v(&["prot"]), true, false), "{verb}");
@@ -1503,7 +1503,7 @@ mod estate_tests {
     }
 
     /// THE FORMER FORM of each of the six estate commands still selects what
-    /// it selected, and is named with today's form; from v1.1.69 it is refused.
+    /// it selected, and is named with today's form; from v1.1.70 it is refused.
     #[test]
     fn the_former_form_runs_as_before_and_is_named() {
         let known = v(&["pkmg", "prot", "wfen"]);
@@ -1519,43 +1519,43 @@ mod estate_tests {
             assert!(old.positional && !new.positional, "{verb}");
             assert_eq!(
                 note(verb, &["prot", "host"], "1.1.68").unwrap(),
-                [format!("warning: aoex {verb} prot host is an old form — write aoex {verb} --family prot --category host (the old one is refused from v1.1.69)")],
+                [format!("warning: aoex {verb} prot host is an old form — write aoex {verb} --family prot --category host (the old one is refused from v1.1.70)")],
                 "{verb}"
             );
-            assert_eq!(note(verb, &["prot"], "1.1.68").unwrap(), [format!("warning: aoex {verb} prot is an old form — write aoex {verb} --family prot (the old one is refused from v1.1.69)")], "{verb}");
+            assert_eq!(note(verb, &["prot"], "1.1.68").unwrap(), [format!("warning: aoex {verb} prot is an old form — write aoex {verb} --family prot (the old one is refused from v1.1.70)")], "{verb}");
             // several families, a component, a driver option, bare switches: one line says the whole call
             let old = select_families(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], &known).unwrap();
             assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "--release", "v1.1.65"]), true, true), "{verb}");
             assert_eq!(
                 note(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], "1.1.68").unwrap(),
                 [format!(
-                    "warning: aoex {verb} --dry-run prot ao-pkmg --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkmg --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.69)"
+                    "warning: aoex {verb} --dry-run prot ao-pkmg --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkmg --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.70)"
                 )],
                 "{verb}"
             );
             // a switch without its value beside today's flags: its own line
             assert_eq!(
                 note(verb, &["--all", "--keep-going"], "1.1.68").unwrap(),
-                ["warning: --all without a value is an old form — write --all true (the old one is refused from v1.1.69)", "warning: --keep-going without a value is an old form — write --keep-going true (the old one is refused from v1.1.69)"],
+                ["warning: --all without a value is an old form — write --all true (the old one is refused from v1.1.70)", "warning: --keep-going without a value is an old form — write --keep-going true (the old one is refused from v1.1.70)"],
                 "{verb}"
             );
             assert_eq!(note(verb, &["--family", "prot", "--dry-run"], "1.1.68-3-g1a2b3c4").unwrap().len(), 1, "{verb}");
             // from the release that refuses the former forms on
-            assert_eq!(note(verb, &["prot", "host"], "1.1.69").unwrap_err(), format!("aoex {verb} prot host is an old form, refused since v1.1.69 — write aoex {verb} --family prot --category host"), "{verb}");
-            assert_eq!(note(verb, &["--all"], "v1.1.70").unwrap_err(), "--all without a value is an old form, refused since v1.1.69 — write --all true", "{verb}");
-            assert!(note(verb, &["--all", "true"], "1.1.69").unwrap().is_empty(), "{verb}");
+            assert_eq!(note(verb, &["prot", "host"], "1.1.70").unwrap_err(), format!("aoex {verb} prot host is an old form, refused since v1.1.70 — write aoex {verb} --family prot --category host"), "{verb}");
+            assert_eq!(note(verb, &["--all"], "v1.1.70").unwrap_err(), "--all without a value is an old form, refused since v1.1.70 — write --all true", "{verb}");
+            assert!(note(verb, &["--all", "true"], "1.1.70").unwrap().is_empty(), "{verb}");
         }
         // the family form names the family by its place: only the category is a former form there
         let s = select_families("install", &["--family", "bnch", "host", "bench"], &v(&["bnch"])).unwrap();
         assert_eq!(todays_form("install", Some("bnch"), &s, None), "aoex bnch install --category host --component bench");
         assert_eq!(
             former_lines("install", "aoex bnch install host bench", Some("bnch"), &s, None, "1.1.68").unwrap(),
-            ["warning: aoex bnch install host bench is an old form — write aoex bnch install --category host --component bench (the old one is refused from v1.1.69)"]
+            ["warning: aoex bnch install host bench is an old form — write aoex bnch install --category host --component bench (the old one is refused from v1.1.70)"]
         );
         let s = select_families("uninstall", &["--family", "bnch"], &v(&["bnch"])).unwrap();
-        assert!(former_lines("uninstall", "aoex bnch uninstall", Some("bnch"), &s, None, "1.1.69").unwrap().is_empty());
+        assert!(former_lines("uninstall", "aoex bnch uninstall", Some("bnch"), &s, None, "1.1.70").unwrap().is_empty());
         // the release is read as the families read it
-        assert!(super::former_expired("1.1.69") && super::former_expired("v1.2.0") && super::former_expired("1.1.69-2-gabc"));
+        assert!(super::former_expired("1.1.70") && super::former_expired("v1.2.0") && super::former_expired("1.1.70-2-gabc"));
         assert!(!super::former_expired("1.1.68") && !super::former_expired("1.1.68-41-g0aa9da7d-dirty") && !super::former_expired("unknown"));
     }
 
@@ -1573,10 +1573,10 @@ mod estate_tests {
         assert_eq!((s.purge, s.positional, s.bare.clone()), (true, true, vec!["--purge"]));
         assert_eq!(
             former_lines("uninstall", "aoex uninstall prot --purge", None, &s, None, "1.1.68").unwrap(),
-            ["warning: aoex uninstall prot --purge is an old form — write aoex uninstall --family prot --purge true (the old one is refused from v1.1.69)"]
+            ["warning: aoex uninstall prot --purge is an old form — write aoex uninstall --family prot --purge true (the old one is refused from v1.1.70)"]
         );
         let (s, _) = purge_call("uninstall", &["--family", "prot", "--purge"], &known).unwrap();
-        assert_eq!(former_lines("uninstall", "", None, &s, None, "1.1.68").unwrap(), ["warning: --purge without a value is an old form — write --purge true (the old one is refused from v1.1.69)"]);
+        assert_eq!(former_lines("uninstall", "", None, &s, None, "1.1.68").unwrap(), ["warning: --purge without a value is an old form — write --purge true (the old one is refused from v1.1.70)"]);
         // --purge false is no purge
         assert!(!purge_call("uninstall", &["--family", "prot", "--purge", "false"], &known).unwrap().0.purge);
         assert_eq!(super::without_purge(&["--family", "prot", "--purge", "false", "--dry-run", "true"]), ["--family", "prot", "--dry-run", "true"]);
@@ -1984,7 +1984,7 @@ const ESTATE_MAN: &str = "Estate verb: run the sdlc family's card of this name\n
      reversed for uninstall), stopping at the first failure unless\n\
      \\-\\-keep\\-going true; each family still brings its own closure.\n\
      The former form, aoex <verb> <family>... [category...], and a switch\n\
-     without its value are taken with a warning until v1.1.69.";
+     without its value are taken with a warning until v1.1.70.";
 
 /// `aoex gen-man --package aoex --out <dir>`: the dispatcher's OWN
 /// man page, from the same surface `--help` prints — the source stays

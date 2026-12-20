@@ -6,7 +6,7 @@
 # `aoex <family> install|uninstall …` is the same call. The family is --family, the category
 # --category, its components --component; the former form (the family and the category as
 # positional words, a switch without its value) runs the same and is named on stderr with
-# today's form, and is refused from v1.1.69 on (AO_FORMER_AS_OF).
+# today's form, and is refused from v1.1.70 on (AO_FORMER_AS_OF).
 # The engine and the install module are stand-ins: nothing is installed.
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 estate_plane
@@ -23,24 +23,24 @@ aoex install --family prot --dry-run true > "$tmp/i3.txt"
 grep -q '^DRY RUN — aoex install: 1 family in dependency order: prot (category host)' "$tmp/i3.txt"
 grep -q '^wfen dry workflow run --file .*install.yaml --param FAMILY=prot' "$tmp/i3.txt"
 
-# THE FORMER FORM of each of the six: the same call of the engine as today's form, and the warning; refused from v1.1.69 on
+# THE FORMER FORM of each of the six: the same call of the engine as today's form, and the warning; refused from v1.1.70 on
 for v in install uninstall update verify rebuild build; do
     aoex "$v" --family prot --category host --component all > "$tmp/new.txt" 2> "$tmp/new.err"
     grep -qx "wfen workflow run --file $base/$v.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host all" "$tmp/new.txt"
     test "$(grep -c 'old form' "$tmp/new.err" || true)" = 0
     aoex "$v" prot host all > "$tmp/old.txt" 2> "$tmp/old.err"     # former-form: keep
     cmp -s "$tmp/new.txt" "$tmp/old.txt"
-    grep -qx "warning: aoex $v prot host all is an old form — write aoex $v --family prot --category host --component all (the old one is refused from v1.1.69)" "$tmp/old.err"
+    grep -qx "warning: aoex $v prot host all is an old form — write aoex $v --family prot --category host --component all (the old one is refused from v1.1.70)" "$tmp/old.err"
     aoex "$v" prot > "$tmp/old1.txt" 2> "$tmp/old1.err"             # former-form: keep
     grep -qx "wfen workflow run --file $base/$v.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/old1.txt"
-    grep -qx "warning: aoex $v prot is an old form — write aoex $v --family prot (the old one is refused from v1.1.69)" "$tmp/old1.err"
+    grep -qx "warning: aoex $v prot is an old form — write aoex $v --family prot (the old one is refused from v1.1.70)" "$tmp/old1.err"
     aoex "$v" --family prot --dry-run > "$tmp/bare.txt" 2> "$tmp/bare.err"   # former-form: keep
     grep -q "^DRY RUN — aoex $v: 1 family" "$tmp/bare.txt"
-    grep -qx 'warning: --dry-run without a value is an old form — write --dry-run true (the old one is refused from v1.1.69)' "$tmp/bare.err"
-    rc=0; AO_FORMER_AS_OF=1.1.69 aoex "$v" prot host > "$tmp/over.txt" 2> "$tmp/over.err" || rc=$?   # former-form: keep
+    grep -qx 'warning: --dry-run without a value is an old form — write --dry-run true (the old one is refused from v1.1.70)' "$tmp/bare.err"
+    rc=0; AO_FORMER_AS_OF=1.1.70 aoex "$v" prot host > "$tmp/over.txt" 2> "$tmp/over.err" || rc=$?   # former-form: keep
     test "$rc" = 2; test ! -s "$tmp/over.txt"
-    grep -qx "error: aoex $v prot host is an old form, refused since v1.1.69 — write aoex $v --family prot --category host" "$tmp/over.err"
-    AO_FORMER_AS_OF=1.1.69 aoex "$v" --family prot --category host > "$tmp/still.txt" 2> "$tmp/still.err"
+    grep -qx "error: aoex $v prot host is an old form, refused since v1.1.70 — write aoex $v --family prot --category host" "$tmp/over.err"
+    AO_FORMER_AS_OF=1.1.70 aoex "$v" --family prot --category host > "$tmp/still.txt" 2> "$tmp/still.err"
     grep -qx "wfen workflow run --file $base/$v.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/still.txt"
 done
 aoex install prot pkmg host > "$tmp/i4.txt" 2> "$tmp/i4.err"       # former-form: keep
@@ -53,7 +53,7 @@ grep -qx "wfen workflow run --file $base/install.yaml --param FAMILY=prot --para
 test "$(grep -c 'old form' "$tmp/ff.err" || true)" = 0
 aoex prot install host bench > "$tmp/ffo.txt" 2> "$tmp/ffo.err"    # former-form: keep
 cmp -s "$tmp/ff.txt" "$tmp/ffo.txt"
-grep -qx 'warning: aoex prot install host bench is an old form — write aoex prot install --category host --component bench (the old one is refused from v1.1.69)' "$tmp/ffo.err"
+grep -qx 'warning: aoex prot install host bench is an old form — write aoex prot install --category host --component bench (the old one is refused from v1.1.70)' "$tmp/ffo.err"
 aoex ao-pkmg uninstall --category host > "$tmp/ff2.txt"
 grep -qx "wfen workflow run --file $base/uninstall.yaml --param FAMILY=pkmg --param DEPLOY_CATEGORY=host" "$tmp/ff2.txt"
 rc=0; aoex nosuch install --category host > "$tmp/ff3.txt" 2>&1 || rc=$?

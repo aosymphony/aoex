@@ -1,6 +1,6 @@
 # specs/run/cli/former.yaml — the former forms of the dispatcher's own commands (accepted with a warning until `until`, then refused).
 family: aoex
-until: v1.1.69
+until: v1.1.70
 commands: []
 flags: []
 positionals:       # the family and the category as positional words: aoex install prot host all -> aoex install --family prot --category host --component all

@@ -53,7 +53,7 @@ you drive it.
   `--install-deps`, default true).
   **The former form** — the family and the category as positional words, a switch
   without its value — runs as before with a warning that names today's
-  form, and is refused from v1.1.69 on (`specs/run/cli/former.yaml`).
+  form, and is refused from v1.1.70 on (`specs/run/cli/former.yaml`).
 - **The install module's words** — `aoex families …` and `aoex licence …`
   run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
