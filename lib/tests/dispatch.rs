@@ -611,7 +611,7 @@ fn run_estate(args: &[&str], plugins: &Path, ao_home: &Path) -> std::process::Ou
 }
 
 /// [`run_estate`] judged as the release `as_of` (AO_FORMER_AS_OF: from
-/// v1.1.70 on a former form is refused).
+/// v1.1.71 on a former form is refused).
 fn run_estate_as_of(args: &[&str], plugins: &Path, ao_home: &Path, as_of: Option<&str>) -> std::process::Output {
     let mut cmd = Command::new(aoex_bin());
     cmd.args(args);
@@ -761,7 +761,7 @@ fn the_estate_verb_runs_the_sdlc_card_through_the_engine() {
 /// BOTH FORMS OF EACH OF THE SIX ESTATE COMMANDS: today's
 /// (`--family`, `--category`) and the former one (the family and the category
 /// as positional words) reach the engine with the same words; the former one
-/// is named on stderr with today's, and refused from v1.1.70 on.
+/// is named on stderr with today's, and refused from v1.1.71 on.
 #[test]
 fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
     let tmp = TempDir::new().unwrap();
@@ -782,7 +782,7 @@ fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
         assert!(old.status.success(), "{v}: {}", text(&old.stderr));
         assert_eq!(text(&old.stdout), text(&new.stdout), "{v}: the former form runs what today's runs");
         assert!(
-            text(&old.stderr).lines().any(|l| l == format!("warning: aoex {v} prot host is an old form — write aoex {v} --family prot --category host (the old one is refused from v1.1.70)")),
+            text(&old.stderr).lines().any(|l| l == format!("warning: aoex {v} prot host is an old form — write aoex {v} --family prot --category host (the old one is refused from v1.1.71)")),
             "{v}: {}",
             text(&old.stderr)
         );
@@ -800,16 +800,16 @@ fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
         let new = run_estate(&[v, "--all", "true"], &plugins, &home);
         assert!(old.status.success() && new.status.success(), "{v}");
         assert_eq!(text(&old.stdout), text(&new.stdout), "{v}");
-        assert!(text(&old.stderr).contains("warning: --all without a value is an old form — write --all true (the old one is refused from v1.1.70)"), "{v}: {}", text(&old.stderr));
+        assert!(text(&old.stderr).contains("warning: --all without a value is an old form — write --all true (the old one is refused from v1.1.71)"), "{v}: {}", text(&old.stderr));
         assert!(!text(&new.stderr).contains("old form"), "{v}");
         // from the release that refuses the former forms on: nothing runs
         for former in [&[v, "prot", "host"][..], &[v, "prot"], &[v, "--all"], &[v, "--family", "prot", "--dry-run"]] {
-            let over = run_estate_as_of(former, &plugins, &home, Some("1.1.70"));
+            let over = run_estate_as_of(former, &plugins, &home, Some("1.1.71"));
             assert_eq!(over.status.code(), Some(2), "{former:?}");
             assert!(over.stdout.is_empty(), "{former:?}: the engine is not called");
-            assert!(text(&over.stderr).contains("is an old form, refused since v1.1.70 — write "), "{former:?}: {}", text(&over.stderr));
+            assert!(text(&over.stderr).contains("is an old form, refused since v1.1.71 — write "), "{former:?}: {}", text(&over.stderr));
         }
-        let still = run_estate_as_of(&[v, "--family", "prot", "--category", "host", "--dry-run", "false"], &plugins, &home, Some("1.1.70"));
+        let still = run_estate_as_of(&[v, "--family", "prot", "--category", "host", "--dry-run", "false"], &plugins, &home, Some("1.1.71"));
         assert!(still.status.success(), "{v}: {}", text(&still.stderr));
         assert_eq!(text(&still.stdout).trim(), engine, "{v}: today's form is never refused");
     }
@@ -853,7 +853,7 @@ fn several_families_run_in_dependency_order_and_uninstall_reverses() {
     // the former form: several families as leading words
     let c = run_estate(&["install", "prot", "pkmg", "host"], &plugins, &home);
     assert_eq!(fams(&c), ["pkmg", "prot"]);
-    assert!(String::from_utf8_lossy(&c.stderr).contains("write aoex install --family prot --family pkmg --category host (the old one is refused from v1.1.70)"), "{}", String::from_utf8_lossy(&c.stderr));
+    assert!(String::from_utf8_lossy(&c.stderr).contains("write aoex install --family prot --family pkmg --category host (the old one is refused from v1.1.71)"), "{}", String::from_utf8_lossy(&c.stderr));
 }
 
 #[test]

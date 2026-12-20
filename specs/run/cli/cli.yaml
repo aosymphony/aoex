@@ -142,7 +142,7 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. The former form `aoex install <family>…
       [category…]` and a switch without its value are taken with a
-      warning until v1.1.70.
+      warning until v1.1.71.
     parameters:
       family:
         help: |-
@@ -211,7 +211,7 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. The former form `aoex uninstall <family>…
       [category…]` and a switch without its value are taken with a
-      warning until v1.1.70.
+      warning until v1.1.71.
     parameters:
       family:
         help: |-
@@ -298,7 +298,7 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. The former form `aoex update <family>…
       [category…]` and a switch without its value are taken with a
-      warning until v1.1.70.
+      warning until v1.1.71.
     parameters:
       family:
         help: |-
@@ -367,7 +367,7 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. The former form `aoex verify <family>…
       [category…]` and a switch without its value are taken with a
-      warning until v1.1.70.
+      warning until v1.1.71.
     parameters:
       family:
         help: |-
@@ -435,7 +435,7 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. The former form `aoex rebuild <family>…
       [category…]` and a switch without its value are taken with a
-      warning until v1.1.70.
+      warning until v1.1.71.
     parameters:
       family:
         help: |-
@@ -503,7 +503,7 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. The former form `aoex build <family>…
       [category…]` and a switch without its value are taken with a
-      warning until v1.1.70.
+      warning until v1.1.71.
     parameters:
       family:
         help: |-

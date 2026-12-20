@@ -27,8 +27,8 @@ aoex translate --status true --review false --lang de,fr > "$tmp/s.txt"
 grep -qx "driver root=$AO_HOME/ao args=ao translate --status --lang de,fr" "$tmp/s.txt"
 aoex translate --estimate --set all > "$tmp/o.txt" 2> "$tmp/o.err"     # former-form: keep
 grep -qx "driver root=$AO_HOME/ao args=ao translate --estimate --set all" "$tmp/o.txt"
-grep -qx 'warning: --estimate without a value is an old form — write --estimate true (the old one is refused from v1.1.70)' "$tmp/o.err"
-rc=0; AO_FORMER_AS_OF=1.1.70 aoex translate --estimate --set all > "$tmp/o2.txt" 2>&1 || rc=$?   # former-form: keep
-test "$rc" = 2; grep -q 'error: --estimate without a value is an old form, refused since v1.1.70 — write --estimate true' "$tmp/o2.txt"
+grep -qx 'warning: --estimate without a value is an old form — write --estimate true (the old one is refused from v1.1.71)' "$tmp/o.err"
+rc=0; AO_FORMER_AS_OF=1.1.71 aoex translate --estimate --set all > "$tmp/o2.txt" 2>&1 || rc=$?   # former-form: keep
+test "$rc" = 2; grep -q 'error: --estimate without a value is an old form, refused since v1.1.71 — write --estimate true' "$tmp/o2.txt"
 rc=0; aoex translate --yes true --budget-chars 0 > "$tmp/b.txt" 2>&1 || rc=$?
 test "$rc" = 4
