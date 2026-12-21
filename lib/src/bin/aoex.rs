@@ -848,7 +848,7 @@ fn without_purge<'a>(args: &[&'a str]) -> Vec<&'a str> {
 /// the families and the dry run, which is true unless `--dry-run false` is
 /// said. It takes whole families, named one by one: no category, no `--all`.
 /// `--approval <id>` is handed on to the command that asks for it, `aoex ao
-/// purge family`; an approval is of one command, so of one family.
+/// purge`; an approval is of one command, so of one family.
 /// `--purge false` is no purge (`purge` of the selection says which).
 fn purge_call(verb: &str, args: &[&str], known: &[String]) -> Result<(Selection, Option<String>), String> {
     let said = args.iter().any(|a| *a == "--dry-run" || a.starts_with("--dry-run="));
@@ -903,7 +903,7 @@ fn purge_call(verb: &str, args: &[&str], known: &[String]) -> Result<(Selection,
     Ok((sel, approval))
 }
 
-/// Each family by `aoex ao purge family`, which uninstalls it, deletes what
+/// Each family by `aoex ao purge`, which uninstalls it, deletes what
 /// it leaves behind and asks for the second pair of eyes on a production
 /// estate; the first that fails ends the call.
 fn purge_families(families: &[String], dry_run: bool, approval: Option<&str>) -> u8 {
@@ -914,7 +914,7 @@ fn purge_families(families: &[String], dry_run: bool, approval: Option<&str>) ->
     for f in families {
         let said = if dry_run { "true" } else { "false" };
         let mut call = Command::new(&ao.path);
-        call.args(["purge", "family", "--family", f, "--dry-run", said]);
+        call.args(["purge", "--family", f, "--dry-run", said]);
         if let Some(id) = approval {
             call.args(["--approval", id]);
         }
