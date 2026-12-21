@@ -440,11 +440,18 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("idnt", "idpr"),
     ("iris", "idra"),
     // user 2026-12-16: the parts of the suite icts have new names; the old ones run as the new ones for one release
-    ("icas", "icam"), // RENAME-KEEP
+    ("icas", "asim"), // RENAME-KEEP (icas was icam until 2026-12-20: the name of today)
     ("icsv", "icsm"), // RENAME-KEEP
-    ("ifas", "icaf"), // RENAME-KEEP
+    ("ifas", "asfm"), // RENAME-KEEP (ifas was icaf until 2026-12-20)
     ("ifsv", "icsf"), // RENAME-KEEP
     ("iclc", "iclm"), // RENAME-KEEP
+    // user 2026-12-20: the asset families and the estate inventory have new names; the old ones run as the new ones for one release
+    ("pasm", "aspm"), // RENAME-KEEP
+    ("uasm", "asum"), // RENAME-KEEP
+    ("icam", "asim"), // RENAME-KEEP
+    ("icaf", "asfm"), // RENAME-KEEP
+    ("sprm", "asrm"), // RENAME-KEEP
+    ("invt", "estm"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -491,7 +498,11 @@ mod renamed_tests {
         assert_eq!(aliased_family(&["uars"]), None);
         assert_eq!(aliased_family(&["idnt", "show", "config"]), Some("idpr"));
         assert_eq!(aliased_family(&["iris", "show", "baseline"]), Some("idra"));
-        for (old, new) in [("icas", "icam"), ("icsv", "icsm"), ("ifas", "icaf"), ("ifsv", "icsf"), ("iclc", "iclm")] { // RENAME-KEEP
+        for (old, new) in [("icas", "asim"), ("icsv", "icsm"), ("ifas", "asfm"), ("ifsv", "icsf"), ("iclc", "iclm")] { // RENAME-KEEP
+            assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
+            assert_eq!(aliased_family(&[new, "list", "assets"]), None);
+        }
+        for (old, new) in [("pasm", "aspm"), ("uasm", "asum"), ("icam", "asim"), ("icaf", "asfm"), ("sprm", "asrm"), ("invt", "estm")] { // RENAME-KEEP
             assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
             assert_eq!(aliased_family(&[new, "list", "assets"]), None);
         }
