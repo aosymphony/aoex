@@ -561,7 +561,9 @@ fn admit(families: &[String]) -> u8 {
     // `check admission`: 0 admitted, 3 refused. Any other answer is asked again
     // by the command's earlier name — an install module installed before it
     // had this one knows only that
-    let ask = |words: [&str; 2]| child::status(Command::new(&m.path).args(words).arg("--quiet").args(families));
+    // the current form: `--quiet true`, each family by its flag (the bare
+    // switch and the positional families are old forms, refused)
+    let ask = |words: [&str; 2]| child::status(Command::new(&m.path).args(words).args(["--quiet", "true"]).args(families.iter().flat_map(|f| ["--family", f.as_str()])));
     let said = match ask(["check", "admission"]) {
         Ok(s) if !matches!(s.code(), Some(0 | 3)) => ask(["install", "admit"]),
         r => r,
@@ -587,7 +589,7 @@ fn family_like(name: &str) -> bool {
 }
 
 /// `aoex <family> …` with no `aoex-<family>`: ask the install module
-/// (`aoex-<owner> install on-demand <family>`). Its exit: 0 installed, 127
+/// (`aoex-<owner> install on-demand --family <family>`). Its exit: 0 installed, 127
 /// not a family (the classic not-found), anything else stops the call with
 /// that code (3: refused or declined — it said why).
 fn on_demand(env: &Env, name: &str) -> OnDemand {
@@ -595,7 +597,7 @@ fn on_demand(env: &Env, name: &str) -> OnDemand {
         return OnDemand::NotAFamily;
     }
     let Some(m) = install_module(env) else { return OnDemand::NotAFamily };
-    match child::status(Command::new(&m.path).args(["install", "on-demand", name]).env("AO_ON_DEMAND_ACTIVE", name)) {
+    match child::status(Command::new(&m.path).args(["install", "on-demand", "--family", name]).env("AO_ON_DEMAND_ACTIVE", name)) {
         Ok(s) => match s.code().unwrap_or(1) {
             0 => OnDemand::Installed,
             127 => OnDemand::NotAFamily,
