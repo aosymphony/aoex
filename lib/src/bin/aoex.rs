@@ -252,6 +252,14 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         return plugin_subcommand(args, elapsed, started);
     }
 
+    // THE MCP SERVER (MAIN ruling 2026-12-22, obsv gap analysis 4.2.6: ONE
+    // server in the shared router for every family): `aoex mcp …` is aoex's
+    // own command, run by its binary ao-mcp, installed beside aoex — never
+    // a family, never installed on demand (no family may be named mcp).
+    if args[0] == MCP_WORD {
+        return mcp_word(&args[1..], elapsed, started);
+    }
+
     // The GENERAL commands (user-ruled 2026-08-07/08): functionality
     // aoex implements FOR every package, callable BOTH ways —
     // the general form `aoex <general-cmd> --package <family> [args…]`
@@ -518,6 +526,47 @@ mod renamed_tests {
             assert!(!RENAMED_FAMILIES[i + 1..].iter().any(|(o, _)| o == old), "{old} is listed twice");
         }
     }
+}
+
+/// THE MCP SERVER's word: `aoex mcp serve|list tools …`.
+const MCP_WORD: &str = "mcp";
+
+/// The MCP server's binary: `ao-mcp`, not `aoex-mcp` — a `$AO_HOME/bin/aoex-<x>`
+/// makes `<x>` an installed family (`fndn_prim::place`).
+const MCP_BIN: &str = "ao-mcp";
+
+/// WHERE THE MCP SERVER IS: `AO_MCP_BIN`, beside this binary (its real
+/// place, `$AO_HOME/aoex/bin`), the install dir, then `$PATH`.
+fn mcp_binary(env: &Env) -> Option<std::path::PathBuf> {
+    if let Some(p) = std::env::var_os("AO_MCP_BIN").filter(|p| !p.is_empty()) {
+        return Some(std::path::PathBuf::from(p));
+    }
+    let name = format!("{MCP_BIN}{}", std::env::consts::EXE_SUFFIX);
+    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(&name)));
+    let install = Some(env.effective_install_dir().join(&name));
+    let path = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).map(|d| d.join(&name)).collect::<Vec<_>>()).unwrap_or_default();
+    beside.into_iter().chain(install).chain(path).find(|p| p.is_file())
+}
+
+/// `aoex mcp …` → `ao-mcp …`: the MCP server, beside the dispatcher
+/// (the dispatcher itself carries no async runtime).
+fn mcp_word(args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    let env = Env::from_process();
+    let Some(m) = mcp_binary(&env) else {
+        eprintln!("aoex mcp: the MCP server ({MCP_BIN}) is not installed — it ships with aoex: `scripts/aoex.sh update aoex`");
+        return EXIT_PLUGIN_NOT_FOUND;
+    };
+    let code = match child::status(Command::new(&m).args(args)) {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoex mcp: failed to exec {}: {e}", m.display());
+            1
+        }
+    };
+    if elapsed {
+        eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+    }
+    code
 }
 
 /// The install module's top-level words (no family may be named like one).
@@ -2042,6 +2091,8 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex keygen \\-\\-package <family> [args]\n\
          aoex <family> prvd [args...]\n\
          aoex install|uninstall|update|verify|rebuild|build \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>]\n\
+         aoex mcp serve [\\-\\-transport stdio|http] [\\-\\-listen ADDR] [\\-\\-tls\\-cert FILE] [\\-\\-tls\\-key FILE]\n\
+         aoex mcp list tools [\\-\\-output text|json]\n\
          aoex \\-\\-version\n\
          .fi\n\
          .SH DESCRIPTION\n\
@@ -2081,7 +2132,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 12] = [
+    let verbs: [(&str, &str, &str); 13] = [
         (
             "list",
             "aoex list plugins",
@@ -2166,6 +2217,32 @@ fn gen_own_man(args: &[&str]) -> u8 {
              and language what is missing, machine-translated, reviewed and\n\
              approved. Patents only with \\-\\-patent, never in all.",
         ),
+        (
+            "mcp",
+            "aoex mcp serve [\\-\\-transport stdio|http] [\\-\\-listen ADDR] [\\-\\-tls\\-cert FILE] [\\-\\-tls\\-key FILE]\n\
+             \x20              [\\-\\-allowed\\-host HOST]... [\\-\\-family FAMILY]...\n\
+             aoex mcp list tools [\\-\\-family FAMILY]... [\\-\\-output text|json]",
+            "THE MCP SERVER of AO, one for every family (run by aoex\\-mcp,\n\
+             installed beside aoex). Its tools are the installed families'\n\
+             commands (their cli.yaml), named <family>_<command words>, shown\n\
+             and callable as far as the caller's rights reach (the rights\n\
+             table: the permission the router asks for the command). Read\n\
+             commands are offered; change commands only with the setting\n\
+             aoex.mcp.changes = allow, and then always as a DRY RUN first \\(em\n\
+             its answer carries a confirm token, and the same call with it\n\
+             runs the change (once, within 600 s). A family's\n\
+             specs/run/mcp/tools.yaml describes its first tools for an\n\
+             assistant and names its resources (ao://<family>/<name>).\n\
+             \\-\\-transport stdio (default) serves the account that starts it;\n\
+             \\-\\-transport http serves streamable HTTP at https://ADDR/mcp \\(em\n\
+             TLS only (AO's TLS provider; \\-\\-tls\\-cert/\\-\\-tls\\-key or the\n\
+             settings aoex.mcp.tls\\-cert/tls\\-key), every request with\n\
+             Authorization: Bearer <session> of `aoex usrm login` (401\n\
+             without one, 403 refused); an estate without accounts does not\n\
+             start it. A tool runs as its command through aoex, with the\n\
+             caller's session; the family's own access check runs too.\n\
+             `list tools` prints the tools the caller would see.",
+        ),
     ];
     let mut count = 0usize;
     if let Err(e) = std::fs::create_dir_all(out)
@@ -2181,6 +2258,8 @@ fn gen_own_man(args: &[&str]) -> u8 {
             "aoex estate verb"
         } else if verb == AO_TRANSLATE {
             "the ao family's command"
+        } else if verb == MCP_WORD {
+            "aoex's MCP server"
         } else {
             "aoex general command"
         };
@@ -2229,6 +2308,9 @@ fn print_help_text(env: &Env) {
     println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
+    println!("    aoex mcp serve [--transport stdio|http] …   (the MCP server: the families' commands as tools, by your rights;");
+    println!("                                            reads by default, changes only with aoex.mcp.changes = allow, dry run first)");
+    println!("    aoex mcp list tools [--output json]     (the tools you would see)");
     println!("    aoex --version");
     println!();
     println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");

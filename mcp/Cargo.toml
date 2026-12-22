@@ -1,0 +1,52 @@
+# THE MCP SERVER OF AO (`aoex mcp serve`, the binary `ao-mcp` — not
+# `aoex-mcp`: a binary `$AO_HOME/bin/aoex-<x>` makes <x> an installed family): one
+# server for every family, beside the dispatcher (MAIN ruling 4.2.6 of the
+# obsv gap analysis: "ONE server in the shared router for every family").
+# Its tools are the installed families' commands (their cli.yaml), shown by
+# the caller's rights; read commands by default, change commands only with
+# the setting aoex.mcp.changes = allow and then always a dry run first.
+# A crate of its own so the dispatcher stays free of an async runtime.
+[package]
+name = "aoex-mcp"
+description = "AO Platform — the MCP server of every family: `aoex mcp serve` over stdio and streamable HTTP (TLS, signed-in sessions), the families' commands as tools by the caller's rights"
+readme.workspace = true
+version      = { workspace = true }
+edition      = { workspace = true }
+authors      = { workspace = true }
+license      = { workspace = true }
+rust-version = { workspace = true }
+
+[lib]
+name = "aoex_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ao-mcp"
+path = "src/main.rs"
+
+[dependencies]
+# the official Rust MCP SDK (Apache-2.0); no default features: chrono stays
+# out (RUSTSEC-2026-0543), no macros (the tools are derived, not declared)
+rmcp = { version = "3.17", default-features = false, features = ["base64", "server", "transport-io", "transport-streamable-http-server"] }
+# the command specs, the activity catalog, the rights table, the access
+# question and the dry-run classifier — the router's own (MIT)
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.71" }
+# the estate's roots and the env-file dialect of the settings
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.71" }
+# THE TLS PROVIDER of AO (aws-lc-rs, X25519MLKEM768 first)
+fndn-tls = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.71" }
+rustls = { version = "0.23.44", default-features = false, features = ["std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-std", "process", "signal", "time", "sync"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio"] }
+hyper-util = { version = "0.1", features = ["server-auto", "service", "tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+# build.rs: the release it was built from (command_spec::release::stamp)
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.71" }
