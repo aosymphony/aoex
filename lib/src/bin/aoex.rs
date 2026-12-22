@@ -226,7 +226,9 @@ mod leading_tests {
 fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // A FAMILY RENAMED WITH AN ALIAS: the old name still works for one
     // release, says the new name on stderr, and runs as the new one.
-    if let Some(new) = aliased_family(args) {
+    // While only the OLD program is there (a node before its upgrade, a
+    // tree before the rename's sweep), the old name runs as itself.
+    if let Some(new) = aliased_family(args).filter(|new| !old_program_only(args[0], new)) {
         eprintln!("aoex {}: the family {} is now {new} — `aoex {new} {}` (the old name goes after one release)", args[0], args[0], args[1..].join(" "));
         let mut a: Vec<&str> = vec![new];
         a.extend_from_slice(&args[1..]);
@@ -452,11 +454,32 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("icaf", "asfm"), // RENAME-KEEP
     ("sprm", "asrm"), // RENAME-KEEP
     ("invt", "estm"), // RENAME-KEEP
+    // user 2026-12-22: the GUI family is guip, the gui product; the old name runs as the new one for one release
+    ("fgui", "guip"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
 fn aliased_family(args: &[&str]) -> Option<&'static str> {
     ALIASED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first()).map(|(_, n)| *n)
+}
+
+/// The old name's program is reachable and the new name's is not: the
+/// rename has not reached this installation yet, so the old name is no alias
+/// here (it runs its own program, unchanged).
+fn old_program_only(old: &str, new: &str) -> bool {
+    let env = Env::from_process();
+    resolve(&env, new).is_none() && resolve(&env, old).is_some()
+}
+
+/// `--family OLD` / `--package OLD` of an aliased family: the new name, with
+/// the notice — but only where the new family is known and the old one is
+/// not (before the rename reaches a tree or a node, the old name is itself).
+fn aliased_known(word: &str, known: &[String]) -> Option<&'static str> {
+    if known.iter().any(|k| k == word) {
+        return None;
+    }
+    let new = aliased_family(&[word])?;
+    known.iter().any(|k| k == new).then_some(new)
 }
 
 /// The refusal of a renamed family's old name: the new command, or None for
@@ -506,6 +529,8 @@ mod renamed_tests {
             assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
             assert_eq!(aliased_family(&[new, "list", "assets"]), None);
         }
+        assert_eq!(aliased_family(&["fgui", "--version"]), Some("guip")); // RENAME-KEEP
+        assert_eq!(aliased_family(&["guip", "--version"]), None);
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
             assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
@@ -973,7 +998,11 @@ struct Selection {
 fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Selection, String> {
     let mut sel = Selection::default();
     let family = |sel: &mut Selection, word: &str, named: bool| -> Result<bool, String> {
-        let f = word.strip_prefix("ao-").unwrap_or(word);
+        let mut f = word.strip_prefix("ao-").unwrap_or(word);
+        if let Some(new) = aliased_known(f, known) {
+            eprintln!("aoex {verb}: the family {f} is now {new} — `--family {new}` (the old name goes after one release)");
+            f = new;
+        }
         if f == "ao" {
             return Err(ao_refusal(verb));
         }
@@ -1483,6 +1512,21 @@ mod estate_tests {
         assert!(!s.dry_run);
     }
 
+    /// A RENAMED FAMILY'S OLD NAME (an alias for one release) selects the new
+    /// family where the fleet knows the new one — and is itself where the
+    /// fleet still knows only the old one (before the rename reaches it).
+    #[test]
+    fn an_aliased_family_name_selects_the_new_family() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let after = v(&["guip", "prot"]);
+        for args in [&["--family", "fgui"][..], &["--family=ao-fgui"], &["fgui", "host"]] { // RENAME-KEEP
+            assert_eq!(select_families("update", args, &after).unwrap().families, v(&["guip"]), "{args:?}");
+        }
+        let before = v(&["fgui", "prot"]); // RENAME-KEEP
+        assert_eq!(select_families("update", &["--family", "fgui"], &before).unwrap().families, before[..1].to_vec()); // RENAME-KEEP
+        assert!(select_families("update", &["--family", "fgui"], &v(&["prot"])).unwrap_err().contains("not a family")); // RENAME-KEEP
+    }
+
     /// TODAY'S FORM of each of the six estate commands: the family, the
     /// category and its components by their flags, the switches with their value.
     #[test]
@@ -1893,7 +1937,13 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
         return EXIT_USAGE;
     };
     // Accept the repo spelling (`ao-pkmg`) as well as the family code.
-    let family = package.strip_prefix("ao-").unwrap_or(package);
+    let mut family = package.strip_prefix("ao-").unwrap_or(package);
+    // a renamed family's old name (an alias for one release): the new one,
+    // with the notice — while the old program alone is there, the old name
+    if let Some(new) = aliased_family(&[family]).filter(|new| !old_program_only(family, new)) {
+        eprintln!("aoex {verb}: the family {family} is now {new} — `--package {new}` (the old name goes after one release)");
+        family = new;
+    }
 
     let env = Env::from_process();
     let Some(resolved) = resolve(&env, family) else {
