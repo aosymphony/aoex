@@ -21,6 +21,8 @@ mod integrity;
 mod context;
 #[path = "aoex/alias.rs"]
 mod alias;
+#[path = "aoex/notice.rs"]
+mod notice;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -58,6 +60,9 @@ fn main() -> ExitCode {
     ASK.store(ask, std::sync::atomic::Ordering::Relaxed);
 
     let result = run(&rest, elapsed, elapsed_start);
+    if rest.first() != Some(&"__complete") {
+        say_notice();
+    }
     ExitCode::from(result)
 }
 
@@ -206,6 +211,29 @@ fn alias_shadows(name: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// THE NOTICE OF A NEWER RELEASE (gaps A7, A20, `notice.rs`): after the
+/// command, once a day, only at a terminal and never in agent mode
+fn say_notice() {
+    use std::io::IsTerminal;
+    if !std::io::stderr().is_terminal() || base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real()).is_agent() {
+        return;
+    }
+    let env = |k: &str| std::env::var(k).ok();
+    let home = fndn_prim::place::home_given(&env);
+    if !notice::enabled(home.as_deref()) {
+        return;
+    }
+    let Some(src) = notice::source(home.as_deref()) else { return };
+    let stamp = env("AO_NOTICE_STAMP")
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| env("HOME").filter(|h| !h.is_empty()).map(|h| std::path::PathBuf::from(h).join(".ao").join("notice-day")));
+    let Some(stamp) = stamp else { return };
+    if let Some(l) = notice::due(env!("AO_RELEASE"), &src, &stamp, notice::today()) {
+        eprintln!("{l}");
+    }
 }
 
 /// THE CURRENT NAMED CONTEXT (gap A16, `context.rs`): its AO_HOME, AO_DATA,

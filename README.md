@@ -110,6 +110,13 @@ you drive it.
 - `aoex context list` (current marked `*`), `aoex context show [<name>]` (a key the environment overrides is said), `aoex context use <name>|none`, `aoex context add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>]`, `aoex context delete <name>`.
 - Every change takes `--dry-run true`; a context name is letters, digits, `.`, `_`, `-`.
 
+## Notice of a newer release
+
+- After a command, once a day, at a terminal (stderr) and never in agent mode, the dispatcher says when a newer AO release than its own is available.
+- The newest release is the first line of a file, never read from the network: `aoex.notice.source` (`AO_AOEX_NOTICE_SOURCE`, or `$AO_HOME/config/aoex/notice.env`), default `$AO_HOME/config/aoex/newest-release`, written by the estate's release rollout or a mirror.
+- `aoex.notice` (`AO_AOEX_NOTICE`): `true` (default) or `false`.
+- The day it was said is remembered per person in `~/.ao/notice-day` (`AO_NOTICE_STAMP`).
+
 ## Resolution order
 
 `aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:

@@ -97,3 +97,33 @@ settings:
     examples:
       - { value: dispatch, gives: "a binary replaced outside an install is refused until `aoex plugin record --family <f>`" }
     applies: [next-command]
+  - key: aoex.notice
+    group: notice
+    scope: estate
+    store: env-file
+    file: config/aoex/notice.env
+    env: AO_AOEX_NOTICE
+    label: notice
+    type: enum
+    values:
+      - { value: "true", meaning: "once a day, at a terminal and never in agent mode, the dispatcher says when a newer release than its own is available" }
+      - { value: "false", meaning: "never" }
+    default: "true"
+    help: >-
+      The notice of a newer AO release. The newest release is read from the
+      file aoex.notice.source names, never from the network; the day is
+      remembered per person in ~/.ao/notice-day.
+    applies: [next-command]
+  - key: aoex.notice.source
+    group: notice
+    scope: estate
+    store: env-file
+    file: config/aoex/notice.env
+    env: AO_AOEX_NOTICE_SOURCE
+    label: notice source
+    type: string
+    default: "$AO_HOME/config/aoex/newest-release"
+    help: >-
+      The file whose first line names the newest release (`v1.1.77`) — written
+      by the estate's release rollout or a mirror.
+    applies: [next-command]

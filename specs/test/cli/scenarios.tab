@@ -18,3 +18,4 @@ didyoumean     single-fake   didyoumean.sh
 integrity      single-fake   integrity.sh
 context        single-fake   context.sh
 alias          single-fake   alias.sh
+notice         single-fake   notice.sh
