@@ -2703,12 +2703,12 @@ fn suite_pair_route(suite: &str, w: &str, n: &str, pairs: &[(String, Vec<(String
 /// you can see its products"): `list products` (in either order, singular or
 /// plural) is the router's word of every suite — never a member's `list` —
 /// and is answered by the GUI daemon's one derivation, the rows the suite's
-/// Products view shows: `aoex fgui list products --suite <suite> …`.
+/// Products view shows: `aoex guip list products --suite <suite> …`.
 /// `None`: not that call.
 fn suite_products_route(suite: &str, w: &str, n: &str, rest: &[&str]) -> Option<Vec<String>> {
     const OBJECTS: [&str; 2] = ["products", "product"];
     let call = (w == "list" && OBJECTS.contains(&n)) || (OBJECTS.contains(&w) && n == "list");
-    call.then(|| ["fgui", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
+    call.then(|| ["guip", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
 }
 
 /// What `aoex <suite> <word> …` does.
@@ -3073,7 +3073,7 @@ suite = "ops"   # a product of ops
     #[test]
     fn a_suites_products_are_the_gui_daemons_listing() {
         let call = |w: &str, n: &str, rest: &[&str]| suite_products_route("obss", w, n, rest);
-        let want: Vec<String> = ["fgui", "list", "products", "--suite", "obss", "--json"].iter().map(|s| s.to_string()).collect();
+        let want: Vec<String> = ["guip", "list", "products", "--suite", "obss", "--json"].iter().map(|s| s.to_string()).collect();
         assert_eq!(call("list", "products", &["--json"]), Some(want.clone()));
         assert_eq!(call("products", "list", &["--json"]), Some(want));
         assert_eq!(call("list", "product", &[]).map(|v| v.len()), Some(5));
