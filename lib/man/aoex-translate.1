@@ -7,6 +7,7 @@ aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]
                [--lang CODE,...|--set NAME] [--engine claude|deepl]
                [--estimate true|--dry-run true|--yes true] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]
                [--rules true [--rule NAME]] [--status true] [--review true]
+aoex translate --export po|xliff --lang CODE [--out FILE] | --import FILE [--lang CODE] [--import-state suggested|reviewed]
 aoex translate --patent <family|general> --office de|ep|us [--estimate true|--dry-run true|--yes true]
 .fi
 .SH DESCRIPTION
@@ -20,6 +21,8 @@ the workflow engine (the ao card `translate`) and appends its cost
 to $AO_DATA/lang/costs.jsonl. \-\-rules applies the translation
 rules of the message catalogue window; \-\-status shows per kind
 and language what is missing, machine-translated, reviewed and
-approved. Patents only with \-\-patent, never in all.
+approved. \-\-export writes one language's catalogue as PO or
+XLIFF 2.0 for a translation vendor; \-\-import reads a vendor's file
+into the improvement layer. Patents only with \-\-patent, never in all.
 .SH SEE ALSO
 aoex(1).

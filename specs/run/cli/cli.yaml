@@ -653,6 +653,23 @@ commands:
         possible_values:
         - 'true'
         - 'false'
+      export:
+        help: One language's catalogue as served here, as GNU gettext PO or XLIFF 2.0 (with --lang, one code)
+        value: EXPORT
+        possible_values: [po, xliff]
+      out:
+        help: With --export, the file written; empty = stdout
+        type: path
+        value: OUT
+      import:
+        help: A PO or XLIFF file of a vendor, into the improvement layer ($AO_DATA/lang/improve/<lang>.yaml)
+        type: path
+        value: IMPORT
+      import-state:
+        help: With --import, the state of the entries written (suggested waits for a reviewer)
+        value: IMPORT_STATE
+        default: suggested
+        possible_values: [suggested, reviewed]
       patent:
         help: A patent's office versions — a family or general (never part of all)
         value: PATENT
