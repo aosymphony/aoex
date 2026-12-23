@@ -27,7 +27,7 @@ pub const SHELLS: &[&str] = &["bash", "zsh", "fish", "powershell"];
 
 /// aoex's own first words (beside the families)
 pub const OWN_WORDS: &[&str] = &[
-    "list", "plugin", "completion", "gen-specs-cli", "gen-man", "keygen", "install", "uninstall", "update", "verify", "rebuild",
+    "list", "plugin", "completion", "context", "gen-specs-cli", "gen-man", "keygen", "install", "uninstall", "update", "verify", "rebuild",
     "build", "families", "licence", "translate", "help", "--help", "--version", "--ask", "--elapsed",
 ];
 
@@ -94,6 +94,18 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
         }
         Some("completion") if before.len() == 1 => SHELLS.iter().map(|s| s.to_string()).collect(),
         Some("list") if before.len() == 1 => vec!["plugins".into()],
+        Some("context" | "contexts") if before.len() == 1 => ["list", "show", "use", "add", "delete"].iter().map(|s| s.to_string()).collect(),
+        Some("context" | "contexts") if before.len() == 2 && matches!(before[1], "show" | "use" | "delete") => {
+            let env = |k: &str| std::env::var(k).ok();
+            let mut v = super::context::dir(&env).map(|d| super::context::names(&d)).unwrap_or_default();
+            if before[1] == "use" {
+                v.push("none".into());
+            }
+            v
+        }
+        Some("context" | "contexts") if before.get(1) == Some(&"add") && before.len() >= 3 && !before.last().is_some_and(|w| w.starts_with("--")) => {
+            ["--home", "--data", "--session-file", "--fleet-root", "--dry-run"].iter().map(|s| s.to_string()).collect()
+        }
         Some("plugin" | "plugins") if before.len() == 1 => vec!["list".into(), "path".into(), "verify".into(), "record".into()],
         Some("plugin" | "plugins") if before.len() == 2 && before[1] == "path" => families.to_vec(),
         Some("plugin" | "plugins") if before.last() == Some(&"--family") => families.to_vec(),

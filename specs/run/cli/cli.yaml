@@ -97,6 +97,69 @@ commands:
             type: enum
             default: 'false'
             possible_values: ['true', 'false']
+  context:
+    about: 'Named contexts: an estate, its data and a session under one name'
+    about_long: |-
+      A context is a file <name>.env (0600) in AO_CONTEXTS_DIR, else
+      ~/.ao/contexts, with AO_HOME, AO_DATA, AO_SESSION_FILE and
+      AO_FLEET_ROOT. The current one (the file `current` there, or
+      AO_CONTEXT for one call) sets its keys at every call where the
+      environment carries none, before the estate's config/ao.env is
+      read. A value in the environment wins.
+    commands:
+      list:
+        about: List the contexts, the current one marked
+      show:
+        about: Show a context's keys (default the current one)
+        positionals:
+        - name: name
+          required: false
+      use:
+        about: Make a context the current one (none = no context)
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          dry-run:
+            help: Say what would change, change nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      add:
+        about: Add or replace a context
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          home:
+            help: The estate's AO_HOME
+            type: string
+            required: true
+          data:
+            help: The estate's AO_DATA
+            type: string
+          session-file:
+            help: The session file of this context (AO_SESSION_FILE)
+            type: string
+          fleet-root:
+            help: The fleet root of this context (AO_FLEET_ROOT)
+            type: string
+          dry-run:
+            help: Show the file, write nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      delete:
+        about: Delete a context
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          dry-run:
+            help: Say what would be removed, remove nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
   completion:
     about: Write the tab completion script of a shell
     about_long: |-

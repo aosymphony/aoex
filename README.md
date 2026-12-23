@@ -93,6 +93,15 @@ you drive it.
 - The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
 - Whether the check runs at every dispatch or at install only is open for a ruling; the default changes nothing at dispatch.
 
+## Named contexts
+
+- A context names an estate (`AO_HOME`), its data (`AO_DATA`), a session file (`AO_SESSION_FILE`) and a fleet root (`AO_FLEET_ROOT`) together — kubectl's contexts, the AWS profiles.
+- Each is a file `<name>.env` (mode 0600) in `AO_CONTEXTS_DIR`, else `~/.ao/contexts` — per person, beside the command-line session file `~/.ao/session`.
+- The current context is named in the file `current` there, or by `AO_CONTEXT=<name>` for one call (`AO_CONTEXT=none`: none).
+- At every call the dispatcher sets the current context's keys the environment does not carry — a value in the environment wins — before it reads the estate's `config/ao.env`; a plugin sees that estate, its data and its session.
+- `aoex context list` (current marked `*`), `aoex context show [<name>]` (a key the environment overrides is said), `aoex context use <name>|none`, `aoex context add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>]`, `aoex context delete <name>`.
+- Every change takes `--dry-run true`; a context name is letters, digits, `.`, `_`, `-`.
+
 ## Resolution order
 
 `aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:

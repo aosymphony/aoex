@@ -17,6 +17,8 @@ mod complete;
 mod suggest;
 #[path = "aoex/integrity.rs"]
 mod integrity;
+#[path = "aoex/context.rs"]
+mod context;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -36,6 +38,7 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().collect();
     let elapsed_start = Instant::now();
     drop_layered();
+    apply_context();
     load_estate_config();
     load_session();
 
@@ -52,6 +55,187 @@ fn main() -> ExitCode {
 
     let result = run(&rest, elapsed, elapsed_start);
     ExitCode::from(result)
+}
+
+/// THE CURRENT NAMED CONTEXT (gap A16, `context.rs`): its AO_HOME, AO_DATA,
+/// AO_SESSION_FILE and AO_FLEET_ROOT where the environment carries none —
+/// before the estate's config is read, so that estate's ao.env applies.
+fn apply_context() {
+    match context::to_apply(&|k| std::env::var(k).ok()) {
+        Ok(keys) => {
+            for (k, v) in keys {
+                std::env::set_var(k, v);
+            }
+        }
+        Err(m) => eprintln!("aoex: {m}"),
+    }
+}
+
+/// `aoex context list | show [<name>] | use <name>|none | add <name> --home …
+/// | delete <name>`, every change with `--dry-run true`
+fn context_command(args: &[&str]) -> u8 {
+    let env = |k: &str| std::env::var(k).ok();
+    let Some(dir) = context::dir(&env) else {
+        eprintln!("aoex context: neither AO_CONTEXTS_DIR nor HOME is set");
+        return EXIT_USAGE;
+    };
+    // the words, then the flags (`--name value` or `--name=value`)
+    let words: Vec<&str> = args.iter().copied().take_while(|a| !a.starts_with("--")).collect();
+    let mut flags: Vec<(String, String)> = Vec::new();
+    let mut rest = args[words.len()..].iter();
+    while let Some(a) = rest.next() {
+        let Some(f) = a.strip_prefix("--") else {
+            eprintln!("aoex context: `{a}` after the flags — the name comes before them");
+            return EXIT_USAGE;
+        };
+        let (f, v) = match f.split_once('=') {
+            Some((f, v)) => (f.to_string(), v.to_string()),
+            None => match rest.next() {
+                Some(v) => (f.to_string(), v.to_string()),
+                None => {
+                    eprintln!("aoex context: --{f} needs a value");
+                    return EXIT_USAGE;
+                }
+            },
+        };
+        flags.push((f, v));
+    }
+    let flag = |n: &str| flags.iter().rev().find(|(f, _)| f == n).map(|(_, v)| v.clone());
+    let dry = match flag("dry-run").as_deref() {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(v) => {
+            eprintln!("aoex context: --dry-run takes true or false, not {v}");
+            return EXIT_USAGE;
+        }
+    };
+    let allowed: &[&str] = match words.first().copied() {
+        Some("add") => &["home", "data", "session-file", "fleet-root", "dry-run"],
+        Some("use" | "delete") => &["dry-run"],
+        _ => &[],
+    };
+    if let Some((f, _)) = flags.iter().find(|(f, _)| !allowed.contains(&f.as_str())) {
+        eprintln!("aoex context: --{f} is no parameter of `aoex context {}`", words.join(" "));
+        return EXIT_USAGE;
+    }
+    let cur = context::current(&dir, &env);
+    match words.as_slice() {
+        [] | ["list"] => {
+            for n in context::names(&dir) {
+                let keys = context::read(&dir, &n).unwrap_or_default();
+                let get = |k: &str| keys.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()).unwrap_or_default();
+                println!("{}\t{n}\t{}\t{}", if cur.as_deref() == Some(n.as_str()) { "*" } else { "" }, get("AO_HOME"), get("AO_DATA"));
+            }
+            0
+        }
+        ["show"] | ["show", _] => {
+            let Some(name) = words.get(1).map(|s| s.to_string()).or(cur.clone()) else {
+                println!("no current context (the environment and the estate's ao.env decide)");
+                return 0;
+            };
+            match context::read(&dir, &name) {
+                Some(keys) => {
+                    println!("context {name}{}", if cur.as_deref() == Some(name.as_str()) { " (current)" } else { "" });
+                    for (k, v) in keys {
+                        let over = std::env::var(&k).ok().filter(|e| !e.is_empty() && *e != v);
+                        println!("  {k}={v}{}", over.map(|e| format!("   (the environment says {e} and wins)")).unwrap_or_default());
+                    }
+                    0
+                }
+                None => {
+                    eprintln!("aoex context show: no context {name} in {}", dir.display());
+                    EXIT_USAGE
+                }
+            }
+        }
+        ["use", name] => {
+            if *name != "none" && context::read(&dir, name).is_none() {
+                eprintln!("aoex context use: no context {name} in {} — `aoex context add {name} --home <dir>`", dir.display());
+                if let Some(l) = suggest::line("aoex context use ", &suggest::near(name, &context::names(&dir))) {
+                    eprintln!("aoex: {l}");
+                }
+                return EXIT_USAGE;
+            }
+            if dry {
+                println!("DRY RUN — aoex context use: the current context would be {name}");
+                return 0;
+            }
+            let r = if *name == "none" {
+                std::fs::remove_file(dir.join("current")).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+            } else {
+                context::write_private(&dir.join("current"), &format!("{name}\n"))
+            };
+            match r {
+                Ok(()) => {
+                    println!("current context: {name}");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex context use: {}: {e}", dir.display());
+                    1
+                }
+            }
+        }
+        ["add", name] => {
+            if !context::valid_name(name) {
+                eprintln!("aoex context add: `{name}` is no context name (letters, digits, . _ -; not none)");
+                return EXIT_USAGE;
+            }
+            let Some(home) = flag("home") else {
+                eprintln!("aoex context add: --home <dir> is required (the estate's AO_HOME)");
+                return EXIT_USAGE;
+            };
+            let mut keys = vec![("AO_HOME".to_string(), home)];
+            for (f, k) in [("data", "AO_DATA"), ("session-file", "AO_SESSION_FILE"), ("fleet-root", "AO_FLEET_ROOT")] {
+                if let Some(v) = flag(f) {
+                    keys.push((k.to_string(), v));
+                }
+            }
+            let file = dir.join(format!("{name}.env"));
+            let verb = if file.exists() { "replaced" } else { "added" };
+            if dry {
+                println!("DRY RUN — aoex context add: {} would be {verb}:\n{}", file.display(), context::render(&keys));
+                return 0;
+            }
+            match context::write_private(&file, &context::render(&keys)) {
+                Ok(()) => {
+                    println!("context {name} {verb} ({}) — `aoex context use {name}`", file.display());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex context add: {}: {e}", file.display());
+                    1
+                }
+            }
+        }
+        ["delete", name] => {
+            let file = dir.join(format!("{name}.env"));
+            if !context::valid_name(name) || !file.is_file() {
+                eprintln!("aoex context delete: no context {name} in {}", dir.display());
+                return EXIT_USAGE;
+            }
+            let was_current = std::fs::read_to_string(dir.join("current")).is_ok_and(|c| c.trim() == *name);
+            if dry {
+                println!("DRY RUN — aoex context delete: {} would be removed{}", file.display(), if was_current { ", and no context would be current" } else { "" });
+                return 0;
+            }
+            let r = std::fs::remove_file(&file).and_then(|_| if was_current { std::fs::remove_file(dir.join("current")) } else { Ok(()) });
+            match r {
+                Ok(()) => {
+                    println!("context {name} deleted{}", if was_current { " (no context is current now)" } else { "" });
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex context delete: {e}");
+                    1
+                }
+            }
+        }
+        _ => {
+            eprintln!("aoex context: usage: aoex context list | show [<name>] | use <name>|none | add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>] | delete <name> — a change with --dry-run true");
+            EXIT_USAGE
+        }
+    }
 }
 
 /// THE ESTATE'S ROOTS FROM ITS CONFIG (user-ruled 2026-09-27: "AO_DATA has
@@ -246,6 +430,10 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 
     // SHELL COMPLETION (gap A11): `aoex completion <shell>` writes the
     // script; the hidden `aoex __complete <words…>` answers it (complete.rs)
+    // NAMED CONTEXTS (gap A16): `aoex context …` (context.rs)
+    if args[0] == "context" || args[0] == "contexts" {
+        return context_command(&args[1..]);
+    }
     if args[0] == "completion" {
         return completion_command(&args[1..]);
     }
@@ -2356,6 +2544,20 @@ fn gen_own_man(args: &[&str]) -> u8 {
             ESTATE_MAN,
         ),
         (
+            "context",
+            "aoex context list\n\
+             aoex context show [<name>]\n\
+             aoex context use <name>|none [\\-\\-dry\\-run true]\n\
+             aoex context add <name> \\-\\-home <dir> [\\-\\-data <dir>] [\\-\\-session\\-file <file>] [\\-\\-fleet\\-root <dir>] [\\-\\-dry\\-run true]\n\
+             aoex context delete <name> [\\-\\-dry\\-run true]",
+            "Named contexts: an estate (AO_HOME), its data (AO_DATA), a\n\
+             session file (AO_SESSION_FILE) and a fleet root under one name,\n\
+             a file <name>.env (0600) in AO_CONTEXTS_DIR, else ~/.ao/contexts.\n\
+             The current one (the file current there, or AO_CONTEXT for one\n\
+             call) sets its keys at every call where the environment carries\n\
+             none \\(em before the estate's config/ao.env is read.",
+        ),
+        (
             "completion",
             "aoex completion bash|zsh|fish|powershell",
             "Write the shell's tab completion script to stdout: bash\n\
@@ -2451,6 +2653,8 @@ fn print_help_text(env: &Env) {
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
     println!("    aoex completion bash|zsh|fish|powershell   (the shell's tab completion script, families' commands included)");
+    println!("    aoex context list | show [<n>] | use <n>|none | add <n> --home <dir> [--data <dir>] [--session-file <f>] | delete <n>");
+    println!("                                            (named contexts: estate, data and session under one name; --dry-run true)");
     println!("    aoex --version");
     println!();
     println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");
@@ -2551,7 +2755,7 @@ fn print_help_json(env: &Env) {
                         "help": "Ask at the terminal for each must the family command's line leaves out, then run it; without a terminal, an error naming them (exit 2)."
                     }
                 ],
-                "subcommands": ["list", "plugin", "completion", "install", "uninstall", "update", "verify", "rebuild", "build"]
+                "subcommands": ["list", "plugin", "completion", "context", "install", "uninstall", "update", "verify", "rebuild", "build"]
             },
             "install": estate_json("install"),
             "uninstall": estate_json("uninstall"),
@@ -2570,6 +2774,12 @@ fn print_help_json(env: &Env) {
                 "description": "List every discovered aoex-* plugin on PATH and in the install dir.",
                 "flags": [],
                 "subcommands": []
+            },
+            "context": {
+                "path": ["context"],
+                "description": "Named contexts: an estate (AO_HOME), its data (AO_DATA) and a session file under one name; list, show, use <name>|none, add <name> --home …, delete <name> (--dry-run true for a change). A value in the environment wins.",
+                "flags": ["--home", "--data", "--session-file", "--fleet-root", "--dry-run"],
+                "subcommands": ["list", "show", "use", "add", "delete"]
             },
             "completion": {
                 "path": ["completion"],
