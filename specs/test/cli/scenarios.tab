@@ -19,3 +19,4 @@ integrity      single-fake   integrity.sh
 context        single-fake   context.sh
 alias          single-fake   alias.sh
 notice         single-fake   notice.sh
+catalogue      journey-fake  catalogue.sh

@@ -93,6 +93,12 @@ you drive it.
 - The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
 - Whether the check runs at every dispatch or at install only is open for a ruling; the default changes nothing at dispatch.
 
+## Catalogue search
+
+- `aoex families search <word>… [--class suite|product|substrate|utility] [--output json]` lists the installable families of the fleet registry (`REPOS.toml`, retired, embedded and fleet tooling left out) whose name, short name, description, suite, class, edition or kind holds every word, case ignored.
+- One line per family: name, class, edition, suite, `installed` or `-`, description; `--output json` (or agent mode) gives the same as a JSON list.
+- `aoex install --family <family>` installs a hit; the other `aoex families` words stay the install module's (sdlc).
+
 ## User aliases
 
 - `aoex alias set <name> --command "<family> <command> …"` keeps a command line under a short name for the account; `aoex <name> [more words]` runs `aoex <command> [more words]`.

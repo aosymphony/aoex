@@ -29,6 +29,8 @@ base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.
 # product or the account has over the host's line (`cfgs_lib::envlayers`)
 cfgs-lib = { git = "https://github.com/aosymphony/cfgs.git", tag = "v1.1.72" }
 serde_json = "1"
+# `aoex families search --output json` (src/bin/aoex/catalogue.rs)
+serde = { version = "1", features = ["derive"] }
 # `aoex plugin verify|record`: the SHA-256 digests of the family binaries (src/bin/aoex/integrity.rs)
 sha2 = "0.10"
 # `--ask`: the family's command line read from its gen-specs-cli (src/bin/aoex/ask.rs)

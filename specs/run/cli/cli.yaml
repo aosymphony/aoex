@@ -97,6 +97,27 @@ commands:
             type: enum
             default: 'false'
             possible_values: ['true', 'false']
+  families:
+    about: 'Search the catalogue of installable families'
+    about_long: |-
+      `aoex families search` is aoex's own reading of the fleet registry
+      (REPOS.toml); the other `aoex families` words (available, installed,
+      closure) are the install module's (sdlc).
+    commands:
+      search:
+        about: The installable families holding every word, installed or not
+        positionals:
+        - name: word
+          required: false
+        parameters:
+          class:
+            help: Only this class
+            type: enum
+            possible_values: [suite, product, substrate, utility]
+          output:
+            help: text (default) or json
+            type: enum
+            possible_values: [text, json]
   alias:
     about: The account's aliases for longer command lines
     about_long: |-

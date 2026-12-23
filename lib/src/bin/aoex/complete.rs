@@ -94,6 +94,8 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
         }
         Some("completion") if before.len() == 1 => SHELLS.iter().map(|s| s.to_string()).collect(),
         Some("list") if before.len() == 1 => vec!["plugins".into()],
+        Some("families") if before.len() == 1 => vec!["search".into(), "available".into(), "installed".into(), "closure".into()],
+        Some("families") if before.get(1) == Some(&"search") && before.last() == Some(&"--class") => ["suite", "product", "substrate", "utility"].iter().map(|s| s.to_string()).collect(),
         Some("alias" | "aliases") if before.len() == 1 => ["list", "set", "delete"].iter().map(|s| s.to_string()).collect(),
         Some("alias" | "aliases") if before.len() == 3 && before[1] == "set" => vec!["--command".into(), "--dry-run".into()],
         Some("context" | "contexts") if before.len() == 1 => ["list", "show", "use", "add", "delete"].iter().map(|s| s.to_string()).collect(),

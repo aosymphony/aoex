@@ -23,6 +23,8 @@ mod context;
 mod alias;
 #[path = "aoex/notice.rs"]
 mod notice;
+#[path = "aoex/catalogue.rs"]
+mod catalogue;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -211,6 +213,63 @@ fn alias_shadows(name: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// `aoex families search <word>… [--class <class>] [--output text|json]`
+fn families_search(args: &[&str]) -> u8 {
+    let mut words: Vec<&str> = Vec::new();
+    let mut class: Option<String> = None;
+    let mut json = json_output();
+    let mut i = 0;
+    while i < args.len() {
+        let (f, glued) = match args[i].split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (args[i], None),
+        };
+        if !f.starts_with("--") {
+            words.push(args[i]);
+            i += 1;
+            continue;
+        }
+        let v = glued.or_else(|| {
+            i += 1;
+            args.get(i).copied()
+        });
+        match (f, v) {
+            ("--class", Some(v)) => class = Some(v.to_string()),
+            ("--output", Some("json")) => json = true,
+            ("--output", Some("text")) => json = false,
+            _ => {
+                eprintln!("aoex families search: usage: aoex families search <word>… [--class suite|product|substrate|utility] [--output text|json]");
+                return EXIT_USAGE;
+            }
+        }
+        i += 1;
+    }
+    let reg = registry_bases().into_iter().map(|(b, fleet)| family_dir(&b, fleet, "ao").join(REGISTRY_FILE)).find(|p| p.is_file());
+    let Some(reg) = reg.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| fndn_prim::fleet::Registry::parse(&t).ok()) else {
+        eprintln!("aoex families search: the fleet registry (ao's REPOS.toml) is not found — install the platform family first");
+        return 1;
+    };
+    let env = Env::from_process();
+    let hits = catalogue::search(&reg, &words, class.as_deref(), &|f| resolve(&env, f).is_some());
+    if json {
+        println!("{}", serde_json::to_string(&hits).unwrap_or_else(|_| "[]".into()));
+    } else {
+        for h in &hits {
+            println!("{}\t{}\t{}\t{}\t{}\t{}", h.family, h.class, h.edition, if h.suite.is_empty() { "-" } else { &h.suite }, if h.installed { "installed" } else { "-" }, h.what);
+        }
+        if hits.is_empty() {
+            eprintln!("aoex families search: no installable family holds {}", words.join(" "));
+        }
+    }
+    0
+}
+
+/// stdout is JSON (agent mode or AO_OUTPUT=json)
+fn json_output() -> bool {
+    let mode = base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real());
+    matches!(mode.output, base_cli_common::agent_mode::OutputFormat::Json)
 }
 
 /// THE NOTICE OF A NEWER RELEASE (gaps A7, A20, `notice.rs`): after the
@@ -676,6 +735,11 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // can be installed, by class and purpose; what is installed) and `aoex
     // licence …` (the edition's licence) are the install module's commands —
     // the sdlc family's (`aoex-sdlc families|licence …`).
+    // THE CATALOGUE SEARCH (gap A5): `aoex families search …` is aoex's own
+    // reading of the registry; the other `families` words are the module's
+    if args[0] == "families" && args.get(1) == Some(&"search") {
+        return families_search(&args[2..]);
+    }
     if INSTALL_WORDS.contains(&args[0]) {
         return install_module_word(args[0], &args[1..], elapsed, started);
     }
@@ -2743,6 +2807,16 @@ fn gen_own_man(args: &[&str]) -> u8 {
             ESTATE_MAN,
         ),
         (
+            "families",
+            "aoex families search <word>... [\\-\\-class suite|product|substrate|utility] [\\-\\-output text|json]",
+            "Search the catalogue: the installable families of the fleet\n\
+             registry (REPOS.toml) whose name, short name, description, suite,\n\
+             class, edition or kind holds every word (case ignored), each with\n\
+             its class, edition, suite, whether it is installed here and its\n\
+             description. The other `aoex families` words are the install\n\
+             module's (sdlc).",
+        ),
+        (
             "alias",
             "aoex alias list\n\
              aoex alias set <name> \\-\\-command \"<family> <command> ...\" [\\-\\-dry\\-run true]\n\
@@ -2860,6 +2934,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex rebuild|build --family <family>    (estate: the sdlc cards `rebuild` and `build`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
     println!("    aoex families available [--class C] [--purpose W]   (what can be installed, by class and purpose; installed; closure <f>)");
+    println!("    aoex families search <word>… [--class C] [--output json]   (the installable families holding every word; installed or not)");
     println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
