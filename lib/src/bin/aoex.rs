@@ -2153,6 +2153,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
              \x20              [--lang CODE,...|--set NAME] [--engine claude|deepl]\n\
              \x20              [--estimate true|--dry-run true|--yes true] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]\n\
              \x20              [--rules true [--rule NAME]] [--status true] [--review true]\n\
+             \x20              [--review-limit N] [--review-threshold X] [--review-scope machine|all]\n\
              aoex translate --export po|xliff --lang CODE [--out FILE] | --import FILE [--lang CODE] [--import-state suggested|reviewed]\n\
              aoex translate --import-tmx FILE [--lang CODE,...] | --import-glossary FILE --lang CODE [--dry-run true]\n\
              aoex translate --patent <family|general> --office de|ep|us [--estimate true|--dry-run true|--yes true]",
@@ -2166,7 +2167,8 @@ fn gen_own_man(args: &[&str]) -> u8 {
              to $AO_DATA/lang/costs.jsonl. \\-\\-rules applies the translation\n\
              rules of the message catalogue window; \\-\\-status shows per kind\n\
              and language what is missing, machine-translated, reviewed and\n\
-             approved. \\-\\-export writes one language's catalogue as PO or\n\
+             approved; \\-\\-review scores the entries with a second model and\n\
+             proposes better texts as suggestions. \\-\\-export writes one language's catalogue as PO or\n\
              XLIFF 2.0 for a translation vendor; \\-\\-import reads a vendor's file\n\
              into the improvement layer. \\-\\-import\\-tmx and \\-\\-import\\-glossary take\n\
              a translation memory (TMX) and a terminology (TBX, CSV) from outside. Patents only with \\-\\-patent, never in all.",

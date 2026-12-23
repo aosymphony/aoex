@@ -646,13 +646,26 @@ commands:
         - 'true'
         - 'false'
       review:
-        help: true = the review pass
+        help: true = the AI review pass — a second model scores each entry (accuracy, fluency, fit) and proposes better texts as suggestions of the improvement layer
         type: enum
         value: REVIEW
         default: 'false'
         possible_values:
         - 'true'
         - 'false'
+      review-limit:
+        help: With --review, at most N entries per language (0 = all)
+        value: REVIEW_LIMIT
+        default: '200'
+      review-threshold:
+        help: With --review, propose where the lowest score is below X (0..1)
+        value: REVIEW_THRESHOLD
+        default: '0.8'
+      review-scope:
+        help: With --review, machine leaves out what a person reviewed; all takes it too
+        value: REVIEW_SCOPE
+        default: machine
+        possible_values: [machine, all]
       export:
         help: One language's catalogue as served here, as GNU gettext PO or XLIFF 2.0 (with --lang, one code)
         value: EXPORT
