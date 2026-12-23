@@ -11,6 +11,8 @@ use aoex::{list_plugins, resolve, Env, Source, WELL_KNOWN_PLUGINS};
 mod child;
 #[path = "aoex/ask.rs"]
 mod ask;
+#[path = "aoex/complete.rs"]
+mod complete;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -236,6 +238,15 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
         print_help();
         return 0;
+    }
+
+    // SHELL COMPLETION (gap A11): `aoex completion <shell>` writes the
+    // script; the hidden `aoex __complete <words…>` answers it (complete.rs)
+    if args[0] == "completion" {
+        return completion_command(&args[1..]);
+    }
+    if args[0] == "__complete" {
+        return complete_words(&args[1..]);
     }
 
     // `aoex --version` / `-V`.
@@ -1980,6 +1991,51 @@ fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     }
 }
 
+/// `aoex completion bash|zsh|fish|powershell`: the shell's script on stdout
+fn completion_command(args: &[&str]) -> u8 {
+    match args {
+        [shell] => match complete::script(shell) {
+            Some(s) => {
+                print!("{s}");
+                0
+            }
+            None => {
+                eprintln!("aoex completion: no script for the shell {shell} — one of {}", complete::SHELLS.join(", "));
+                EXIT_USAGE
+            }
+        },
+        _ => {
+            eprintln!("aoex completion: which shell? — `aoex completion <shell>` ({})", complete::SHELLS.join(" | "));
+            EXIT_USAGE
+        }
+    }
+}
+
+/// the families completion offers: every resolvable plugin and the shipped
+/// well-known names
+fn completion_families(env: &Env) -> Vec<String> {
+    let mut v: Vec<String> = list_plugins(env).into_iter().map(|p| p.name).collect();
+    v.extend(WELL_KNOWN_PLUGINS.iter().filter(|p| p.maturity == aoex::PluginMaturity::Shipped).map(|p| p.short.to_string()));
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// the hidden `aoex __complete <words…>`: one candidate per line, never an error
+fn complete_words(words: &[&str]) -> u8 {
+    let env = Env::from_process();
+    let families = completion_families(&env);
+    let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok());
+    let spec_of = |fam: &str| {
+        let r = resolve(&env, fam)?;
+        complete::spec_cached(home.as_deref(), fam, &r.path, &|b| ask::spec_of(b))
+    };
+    for c in complete::candidates(words, &families, &spec_of) {
+        println!("{c}");
+    }
+    0
+}
+
 fn print_help() {
     let env = Env::from_process();
     let mode = base_cli_common::agent_mode::AgentMode::detect_from(
@@ -2037,6 +2093,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex [\\-e|\\-\\-elapsed] [\\-\\-ask] <family> [args...]\n\
          aoex list plugins\n\
          aoex plugin path <name>\n\
+         aoex completion bash|zsh|fish|powershell\n\
          aoex gen\\-specs\\-cli \\-\\-package <family>\n\
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
          aoex keygen \\-\\-package <family> [args]\n\
@@ -2081,7 +2138,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 12] = [
+    let verbs: &[(&str, &str, &str)] = &[
         (
             "list",
             "aoex list plugins",
@@ -2148,6 +2205,18 @@ fn gen_own_man(args: &[&str]) -> u8 {
             ESTATE_MAN,
         ),
         (
+            "completion",
+            "aoex completion bash|zsh|fish|powershell",
+            "Write the shell's tab completion script to stdout: bash\n\
+             (`source <(aoex completion bash)`), zsh, fish, PowerShell. The\n\
+             script asks the dispatcher for the candidates: aoex's own\n\
+             commands, every family it resolves, and a family's commands,\n\
+             flags and a flag's choices from the family's own command line\n\
+             (its gen\\-specs\\-cli), cached per binary version under\n\
+             $AO_HOME/cache/completion. Completion never runs a family\n\
+             command.",
+        ),
+        (
             "translate",
             "aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]\n\
              \x20              [--lang CODE,...|--set NAME] [--engine claude|deepl]\n\
@@ -2175,7 +2244,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
         return 1;
     }
     count += 1;
-    for (verb, synopsis, desc) in verbs {
+    for &(verb, synopsis, desc) in verbs {
         let title = format!("AOEX-{}", verb.to_uppercase());
         let kind = if ESTATE_VERBS.contains(&verb) {
             "aoex estate verb"
@@ -2229,6 +2298,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
+    println!("    aoex completion bash|zsh|fish|powershell   (the shell's tab completion script, families' commands included)");
     println!("    aoex --version");
     println!();
     println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");
@@ -2329,7 +2399,7 @@ fn print_help_json(env: &Env) {
                         "help": "Ask at the terminal for each must the family command's line leaves out, then run it; without a terminal, an error naming them (exit 2)."
                     }
                 ],
-                "subcommands": ["list", "plugin", "install", "uninstall", "update", "verify", "rebuild", "build"]
+                "subcommands": ["list", "plugin", "completion", "install", "uninstall", "update", "verify", "rebuild", "build"]
             },
             "install": estate_json("install"),
             "uninstall": estate_json("uninstall"),
@@ -2347,6 +2417,13 @@ fn print_help_json(env: &Env) {
                 "path": ["list", "plugins"],
                 "description": "List every discovered aoex-* plugin on PATH and in the install dir.",
                 "flags": [],
+                "subcommands": []
+            },
+            "completion": {
+                "path": ["completion"],
+                "description": "Write the tab completion script of a shell (bash, zsh, fish, powershell); families' commands, flags and choices come from their own command line.",
+                "flags": [],
+                "positionals": [{"name": "shell", "required": true, "possible_values": complete::SHELLS}],
                 "subcommands": []
             },
             "plugin": {

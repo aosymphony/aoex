@@ -67,6 +67,24 @@ commands:
         positionals:
         - name: name
           required: true
+  completion:
+    about: Write the tab completion script of a shell
+    about_long: |-
+      `aoex completion bash|zsh|fish|powershell` writes the shell's
+      completion script to stdout (bash: `source <(aoex completion bash)`).
+      The script asks the dispatcher for the candidates: aoex's own
+      commands, every family it resolves, and a family's commands, flags
+      and a flag's choices read from the family's own command line (its
+      gen-specs-cli), cached per binary version under
+      $AO_HOME/cache/completion. Completion never runs a family command.
+    positionals:
+    - name: shell
+      required: true
+      possible_values:
+      - bash
+      - zsh
+      - fish
+      - powershell
   gen-specs-cli:
     about: Generate a package's CLI surface spec (specs/run/cli/cli.yaml)
     about_long: |-

@@ -246,7 +246,7 @@ pub fn shown_line(family: &str, args: &[String], secrets: &HashSet<String>) -> S
 }
 
 /// THE FAMILY'S SURFACE, from the binary itself (its hidden gen-specs-cli)
-fn spec_of(bin: &Path) -> Option<Value> {
+pub fn spec_of(bin: &Path) -> Option<Value> {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let out = std::env::temp_dir().join(format!("aoex-ask-{}-{nanos}.yaml", std::process::id()));
     let ok = Command::new(bin)

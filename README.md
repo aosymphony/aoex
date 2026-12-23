@@ -64,6 +64,20 @@ you drive it.
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
   `aoex-disc-dispatch`).
 
+## Shell completion
+
+- `aoex completion bash|zsh|fish|powershell` writes the shell's tab completion script to stdout.
+- bash: `source <(aoex completion bash)`, or the output saved as `/etc/bash_completion.d/aoex`.
+- zsh: `source <(aoex completion zsh)`, or saved as `_aoex` in `$fpath`.
+- fish: `aoex completion fish > ~/.config/fish/completions/aoex.fish`.
+- PowerShell: `aoex completion powershell | Out-String | Invoke-Expression`, or the output in `$PROFILE`.
+- The script hands the typed words to the hidden `aoex __complete <words…>`, which prints one candidate per line.
+- The first word: aoex's own commands and every family the dispatcher resolves (and the shipped well-known names).
+- aoex's own commands complete their words: `list plugins`, `plugin list|path <family>`, `completion <shell>`, the estate verbs' flags, a `--family` value, a `--category` value.
+- A family completes from its own command line, read from the binary's hidden `gen-specs-cli` (the seam `--ask` reads): its command words, then its flags, after a flag its enumeration.
+- The family's command line is cached per binary version (size and modification time) in `$AO_HOME/cache/completion/<family>-<size>-<mtime>.yaml`; a new binary replaces the old cache file.
+- Completion never runs a family command; a family that does not describe itself completes nothing and the shell falls back to file names.
+
 ## Resolution order
 
 `aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:
