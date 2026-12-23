@@ -28,7 +28,7 @@ pub const SHELLS: &[&str] = &["bash", "zsh", "fish", "powershell"];
 /// aoex's own first words (beside the families)
 pub const OWN_WORDS: &[&str] = &[
     "list", "plugin", "completion", "context", "alias", "gen-specs-cli", "gen-man", "keygen", "install", "uninstall", "update", "verify", "rebuild",
-    "build", "families", "licence", "translate", "help", "--help", "--version", "--ask", "--elapsed",
+    "build", "families", "licence", "translate", "help", "--help", "--version", "--ask", "--elapsed", "--query",
 ];
 
 /// THE SCRIPT for one shell, or None for a shell not supported
@@ -85,7 +85,19 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
         None => ("", &[][..]),
     };
     // the dispatcher's leading flags are no words of the command
-    let before: Vec<&str> = before.iter().copied().skip_while(|w| matches!(*w, "--ask" | "-e" | "--elapsed")).collect();
+    let mut lead = 0;
+    while lead < before.len() {
+        match before[lead] {
+            "--ask" | "-e" | "--elapsed" => lead += 1,
+            "--query" => lead += 2,
+            w if w.starts_with("--query=") => lead += 1,
+            _ => break,
+        }
+    }
+    if lead > before.len() {
+        return Vec::new(); // the value of --query is being typed
+    }
+    let before: Vec<&str> = before[lead..].to_vec();
     let all: Vec<String> = match before.first().copied() {
         None => {
             let mut v: Vec<String> = OWN_WORDS.iter().map(|s| s.to_string()).collect();

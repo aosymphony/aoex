@@ -25,10 +25,15 @@ mod alias;
 mod notice;
 #[path = "aoex/catalogue.rs"]
 mod catalogue;
+#[path = "aoex/query.rs"]
+mod query;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
 static ASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `--query <expression>` (a leading global flag): the family's JSON output
+/// filtered by the expression (`query.rs`)
+static QUERY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// an alias expanded in this call: no alias in an alias (`alias.rs`)
 static ALIASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -634,6 +639,13 @@ fn extract_leading<'a>(args: &[&'a str]) -> (bool, bool, Vec<&'a str>) {
         match args[i] {
             "--elapsed" | "-e" => elapsed = true,
             "--ask" => ask = true,
+            "--query" if i + 1 < args.len() => {
+                let _ = QUERY.set(args[i + 1].to_string());
+                i += 1;
+            }
+            q if q.starts_with("--query=") => {
+                let _ = QUERY.set(q["--query=".len()..].to_string());
+            }
             _ => break,
         }
         i += 1;
@@ -648,6 +660,7 @@ mod leading_tests {
         assert_eq!(super::extract_leading(&["--ask", "-e", "user", "add"]), (true, true, vec!["user", "add"]));
         assert_eq!(super::extract_leading(&["user", "--ask"]), (false, false, vec!["user", "--ask"]));
         assert_eq!(super::extract_leading(&["--elapsed", "user"]), (true, false, vec!["user"]));
+        assert_eq!(super::extract_leading(&["--query", "a.b", "-e", "user"]), (true, false, vec!["user"]), "--query takes its value");
     }
 }
 
@@ -863,14 +876,53 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         plugin_args.iter().map(|x| x.to_string()).collect()
     };
 
-    let status = child::status(
-        Command::new(&resolved.path)
-            .args(&asked)
-            .envs(layered_env(plugin_name))
-            .stdin(Stdio::inherit())
-            .stdout(Stdio::inherit())
-            .stderr(Stdio::inherit()),
-    );
+    // `--query` (gap A13): the expression is checked before the command runs;
+    // the family is asked for JSON, its stdout read into a file of its own
+    let query: Option<(query::Node, std::path::PathBuf)> = match QUERY.get() {
+        None => None,
+        Some(e) => match query::parse(e) {
+            Ok(n) => {
+                let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+                Some((n, std::env::temp_dir().join(format!("aoex-query-{}-{nanos}.out", std::process::id()))))
+            }
+            Err(m) => {
+                eprintln!("aoex --query: `{e}`: {m}");
+                return EXIT_USAGE;
+            }
+        },
+    };
+    let stdout = match &query {
+        None => Stdio::inherit(),
+        Some((_, f)) => match std::fs::File::create(f) {
+            Ok(file) => Stdio::from(file),
+            Err(e) => {
+                eprintln!("aoex --query: {}: {e}", f.display());
+                return 1;
+            }
+        },
+    };
+    let mut cmd = Command::new(&resolved.path);
+    cmd.args(&asked).envs(layered_env(plugin_name)).stdin(Stdio::inherit()).stdout(stdout).stderr(Stdio::inherit());
+    if query.is_some() {
+        cmd.env("AO_OUTPUT", "json");
+    }
+    let status = child::status(&mut cmd);
+    if let Some((node, file)) = &query {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let _ = std::fs::remove_file(file);
+        let ok = status.as_ref().is_ok_and(|s| s.success());
+        if !ok {
+            print!("{text}");
+        } else {
+            match query::read_output(&text).and_then(|v| query::eval(node, &v)) {
+                Ok(v) => println!("{}", serde_json::to_string(&v).unwrap_or_default()),
+                Err(m) => {
+                    eprintln!("aoex --query: aoex {plugin_name}: {m}");
+                    return 1;
+                }
+            }
+        }
+    }
 
     let code = match status {
         Ok(s) => s.code().unwrap_or(1) as u8,
@@ -2684,7 +2736,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex \\- the AO Platform dispatcher\n\
          .SH SYNOPSIS\n\
          .nf\n\
-         aoex [\\-e|\\-\\-elapsed] [\\-\\-ask] <family> [args...]\n\
+         aoex [\\-e|\\-\\-elapsed] [\\-\\-ask] [\\-\\-query <expression>] <family> [args...]\n\
          aoex list plugins\n\
          aoex plugin path <name>\n\
          aoex completion bash|zsh|fish|powershell\n\
@@ -2718,6 +2770,15 @@ fn gen_own_man(args: &[&str]) -> u8 {
          is the command's own error (exit 2): a script never waits. With\n\
          \\-\\-ask and no terminal on stdin and stderr the dispatcher names\n\
          the missing musts and exits 2; nothing is run.\n\
+         .SH QUERY\n\
+         \\-\\-query <expression> (before the family) asks the family for\n\
+         JSON (AO_OUTPUT=json), reads its output (one JSON document, or JSON\n\
+         lines as a list) and prints what the expression selects, as JSON on\n\
+         one line \\(em a JMESPath subset: a.b, [0], [\\-1], [*], [], *,\n\
+         [?cond] with == != < <= > >= && || !, [a, b], {{x: a}}, | and the\n\
+         functions length, keys, values, sort, join, contains, starts_with,\n\
+         max, min, sum, to_string. An expression that does not parse is exit\n\
+         2 and nothing runs; a failed command's output is printed unchanged.\n\
          .SH PLUGIN SEARCH ORDER\n\
          .nf\n\
          1. ${}\n\
@@ -2917,7 +2978,7 @@ fn print_help_text(env: &Env) {
     println!("aoex {} — AO Platform dispatcher", env!("AO_RELEASE"));
     println!();
     println!("USAGE:");
-    println!("    aoex [-e|--elapsed] [--ask] <plugin> [plugin-args...]");
+    println!("    aoex [-e|--elapsed] [--ask] [--query <expression>] <plugin> [plugin-args...]");
     println!("    aoex list plugins");
     println!("    aoex plugin path <n>");
     println!("    aoex plugin verify|record [--family <f>]…   (the SHA-256 digests of the family binaries)");
@@ -3032,6 +3093,14 @@ fn print_help_json(env: &Env) {
                         "takes_value": false,
                         "required": false,
                         "help": "Print wall-clock elapsed time at the end."
+                    },
+                    {
+                        "name": "query",
+                        "long": "query",
+                        "type": "string",
+                        "takes_value": true,
+                        "required": false,
+                        "help": "A JMESPath-subset expression applied to the family command's JSON output (paths, [n], [*], [], *, [?cond], multi-select, |, functions); the result is printed as JSON."
                     },
                     {
                         "name": "ask",

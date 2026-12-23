@@ -20,3 +20,4 @@ context        single-fake   context.sh
 alias          single-fake   alias.sh
 notice         single-fake   notice.sh
 catalogue      journey-fake  catalogue.sh
+query          single-fake   query.sh

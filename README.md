@@ -64,6 +64,15 @@ you drive it.
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
   `aoex-disc-dispatch`).
 
+## Query
+
+- `aoex --query <expression> <family> <command> …` asks the family for JSON (`AO_OUTPUT=json`), reads what it prints — one JSON document, or JSON lines as their list — and prints what the expression selects, as JSON on one line: every family at once, through the dispatcher.
+- The expression is a JMESPath subset (the language of `az --query` and `aws --query`): `a.b.c`, `"quoted"`, `@`, `[0]`, `[-1]`, `[*]`, `[]` (flatten), `*` (object values), `[?cond]` (filter), `[a, b]`, `{x: a, y: b}`, `|` (ends a projection).
+- Conditions: `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `( )`; literals `'text'`, `` `json` ``, numbers.
+- Functions: `length`, `keys`, `values`, `sort`, `join`, `contains`, `starts_with`, `max`, `min`, `sum`, `to_string`.
+- An expression that does not parse is exit 2 before anything runs; a failed command's output is printed unchanged with its exit code; output that is no JSON is exit 1.
+- Example: `aoex --query "jobs[?state=='running'].id" prot list jobs`.
+
 ## Shell completion
 
 - `aoex completion bash|zsh|fish|powershell` writes the shell's tab completion script to stdout.
