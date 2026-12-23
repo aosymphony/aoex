@@ -1,4 +1,4 @@
-# ao-aoex — the AO family executor (`aoex`)
+# aoex — the AO family executor (`aoex`)
 
 **One entrypoint for the whole family: `aoex <verb> [args…]`.** `aoex`
 is a kubectl-style dispatcher — it resolves the command to an `aoex-<verb>`
@@ -16,7 +16,7 @@ you drive it.
 ## Surfaces
 
 - **CLI** — the `aoex` binary: `aoex <verb> …` dispatches; `aoex list
-  plugins` shows discovered + well-known verbs; `aoex plugin path <verb>`
+  plugins` shows discovered + well-known commands; `aoex plugin path <verb>`
   prints the resolved binary. Agent mode (JSON help/output) is
   auto-detected via the shared `base-cli-common` conventions. The
   provider form (D17): `aoex <family> prvd …` is
@@ -42,7 +42,7 @@ you drive it.
   the fleet registry (`REPOS.toml`; retired and embedded families are
   not installable). **`aoex install --family ao` is refused** (exit 2): the
   platform family is installed from its checkout, with the driver's
-  verb-first form `scripts/aoex.sh install ao` — which takes every
+  action-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate command (a
   test gates it, as it gates the prvd commands).
   **Several families in one call**: `aoex install --family pkmg --family prot --family wfen [--category <category>]` — or
@@ -58,7 +58,7 @@ you drive it.
   run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc check admission | install on-demand`).
-- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (ao-clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run --benchmark <name> --family <family>`, `aoex bnch list`.
+- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run --benchmark <name> --family <family>`, `aoex bnch list`.
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
