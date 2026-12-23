@@ -1,0 +1,20 @@
+.TH AOEX-CONTEXT 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-context \- context (aoex general command)
+.SH SYNOPSIS
+.nf
+aoex context list
+aoex context show [<name>]
+aoex context use <name>|none [\-\-dry\-run true]
+aoex context add <name> \-\-home <dir> [\-\-data <dir>] [\-\-session\-file <file>] [\-\-fleet\-root <dir>] [\-\-dry\-run true]
+aoex context delete <name> [\-\-dry\-run true]
+.fi
+.SH DESCRIPTION
+Named contexts: an estate (AO_HOME), its data (AO_DATA), a
+session file (AO_SESSION_FILE) and a fleet root under one name,
+a file <name>.env (0600) in AO_CONTEXTS_DIR, else ~/.ao/contexts.
+The current one (the file current there, or AO_CONTEXT for one
+call) sets its keys at every call where the environment carries
+none \(em before the estate's config/ao.env is read.
+.SH SEE ALSO
+aoex(1).

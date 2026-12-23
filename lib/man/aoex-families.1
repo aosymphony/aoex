@@ -1,0 +1,16 @@
+.TH AOEX-FAMILIES 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-families \- families (aoex general command)
+.SH SYNOPSIS
+.nf
+aoex families search <word>... [\-\-class suite|product|substrate|utility] [\-\-output text|json]
+.fi
+.SH DESCRIPTION
+Search the catalogue: the installable families of the fleet
+registry (REPOS.toml) whose name, short name, description, suite,
+class, edition or kind holds every word (case ignored), each with
+its class, edition, suite, whether it is installed here and its
+description. The other `aoex families` words are the install
+module's (sdlc).
+.SH SEE ALSO
+aoex(1).

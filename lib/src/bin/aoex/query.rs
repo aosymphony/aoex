@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(q("jobs[?size > `8`].id", &data()), json!([1, 2]));
         assert_eq!(q("jobs[?state=='done' && size < `8`].id", &data()), json!([3]));
         assert_eq!(q("jobs[*].tags[]", &data()), json!(["a", "b", "c"]));
-        assert_eq!(q("node.*", &data()), json!(["ao01", 96]));
+        assert_eq!(q("node.*", &data()), json!([96, "ao01"]), "an object projection in key order");
         assert_eq!(q("jobs[?state=='done'] | [0].id", &data()), json!(1), "a pipe ends the projection");
         assert_eq!(q("jobs[?!tags].id", &data()), json!([3]));
     }
