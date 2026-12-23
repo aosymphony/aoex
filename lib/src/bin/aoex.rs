@@ -2154,6 +2154,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
              \x20              [--estimate true|--dry-run true|--yes true] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]\n\
              \x20              [--rules true [--rule NAME]] [--status true] [--review true]\n\
              aoex translate --export po|xliff --lang CODE [--out FILE] | --import FILE [--lang CODE] [--import-state suggested|reviewed]\n\
+             aoex translate --import-tmx FILE [--lang CODE,...] | --import-glossary FILE --lang CODE [--dry-run true]\n\
              aoex translate --patent <family|general> --office de|ep|us [--estimate true|--dry-run true|--yes true]",
             "The platform family's TRANSLATE command: all translation work of the\n\
              fleet, on demand \\(em the runtime messages, the GUI texts and the\n\
@@ -2167,7 +2168,8 @@ fn gen_own_man(args: &[&str]) -> u8 {
              and language what is missing, machine-translated, reviewed and\n\
              approved. \\-\\-export writes one language's catalogue as PO or\n\
              XLIFF 2.0 for a translation vendor; \\-\\-import reads a vendor's file\n\
-             into the improvement layer. Patents only with \\-\\-patent, never in all.",
+             into the improvement layer. \\-\\-import\\-tmx and \\-\\-import\\-glossary take\n\
+             a translation memory (TMX) and a terminology (TBX, CSV) from outside. Patents only with \\-\\-patent, never in all.",
         ),
     ];
     let mut count = 0usize;
