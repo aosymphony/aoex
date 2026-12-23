@@ -89,7 +89,7 @@ grep -q "the family iris is now idra" "$tmp/alias.txt"
 uninstall idpr; uninstall idra
 # so do the five parts of the suite icts under their old names (user 2026-12-16)
 # and the asset families and the estate inventory (user 2026-12-20); icas and ifas run as the names of today
-for pair in icas:asim icsv:icsm ifas:asfm ifsv:icsf iclc:iclm pasm:aspm uasm:asum icam:asim icaf:asfm sprm:asrm invt:estm fgui:guip; do was=${pair%%:*}; now=${pair##*:}   # RENAME-KEEP
+for pair in icas:asim icsv:icsm ifas:asfm ifsv:icsf iclc:iclm pasm:aspm uasm:asum icam:asim icaf:asfm sprm:asrm invt:estm fgui:guip pkmg:pkgm; do was=${pair%%:*}; now=${pair##*:}   # RENAME-KEEP
     install "$now"
     test "$(aoex "$was" show config 2>"$tmp/alias.txt")" = "$now: show config"
     grep -q "the family $was is now $now — \`aoex $now show config\`" "$tmp/alias.txt"
@@ -97,6 +97,11 @@ for pair in icas:asim icsv:icsm ifas:asfm ifsv:icsf iclc:iclm pasm:aspm uasm:asu
 done
 # the GUI family fgui is guip (user 2026-12-22); while only the old program is there, the old name runs itself   # RENAME-KEEP
 old=fgui; install "$old"   # RENAME-KEEP
+test "$(aoex "$old" show config 2>"$tmp/alias.txt")" = "$old: show config"
+if grep -q "is now" "$tmp/alias.txt"; then echo "the old name was aliased with only its own program there" >&2; exit 1; fi
+uninstall "$old"
+# so does pkmg, now pkgm (user 2026-12-23)   # RENAME-KEEP
+old=pkmg; install "$old"   # RENAME-KEEP
 test "$(aoex "$old" show config 2>"$tmp/alias.txt")" = "$old: show config"
 if grep -q "is now" "$tmp/alias.txt"; then echo "the old name was aliased with only its own program there" >&2; exit 1; fi
 uninstall "$old"
