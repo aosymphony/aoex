@@ -2469,13 +2469,13 @@ fn family_dir(base: &std::path::Path, fleet: bool, fam: &str) -> std::path::Path
 }
 
 /// The fleet root a directory stands for: a side directory of the layout
-/// (op/, cl/, in/ with an op/ beside it) or a checkout inside one stands for
+/// (op/, cl/, internal/ with an op/ beside it) or a checkout inside one stands for
 /// the directory above it; any other directory (a flat fleet) is the root
 /// itself, returned as given.
 fn fleet_root(dir: &std::path::Path) -> std::path::PathBuf {
     let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let side = |d: &std::path::Path| {
-        d.file_name().and_then(|n| n.to_str()).is_some_and(|n| matches!(n, "op" | "cl" | "in"))
+        d.file_name().and_then(|n| n.to_str()).is_some_and(|n| matches!(n, "op" | "cl" | "internal" | "in"))
             && d.parent().is_some_and(|r| r.join("op").is_dir())
     };
     if side(&real) {
@@ -2488,15 +2488,15 @@ fn fleet_root(dir: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// THE CHECKOUT of a family (`<x>` or an older `ao-<x>`) in a fleet:
-/// REPOS.toml's `dir` (`op/<x>`, `cl/<x>`, `in/<x>`), else the first of
-/// op/<x>, cl/<x>, in/<x>, <x> that exists (a flat fleet); nothing there →
+/// REPOS.toml's `dir` (`op/<x>`, `cl/<x>`, `internal/<x>`), else the first of
+/// op/<x>, cl/<x>, internal/<x>, <x> that exists (a flat fleet); nothing there →
 /// op/<x> on a layout fleet, else <x>.
 fn checkout_dir(fleet: &std::path::Path, fam: &str) -> std::path::PathBuf {
     let bare = fam.strip_prefix("ao-").unwrap_or(fam);
     if let Some(d) = repos_toml_dir(fleet, bare).map(|d| fleet.join(d)).filter(|d| d.is_dir()) {
         return d;
     }
-    let found = ["op", "cl", "in"].iter().map(|s| fleet.join(s).join(bare)).chain([fleet.join(bare), fleet.join(fam)]).find(|d| d.is_dir());
+    let found = ["op", "cl", "internal", "in"].iter().map(|s| fleet.join(s).join(bare)).chain([fleet.join(bare), fleet.join(fam)]).find(|d| d.is_dir());
     found.unwrap_or_else(|| if fleet.join("op").is_dir() { fleet.join("op").join(bare) } else { fleet.join(bare) })
 }
 
@@ -2507,19 +2507,19 @@ fn repos_toml_dir(fleet: &std::path::Path, fam: &str) -> Option<String> {
 }
 
 /// Every checkout of a fleet with its family: the directories under op/,
-/// cl/, in/ and the root itself, symlinks skipped (a compatibility link is
+/// cl/, internal/ and the root itself, symlinks skipped (a compatibility link is
 /// no second checkout), the first per family (a split family's open one).
 #[cfg(test)]
 fn fleet_checkouts(fleet: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
     let mut out: Vec<(String, std::path::PathBuf)> = Vec::new();
-    for d in ["op", "cl", "in", ""].iter().map(|s| fleet.join(s)) {
+    for d in ["op", "cl", "internal", "in", ""].iter().map(|s| fleet.join(s)) {
         let Ok(rd) = std::fs::read_dir(&d) else { continue };
         let mut es: Vec<_> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).collect();
         es.sort_by_key(|e| e.file_name());
         for e in es {
             let name = e.file_name().to_string_lossy().to_string();
             let fam = name.strip_prefix("ao-").unwrap_or(&name).to_string();
-            if !matches!(fam.as_str(), "op" | "cl" | "in") && !out.iter().any(|(f, _)| *f == fam) {
+            if !matches!(fam.as_str(), "op" | "cl" | "internal" | "in") && !out.iter().any(|(f, _)| *f == fam) {
                 out.push((fam, e.path()));
             }
         }
