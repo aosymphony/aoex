@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn an_admission_is_kept_for_a_while() {
         let a = Admissions::default();
-        let c = Caller { user: "ann".into(), via: "session".into() };
+        let c = crate::access::caller("ann", "session");
         assert!(a.get("t").is_none());
         a.put("t", &c);
         assert_eq!(a.get("t"), Some(c));

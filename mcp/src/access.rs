@@ -39,10 +39,21 @@ pub fn question(token: Option<&str>) -> Question {
 pub fn stdio_caller(authz: &dyn Authorizer) -> Result<Caller, String> {
     let token = std::env::var("AO_SESSION").ok().filter(|t| !t.trim().is_empty());
     match authz.authorize(&question(token.as_deref())) {
-        Ok(a) if a.allowed => Ok(Caller { user: a.user, via: a.via }),
+        Ok(a) if a.allowed => Ok(caller(a.user, a.via)),
         Ok(a) => Err(format!("access refused: {}", a.reason)),
         Err(e) => Err(format!("access check unavailable — {e}")),
     }
+}
+
+/// A CALLER as ao-user named it: `user`, admitted `via`. Made through
+/// [`auth::decide`], never as a literal: whatever else a [`Caller`] carries
+/// (the REST API's roles and organisation of the runs' visibility) stays at
+/// "unknown" here — what depends on it is then refused, never allowed.
+pub fn caller(user: impl Into<String>, via: impl Into<String>) -> Caller {
+    let answer = command_spec::access::Answer { allowed: true, user: user.into(), via: "session".into(), reason: String::new() };
+    let mut c = auth::decide(Ok(answer), true).expect("an allowed session is admitted");
+    c.via = via.into();
+    c
 }
 
 /// THE HTTP CALLER: the request's session, always ([`auth::decide`]).
@@ -138,7 +149,7 @@ mod tests {
     #[test]
     fn http_needs_a_session_always() {
         assert_eq!(http_caller(&ans(true, "ann", "session"), None).unwrap_err().status(), 401);
-        assert_eq!(http_caller(&ans(true, "ann", "session"), Some("t")).unwrap(), Caller { user: "ann".into(), via: "session".into() });
+        assert_eq!(http_caller(&ans(true, "ann", "session"), Some("t")).unwrap(), caller("ann", "session"));
         assert_eq!(http_caller(&ans(false, "ann", "session"), Some("t")).unwrap_err().status(), 403);
         // the OS account, the floor role, the open estate: never over HTTP
         assert_eq!(http_caller(&ans(true, "bs29", "os"), Some("t")).unwrap_err().status(), 401);
