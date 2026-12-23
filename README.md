@@ -93,6 +93,14 @@ you drive it.
 - The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
 - Whether the check runs at every dispatch or at install only is open for a ruling; the default changes nothing at dispatch.
 
+## User aliases
+
+- `aoex alias set <name> --command "<family> <command> …"` keeps a command line under a short name for the account; `aoex <name> [more words]` runs `aoex <command> [more words]`.
+- The aliases are the account's preferences (cfgs: `$AO_DATA/ao/fgui-prefs/<account>.json`, key `aoex.aliases`, mode 0600); the account is the session's, or the operating-system user on an estate without accounts.
+- An alias never shadows: `set` refuses aoex's own commands, a family the dispatcher resolves or knows by name, and every family of the registry; at dispatch a resolvable family wins over an alias of the same name.
+- An alias expands once: an alias in an alias is not followed.
+- `aoex alias list`, `aoex alias delete <name>`; every change takes `--dry-run true`.
+
 ## Named contexts
 
 - A context names an estate (`AO_HOME`), its data (`AO_DATA`), a session file (`AO_SESSION_FILE`) and a fleet root (`AO_FLEET_ROOT`) together — kubectl's contexts, the AWS profiles.

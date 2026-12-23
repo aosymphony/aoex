@@ -27,7 +27,7 @@ pub const SHELLS: &[&str] = &["bash", "zsh", "fish", "powershell"];
 
 /// aoex's own first words (beside the families)
 pub const OWN_WORDS: &[&str] = &[
-    "list", "plugin", "completion", "context", "gen-specs-cli", "gen-man", "keygen", "install", "uninstall", "update", "verify", "rebuild",
+    "list", "plugin", "completion", "context", "alias", "gen-specs-cli", "gen-man", "keygen", "install", "uninstall", "update", "verify", "rebuild",
     "build", "families", "licence", "translate", "help", "--help", "--version", "--ask", "--elapsed",
 ];
 
@@ -94,6 +94,8 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
         }
         Some("completion") if before.len() == 1 => SHELLS.iter().map(|s| s.to_string()).collect(),
         Some("list") if before.len() == 1 => vec!["plugins".into()],
+        Some("alias" | "aliases") if before.len() == 1 => ["list", "set", "delete"].iter().map(|s| s.to_string()).collect(),
+        Some("alias" | "aliases") if before.len() == 3 && before[1] == "set" => vec!["--command".into(), "--dry-run".into()],
         Some("context" | "contexts") if before.len() == 1 => ["list", "show", "use", "add", "delete"].iter().map(|s| s.to_string()).collect(),
         Some("context" | "contexts") if before.len() == 2 && matches!(before[1], "show" | "use" | "delete") => {
             let env = |k: &str| std::env::var(k).ok();

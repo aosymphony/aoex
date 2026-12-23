@@ -19,10 +19,14 @@ mod suggest;
 mod integrity;
 #[path = "aoex/context.rs"]
 mod context;
+#[path = "aoex/alias.rs"]
+mod alias;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
 static ASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// an alias expanded in this call: no alias in an alias (`alias.rs`)
+static ALIASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 const EXIT_PLUGIN_NOT_FOUND: u8 = 127;
 const EXIT_USAGE: u8 = 2;
@@ -55,6 +59,153 @@ fn main() -> ExitCode {
 
     let result = run(&rest, elapsed, elapsed_start);
     ExitCode::from(result)
+}
+
+/// the estate's data directory and this call's account, where both are known
+fn prefs_owner() -> Option<(std::path::PathBuf, String)> {
+    let env = |k: &str| std::env::var(k).ok();
+    let home = fndn_prim::place::home_given(&env)?;
+    let data = std::path::PathBuf::from(env("AO_DATA").filter(|d| !d.trim().is_empty())?);
+    let user = account(&home, &data)?;
+    Some((data, user))
+}
+
+/// the aliases of this call's account (none without an estate)
+fn account_aliases() -> Vec<(String, String)> {
+    prefs_owner().map(|(data, user)| alias::of(&cfgs_lib::stores::load_prefs(&data, &user))).unwrap_or_default()
+}
+
+/// `aoex alias list | set <name> --command "<line>" | delete <name>` (a change
+/// with `--dry-run true`)
+fn alias_command(args: &[&str]) -> u8 {
+    let usage = "aoex alias: usage: aoex alias list | set <name> --command \"<family> <command> …\" | delete <name> — a change with --dry-run true";
+    let Some((data, user)) = prefs_owner() else {
+        eprintln!("aoex alias: the aliases are the account's preferences — AO_HOME and AO_DATA must name the estate");
+        return EXIT_USAGE;
+    };
+    let mut words: Vec<&str> = Vec::new();
+    let mut command: Option<String> = None;
+    let mut dry = false;
+    let mut i = 0;
+    while i < args.len() {
+        let (f, glued) = match args[i].split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (args[i], None),
+        };
+        if !f.starts_with("--") {
+            words.push(args[i]);
+            i += 1;
+            continue;
+        }
+        let v = match glued {
+            Some(v) => Some(v),
+            None => {
+                i += 1;
+                args.get(i).copied()
+            }
+        };
+        match (f, v) {
+            ("--command", Some(v)) => command = Some(v.to_string()),
+            ("--dry-run", Some(v @ ("true" | "false"))) => dry = v == "true",
+            _ => {
+                eprintln!("{usage}");
+                return EXIT_USAGE;
+            }
+        }
+        i += 1;
+    }
+    let prefs = cfgs_lib::stores::load_prefs(&data, &user);
+    let have = alias::of(&prefs);
+    match words.as_slice() {
+        [] | ["list"] => {
+            for (n, c) in have {
+                println!("{n}\t{c}");
+            }
+            0
+        }
+        ["set", name] => {
+            let Some(c) = command else {
+                eprintln!("aoex alias set: --command \"<family> <command> …\" is required");
+                return EXIT_USAGE;
+            };
+            if !alias::valid_name(name) {
+                eprintln!("aoex alias set: `{name}` is no alias name (lower-case letters, digits, - and _)");
+                return EXIT_USAGE;
+            }
+            if let Some(why) = alias_shadows(name) {
+                eprintln!("aoex alias set: {name} would shadow {why} — an alias never does; choose another name");
+                return EXIT_USAGE;
+            }
+            match alias::split(&c) {
+                Ok(w) if !w.is_empty() => {}
+                Ok(_) => {
+                    eprintln!("aoex alias set: --command is empty");
+                    return EXIT_USAGE;
+                }
+                Err(m) => {
+                    eprintln!("aoex alias set: --command: {m}");
+                    return EXIT_USAGE;
+                }
+            }
+            if dry {
+                println!("DRY RUN — aoex alias set: {name} would be `aoex {c}` for the account {user}");
+                return 0;
+            }
+            match cfgs_lib::stores::set_pref(&data, &user, alias::KEY, Some(alias::with(&prefs, name, Some(&c)))) {
+                Ok(()) => {
+                    println!("alias {name} = aoex {c} (account {user})");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex alias set: {e}");
+                    1
+                }
+            }
+        }
+        ["delete", name] => {
+            if !have.iter().any(|(n, _)| n == name) {
+                eprintln!("aoex alias delete: the account {user} has no alias {name}");
+                return EXIT_USAGE;
+            }
+            if dry {
+                println!("DRY RUN — aoex alias delete: {name} would be removed for the account {user}");
+                return 0;
+            }
+            match cfgs_lib::stores::set_pref(&data, &user, alias::KEY, Some(alias::with(&prefs, name, None))) {
+                Ok(()) => {
+                    println!("alias {name} deleted (account {user})");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex alias delete: {e}");
+                    1
+                }
+            }
+        }
+        _ => {
+            eprintln!("{usage}");
+            EXIT_USAGE
+        }
+    }
+}
+
+/// what an alias of this name would shadow: aoex's own command, a family
+/// the dispatcher resolves or knows, a family of the registry
+fn alias_shadows(name: &str) -> Option<String> {
+    let env = Env::from_process();
+    if complete::OWN_WORDS.contains(&name) || ESTATE_VERBS.contains(&name) || INSTALL_WORDS.contains(&name) || ["alias", "aliases", "context", "contexts", "plugins", "prvd", AO_TRANSLATE].contains(&name) {
+        return Some(format!("aoex's own command {name}"));
+    }
+    if resolve(&env, name).is_some() || WELL_KNOWN_PLUGINS.iter().any(|p| p.short == name) {
+        return Some(format!("the family {name}"));
+    }
+    for (base, fleet) in registry_bases() {
+        let repos = family_dir(&base, fleet, "ao").join(REGISTRY_FILE);
+        if repos.is_file() && (known_families(&repos).iter().any(|f| f == name) || name == "ao") {
+            return Some(format!("the registry's family {name}"));
+        }
+    }
+    None
 }
 
 /// THE CURRENT NAMED CONTEXT (gap A16, `context.rs`): its AO_HOME, AO_DATA,
@@ -430,6 +581,10 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 
     // SHELL COMPLETION (gap A11): `aoex completion <shell>` writes the
     // script; the hidden `aoex __complete <words…>` answers it (complete.rs)
+    // USER ALIASES (gap A14): `aoex alias …` (alias.rs)
+    if args[0] == "alias" || args[0] == "aliases" {
+        return alias_command(&args[1..]);
+    }
     // NAMED CONTEXTS (gap A16): `aoex context …` (context.rs)
     if args[0] == "context" || args[0] == "contexts" {
         return context_command(&args[1..]);
@@ -546,6 +701,22 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let plugin_args = &args[1..];
 
     let env = Env::from_process();
+    // A USER ALIAS (gap A14): only a name no family resolves to; expanded once
+    if resolve(&env, plugin_name).is_none() && !ALIASED.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(command) = account_aliases().into_iter().find(|(n, _)| n == plugin_name).map(|(_, c)| c) {
+            return match alias::expand(&command, plugin_args) {
+                Ok(words) => {
+                    ALIASED.store(true, std::sync::atomic::Ordering::Relaxed);
+                    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+                    run(&w, elapsed, started)
+                }
+                Err(m) => {
+                    eprintln!("aoex: the alias {plugin_name} (`{command}`): {m} — `aoex alias set {plugin_name} --command …`");
+                    EXIT_USAGE
+                }
+            };
+        }
+    }
     // ON-DEMAND INSTALL (user-ruled 2026-10-31: "if, for example, prot is
     // selected and a command is run, then an installation can take place"):
     // a family not installed is handed to the install module, which installs
@@ -2544,6 +2715,18 @@ fn gen_own_man(args: &[&str]) -> u8 {
             ESTATE_MAN,
         ),
         (
+            "alias",
+            "aoex alias list\n\
+             aoex alias set <name> \\-\\-command \"<family> <command> ...\" [\\-\\-dry\\-run true]\n\
+             aoex alias delete <name> [\\-\\-dry\\-run true]",
+            "The account's aliases, kept in its preferences (cfgs, key\n\
+             aoex.aliases): `aoex <name> [more words]` runs `aoex <command>\n\
+             [more words]`. An alias never shadows: set refuses aoex's own\n\
+             commands, a resolvable or well\\-known family and the\n\
+             registry's families; at dispatch a resolvable family wins; an\n\
+             alias expands once.",
+        ),
+        (
             "context",
             "aoex context list\n\
              aoex context show [<name>]\n\
@@ -2653,6 +2836,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
     println!("    aoex completion bash|zsh|fish|powershell   (the shell's tab completion script, families' commands included)");
+    println!("    aoex alias list | set <n> --command \"<family> <command> …\" | delete <n>   (the account's aliases; never a family's name)");
     println!("    aoex context list | show [<n>] | use <n>|none | add <n> --home <dir> [--data <dir>] [--session-file <f>] | delete <n>");
     println!("                                            (named contexts: estate, data and session under one name; --dry-run true)");
     println!("    aoex --version");
@@ -2755,7 +2939,7 @@ fn print_help_json(env: &Env) {
                         "help": "Ask at the terminal for each must the family command's line leaves out, then run it; without a terminal, an error naming them (exit 2)."
                     }
                 ],
-                "subcommands": ["list", "plugin", "completion", "context", "install", "uninstall", "update", "verify", "rebuild", "build"]
+                "subcommands": ["list", "plugin", "completion", "context", "alias", "install", "uninstall", "update", "verify", "rebuild", "build"]
             },
             "install": estate_json("install"),
             "uninstall": estate_json("uninstall"),
@@ -2774,6 +2958,12 @@ fn print_help_json(env: &Env) {
                 "description": "List every discovered aoex-* plugin on PATH and in the install dir.",
                 "flags": [],
                 "subcommands": []
+            },
+            "alias": {
+                "path": ["alias"],
+                "description": "The account's aliases (its preferences, key aoex.aliases): list, set <name> --command \"<family> <command> …\", delete <name> (--dry-run true for a change). An alias never shadows aoex's commands or a family; it expands once, the words after it appended.",
+                "flags": ["--command", "--dry-run"],
+                "subcommands": ["list", "set", "delete"]
             },
             "context": {
                 "path": ["context"],

@@ -97,6 +97,43 @@ commands:
             type: enum
             default: 'false'
             possible_values: ['true', 'false']
+  alias:
+    about: The account's aliases for longer command lines
+    about_long: |-
+      Kept in the account's preferences (cfgs, key aoex.aliases):
+      `aoex <name> [more words]` runs `aoex <command> [more words]`. An
+      alias never shadows aoex's own commands, a resolvable or well-known
+      family or a registry family (refused at set); at dispatch a
+      resolvable family wins; an alias expands once.
+    commands:
+      list:
+        about: List the account's aliases
+      set:
+        about: Set an alias
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          command:
+            help: The command line after `aoex` (quoted words keep blanks)
+            type: string
+            required: true
+          dry-run:
+            help: Say what would be set, set nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      delete:
+        about: Delete an alias
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          dry-run:
+            help: Say what would be removed, remove nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
   context:
     about: 'Named contexts: an estate, its data and a session under one name'
     about_long: |-
