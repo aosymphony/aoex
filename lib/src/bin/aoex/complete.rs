@@ -94,8 +94,12 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
         }
         Some("completion") if before.len() == 1 => SHELLS.iter().map(|s| s.to_string()).collect(),
         Some("list") if before.len() == 1 => vec!["plugins".into()],
-        Some("plugin" | "plugins") if before.len() == 1 => vec!["list".into(), "path".into()],
+        Some("plugin" | "plugins") if before.len() == 1 => vec!["list".into(), "path".into(), "verify".into(), "record".into()],
         Some("plugin" | "plugins") if before.len() == 2 && before[1] == "path" => families.to_vec(),
+        Some("plugin" | "plugins") if before.last() == Some(&"--family") => families.to_vec(),
+        Some("plugin" | "plugins") if matches!(before.last().copied(), Some("--strict" | "--dry-run")) => vec!["true".into(), "false".into()],
+        Some("plugin" | "plugins") if before.get(1) == Some(&"verify") => vec!["--family".into(), "--strict".into()],
+        Some("plugin" | "plugins") if before.get(1) == Some(&"record") => vec!["--family".into(), "--dry-run".into()],
         Some("gen-specs-cli" | "gen-man" | "keygen") if before.last() == Some(&"--package") => families.to_vec(),
         Some("install" | "uninstall" | "update" | "verify" | "rebuild" | "build") => match before.last().copied() {
             Some("--family") => families.to_vec(),

@@ -15,6 +15,8 @@ mod ask;
 mod complete;
 #[path = "aoex/suggest.rs"]
 mod suggest;
+#[path = "aoex/integrity.rs"]
+mod integrity;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -387,6 +389,17 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
             }
         },
     };
+
+    // PLUGIN INTEGRITY AT DISPATCH (gap A8; the setting aoex.plugins.verify =
+    // dispatch, off by default): a binary that is not the one recorded is refused
+    if let Some(home) = fndn_prim::place::home_given(&|k| std::env::var(k).ok()) {
+        if integrity::at_dispatch(Some(&home)) {
+            if let Err(m) = integrity::check_dispatch(&home, plugin_name, &resolved.path) {
+                eprintln!("aoex: {m}");
+                return 126;
+            }
+        }
+    }
 
     // `--ask`: the missing musts asked for at the terminal (ask.rs); without
     // a terminal an error naming them — never a wait
@@ -2014,10 +2027,11 @@ fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
                 }
             }
         }
+        Some(w @ ("verify" | "record")) => plugin_integrity(w, &words[1..], &env),
         Some(other) => {
             eprintln!(
                 "aoex: unknown command: {} {other}\n\
-                 usage: aoex list plugins | aoex plugin path <n>",
+                 usage: aoex list plugins | aoex plugin path <n> | aoex plugin verify|record [--family <f>]…",
                 args[0]
             );
             EXIT_USAGE
@@ -2068,6 +2082,101 @@ fn complete_words(words: &[&str]) -> u8 {
         println!("{c}");
     }
     0
+}
+
+/// `aoex plugin verify|record [--family <f>]… [--strict true] [--dry-run true]`
+/// (gap A8, `integrity.rs`)
+fn plugin_integrity(word: &str, args: &[&str], env: &Env) -> u8 {
+    let mut families: Vec<String> = Vec::new();
+    let mut dry = false;
+    let mut strict = false;
+    let mut i = 0;
+    while i < args.len() {
+        let (flag, glued) = match args[i].split_once('=') {
+            Some((f, v)) => (f, Some(v)),
+            None => (args[i], None),
+        };
+        let value = match glued {
+            Some(v) => Some(v),
+            None => {
+                i += 1;
+                args.get(i).copied()
+            }
+        };
+        match (flag, value) {
+            ("--family", Some(v)) => families.push(v.to_string()),
+            ("--dry-run", Some(v @ ("true" | "false"))) if word == "record" => dry = v == "true",
+            ("--strict", Some(v @ ("true" | "false"))) if word == "verify" => strict = v == "true",
+            _ => {
+                eprintln!("aoex plugin {word}: unknown or incomplete argument `{}` — `aoex plugin {word} [--family <family>]… {}`", args[i.min(args.len() - 1)], if word == "record" { "[--dry-run true]" } else { "[--strict true]" });
+                return EXIT_USAGE;
+            }
+        }
+        i += 1;
+    }
+    let Some(home) = fndn_prim::place::home_given(&|k| std::env::var(k).ok()) else {
+        eprintln!("aoex plugin {word}: AO_HOME is not set — the manifest lives in $AO_HOME/config/aoex/plugins.sha256");
+        return EXIT_USAGE;
+    };
+    let manifest = integrity::manifest_path(&home);
+    let mut recorded = std::fs::read_to_string(&manifest).map(|t| integrity::parse(&t)).unwrap_or_default();
+    let found: Vec<(String, Option<std::path::PathBuf>)> = if families.is_empty() {
+        let mut v: Vec<(String, Option<std::path::PathBuf>)> = list_plugins(env).into_iter().map(|p| (p.name, Some(p.path))).collect();
+        if word == "verify" {
+            for f in recorded.keys() {
+                if !v.iter().any(|(n, _)| n == f) {
+                    v.push((f.clone(), None));
+                }
+            }
+        }
+        v
+    } else {
+        families.iter().map(|f| (f.clone(), resolve(env, f).map(|r| r.path))).collect()
+    };
+    if word == "record" {
+        let mut n = 0;
+        for (fam, path) in &found {
+            let Some(path) = path else {
+                eprintln!("aoex plugin record: plugin not found: aoex-{fam}");
+                return EXIT_PLUGIN_NOT_FOUND;
+            };
+            match integrity::digest(path) {
+                Ok(hex) => {
+                    println!("{fam}\t{hex}\t{}", path.display());
+                    recorded.insert(fam.clone(), hex);
+                    n += 1;
+                }
+                Err(e) => {
+                    eprintln!("aoex plugin record: {}: {e}", path.display());
+                    return 1;
+                }
+            }
+        }
+        if dry {
+            println!("DRY RUN — aoex plugin record: {n} digest(s) would be written to {}", manifest.display());
+            return 0;
+        }
+        let text = integrity::render(&recorded);
+        let written = manifest
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|_| std::fs::write(manifest.with_extension("sha256.tmp"), text))
+            .and_then(|_| std::fs::rename(manifest.with_extension("sha256.tmp"), &manifest));
+        if let Err(e) = written {
+            eprintln!("aoex plugin record: write {}: {e}", manifest.display());
+            return 1;
+        }
+        println!("recorded {n} digest(s) in {}", manifest.display());
+        return 0;
+    }
+    let mut bad = false;
+    for (fam, path) in &found {
+        let actual = path.as_ref().and_then(|p| integrity::digest(p).ok());
+        let st = integrity::state_of(recorded.get(fam), actual.as_deref());
+        bad |= st == integrity::State::Changed || (strict && st == integrity::State::Unrecorded);
+        println!("{fam}\t{}\t{}", st.word(), path.as_ref().map(|p| p.display().to_string()).unwrap_or_default());
+    }
+    u8::from(bad)
 }
 
 fn print_help() {
@@ -2182,9 +2291,17 @@ fn gen_own_man(args: &[&str]) -> u8 {
         ),
         (
             "plugin",
-            "aoex plugin path <name>",
+            "aoex plugin path <name>\n\
+             aoex plugin verify [\\-\\-family <family>]... [\\-\\-strict true]\n\
+             aoex plugin record [\\-\\-family <family>]... [\\-\\-dry\\-run true]",
             "Introspect the plugin resolution: `path` prints where one\n\
-             family resolves to.",
+             family resolves to. Plugin integrity: `record` writes the SHA\\-256\n\
+             digest of every resolvable family binary (or the ones named, merged\n\
+             with the others) to $AO_HOME/config/aoex/plugins.sha256 (sha256sum\n\
+             format); `verify` compares: ok, changed (exit 1), unrecorded (exit 1\n\
+             with \\-\\-strict true), missing. The setting aoex.plugins.verify\n\
+             (AO_AOEX_PLUGINS_VERIFY): command (default, only these commands\n\
+             check) or dispatch (every dispatch refuses a changed binary, exit 126).",
         ),
         (
             "gen-specs-cli",
@@ -2316,6 +2433,7 @@ fn print_help_text(env: &Env) {
     println!("    aoex [-e|--elapsed] [--ask] <plugin> [plugin-args...]");
     println!("    aoex list plugins");
     println!("    aoex plugin path <n>");
+    println!("    aoex plugin verify|record [--family <f>]…   (the SHA-256 digests of the family binaries)");
     println!("    aoex gen-specs-cli --package <family>   (general: the family's spec)");
     println!("    aoex gen-man --package <family>         (general: the family's man pages)");
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
@@ -2464,7 +2582,19 @@ fn print_help_json(env: &Env) {
                 "path": ["plugin"],
                 "description": "Introspect installed plugins.",
                 "flags": [],
-                "subcommands": ["path"]
+                "subcommands": ["path", "verify", "record"]
+            },
+            "plugin.verify": {
+                "path": ["plugin", "verify"],
+                "description": "Check every family binary against its recorded SHA-256 digest (ok, changed, unrecorded, missing); exit 1 when one is changed.",
+                "flags": ["--family", "--strict"],
+                "subcommands": []
+            },
+            "plugin.record": {
+                "path": ["plugin", "record"],
+                "description": "Record the SHA-256 digests of the family binaries in $AO_HOME/config/aoex/plugins.sha256.",
+                "flags": ["--family", "--dry-run"],
+                "subcommands": []
             },
             "plugin.path": {
                 "path": ["plugin", "path"],

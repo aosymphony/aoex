@@ -86,6 +86,13 @@ you drive it.
 - Near: the optimal-string-alignment distance (a swap of two neighbours counts one) at most 1 for a word of up to three letters, at most 2 for a longer one, or the word a prefix of at least three letters; at most three names, nearest first.
 - JSON errors (agent mode, `AO_ERRORS=json`) get no prose line.
 
+## Plugin integrity
+
+- `aoex plugin record [--family <family>]… [--dry-run true]` writes the SHA-256 digest of every resolvable family binary — or of the ones named, merged with the others already recorded — to `$AO_HOME/config/aoex/plugins.sha256`, one `<hex>  aoex-<family>` line each (the `sha256sum` format).
+- `aoex plugin verify [--family <family>]… [--strict true]` prints one line per plugin: name, `ok` · `changed` · `unrecorded` · `missing`, path; exit 1 when one is changed, or unrecorded with `--strict true`.
+- The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
+- Whether the check runs at every dispatch or at install only is open for a ruling; the default changes nothing at dispatch.
+
 ## Resolution order
 
 `aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:

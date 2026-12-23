@@ -15,3 +15,4 @@ suites         journey-fake  suites.sh
 ask            single-fake   ask.sh
 completion     single-fake   completion.sh
 didyoumean     single-fake   didyoumean.sh
+integrity      single-fake   integrity.sh

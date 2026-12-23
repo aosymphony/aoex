@@ -67,6 +67,36 @@ commands:
         positionals:
         - name: name
           required: true
+      verify:
+        about: Check every family binary against its recorded SHA-256 digest
+        about_long: |-
+          One line per plugin: name, ok | changed | unrecorded | missing,
+          path. Exit 1 when one is changed (or, with --strict true,
+          unrecorded). The digests are in $AO_HOME/config/aoex/plugins.sha256.
+        parameters:
+          family:
+            help: The family to check (repeated for more); default every resolvable and recorded one
+            type: string
+          strict:
+            help: An unrecorded binary fails the check too
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      record:
+        about: Record the SHA-256 digests of the family binaries
+        about_long: |-
+          Writes the digest of every resolvable family binary (or the ones
+          named, merged with the others already recorded) to
+          $AO_HOME/config/aoex/plugins.sha256 in the sha256sum format.
+        parameters:
+          family:
+            help: The family to record (repeated for more); default every resolvable one
+            type: string
+          dry-run:
+            help: Show the digests, write nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
   completion:
     about: Write the tab completion script of a shell
     about_long: |-
