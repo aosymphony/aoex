@@ -77,7 +77,7 @@ you drive it.
 
 ## Suites
 
-A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task (user 2026-12-04):
+A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task:
 
 - The members: the families whose `suite` in `REPOS.toml` names the suite, the substrates that are operations of those, the suite itself when it has a command of its own (vift, acds), and the members `op/ao/specs/catalogs/suites.yaml` lists with the reason each belongs.
 - `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install --family <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
