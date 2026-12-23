@@ -78,6 +78,14 @@ you drive it.
 - The family's command line is cached per binary version (size and modification time) in `$AO_HOME/cache/completion/<family>-<size>-<mtime>.yaml`; a new binary replaces the old cache file.
 - Completion never runs a family command; a family that does not describe itself completes nothing and the shell falls back to file names.
 
+## Did you mean
+
+- A family that is neither resolvable nor installable on demand is still exit 127 with the searched places, and the line under it names the nearest families and aoex commands: `did you mean `aoex prot`?`.
+- A family command that fails as a usage error (exit 2) on a command word its command tree does not know gets a line naming the nearest words of that level: `did you mean `aoex demo list accounts`?`; the family's own error stays above it.
+- The command tree is the family's own (its `gen-specs-cli`, the cache of the completion).
+- Near: the optimal-string-alignment distance (a swap of two neighbours counts one) at most 1 for a word of up to three letters, at most 2 for a longer one, or the word a prefix of at least three letters; at most three names, nearest first.
+- JSON errors (agent mode, `AO_ERRORS=json`) get no prose line.
+
 ## Resolution order
 
 `aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:

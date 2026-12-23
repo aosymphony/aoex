@@ -13,6 +13,8 @@ mod child;
 mod ask;
 #[path = "aoex/complete.rs"]
 mod complete;
+#[path = "aoex/suggest.rs"]
+mod suggest;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -377,6 +379,10 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
                     envvar = aoex::AO_PLUGIN_DIR_ENV,
                     install = env.effective_install_dir().display(),
                 );
+                // DID YOU MEAN (gap A21): the nearest families and own commands
+                if let Some(l) = suggest::line("aoex ", &suggest::near(plugin_name, &suggestion_names(&env))) {
+                    eprintln!("aoex: {l}");
+                }
                 return EXIT_PLUGIN_NOT_FOUND;
             }
         },
@@ -414,10 +420,38 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         }
     };
 
+    // DID YOU MEAN, inside a family (gap A21): a usage error (2) whose line
+    // has a command word the family's command tree does not know
+    if code == EXIT_USAGE && !json_errors() {
+        let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok());
+        if let Some(spec) = complete::spec_cached(home.as_deref(), plugin_name, &resolved.path, &|b| ask::spec_of(b)) {
+            let words: Vec<&str> = asked.iter().map(String::as_str).collect();
+            if let Some((path, typed, names)) = suggest::unknown_word(&spec, &words) {
+                let prefix = format!("aoex {plugin_name} {}", path.iter().map(|w| format!("{w} ")).collect::<String>());
+                if let Some(l) = suggest::line(&prefix, &names) {
+                    eprintln!("aoex: `{typed}` is no command of aoex {plugin_name} {} — {l}", path.join(" ").trim());
+                }
+            }
+        }
+    }
+
     if elapsed {
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
+}
+
+/// the errors are JSON (agent mode): no prose line is added to them
+fn json_errors() -> bool {
+    let mode = base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real());
+    matches!(mode.errors, base_cli_common::agent_mode::ErrorFormat::Json)
+}
+
+/// the names a mistyped first word is compared with: the families and aoex's own commands
+fn suggestion_names(env: &Env) -> Vec<String> {
+    let mut v = completion_families(env);
+    v.extend(complete::OWN_WORDS.iter().filter(|w| !w.starts_with('-')).map(|w| w.to_string()));
+    v
 }
 
 /// THE FAMILY THAT OWNS INSTALLING — its command `aoex-<owner>` carries the
