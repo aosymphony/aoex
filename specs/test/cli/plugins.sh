@@ -7,13 +7,13 @@ plugin prot
 plugin moni
 printf 'not executable\n' > "$AO_PLUGIN_DIR/aoex-flat"
 mkdir -p "$tmp/onpath"
-printf '#!/bin/sh\necho path\n' > "$tmp/onpath/aoex-pkmg"; chmod +x "$tmp/onpath/aoex-pkmg"
+printf '#!/bin/sh\necho path\n' > "$tmp/onpath/aoex-pkgm"; chmod +x "$tmp/onpath/aoex-pkgm"
 export PATH="$PATH:$tmp/onpath"
 
 aoex list plugins > "$tmp/list.txt"
 grep -qx "prot	env	$AO_PLUGIN_DIR/aoex-prot" "$tmp/list.txt"
 grep -qx "moni	env	$AO_PLUGIN_DIR/aoex-moni" "$tmp/list.txt"
-grep -qx "pkmg	path	$tmp/onpath/aoex-pkmg" "$tmp/list.txt"
+grep -qx "pkgm	path	$tmp/onpath/aoex-pkgm" "$tmp/list.txt"
 ! grep -q '^flat' "$tmp/list.txt" || exit 1
 test "$(wc -l < "$tmp/list.txt")" = 3
 # the other order is the same command
@@ -22,8 +22,8 @@ diff "$tmp/list.txt" "$tmp/list2.txt"
 
 got="$(aoex plugin path prot)"
 test "$got" = "$AO_PLUGIN_DIR/aoex-prot"
-got="$(aoex plugin path pkmg)"
-test "$got" = "$tmp/onpath/aoex-pkmg"
+got="$(aoex plugin path pkgm)"
+test "$got" = "$tmp/onpath/aoex-pkgm"
 rc=0; aoex plugin path nosuch > "$tmp/nosuch.txt" 2>&1 || rc=$?
 test "$rc" = 127
 grep -q 'plugin not found: aoex-nosuch' "$tmp/nosuch.txt"
