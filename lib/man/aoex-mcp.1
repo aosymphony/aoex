@@ -1,0 +1,32 @@
+.TH AOEX-MCP 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-mcp \- mcp (aoex's MCP server)
+.SH SYNOPSIS
+.nf
+aoex mcp serve [\-\-transport stdio|http] [\-\-listen ADDR] [\-\-tls\-cert FILE] [\-\-tls\-key FILE]
+               [\-\-allowed\-host HOST]... [\-\-family FAMILY]...
+aoex mcp list tools [\-\-family FAMILY]... [\-\-output text|json]
+.fi
+.SH DESCRIPTION
+THE MCP SERVER of AO, one for every family (run by aoex\-mcp,
+installed beside aoex). Its tools are the installed families'
+commands (their cli.yaml), named <family>_<command words>, shown
+and callable as far as the caller's rights reach (the rights
+table: the permission the router asks for the command). Read
+commands are offered; change commands only with the setting
+aoex.mcp.changes = allow, and then always as a DRY RUN first \(em
+its answer carries a confirm token, and the same call with it
+runs the change (once, within 600 s). A family's
+specs/run/mcp/tools.yaml describes its first tools for an
+assistant and names its resources (ao://<family>/<name>).
+\-\-transport stdio (default) serves the account that starts it;
+\-\-transport http serves streamable HTTP at https://ADDR/mcp \(em
+TLS only (AO's TLS provider; \-\-tls\-cert/\-\-tls\-key or the
+settings aoex.mcp.tls\-cert/tls\-key), every request with
+Authorization: Bearer <session> of `aoex usrm login` (401
+without one, 403 refused); an estate without accounts does not
+start it. A tool runs as its command through aoex, with the
+caller's session; the family's own access check runs too.
+`list tools` prints the tools the caller would see.
+.SH SEE ALSO
+aoex(1).

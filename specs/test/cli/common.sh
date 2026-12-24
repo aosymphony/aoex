@@ -11,7 +11,7 @@ if [ -z "$bin" ]; then
     # SHARED CARGO_TARGET_DIR, and a per-case `cargo build -p aoex` rebuilt and
     # re-linked target/debug/aoex — THE DISPATCHER EVERY FAMILY'S CASES SPAWN —
     # while they ran: a `aoex wfen` spawned in that window found no binary (the
-    # v1.0.99 gate, pkmg chain-stores: the router's engine spawn failed, exit 1).
+    # v1.0.99 gate, pkgm chain-stores: the router's engine spawn failed, exit 1).
     # Only a missing binary is built, by one case under a lock; after a source
     # edit, `cargo build -p aoex` before the suite (or set AO_AOEX_BIN).
     tgt="${CARGO_TARGET_DIR:-$root/target}"
@@ -55,14 +55,14 @@ estate_plane() {
 offering = "product"
 [repo.ao-prot]
 offering = "product"
-[repo.ao-pkmg]
+[repo.ao-pkgm]
 offering = "product"
 [repo.ao-base]
 position = ["embedded"]
 [repo.ao-gone]
 retired = true
 TOML
-    printf 'families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n- family: pkmg\n  require-all: [ao, pkmg]\n' > "$AO_HOME/ao/specs/deploy/family-deps.yaml"
+    printf 'families:\n- family: prot\n  require-all: [ao, pkgm, prot]\n- family: pkgm\n  require-all: [ao, pkgm]\n' > "$AO_HOME/ao/specs/deploy/family-deps.yaml"
     # the engine stand-in says what it was called with, and whether as a dry run
     printf '#!/bin/sh\necho "wfen${AO_DRY_RUN:+ dry} $*"\n' > "$AO_PLUGIN_DIR/aoex-wfen"
     printf '#!/bin/sh\nexit 0\n' > "$AO_PLUGIN_DIR/aoex-sdlc"

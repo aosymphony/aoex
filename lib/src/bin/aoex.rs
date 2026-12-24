@@ -226,7 +226,9 @@ mod leading_tests {
 fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // A FAMILY RENAMED WITH AN ALIAS: the old name still works for one
     // release, says the new name on stderr, and runs as the new one.
-    if let Some(new) = aliased_family(args) {
+    // While only the OLD program is there (a node before its upgrade, a
+    // tree before the rename's sweep), the old name runs as itself.
+    if let Some(new) = aliased_family(args).filter(|new| !old_program_only(args[0], new)) {
         eprintln!("aoex {}: the family {} is now {new} — `aoex {new} {}` (the old name goes after one release)", args[0], args[0], args[1..].join(" "));
         let mut a: Vec<&str> = vec![new];
         a.extend_from_slice(&args[1..]);
@@ -250,6 +252,14 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // number: `list plugin`, `plugins list`)
     if args[0] == "list" || args[0] == "plugin" || args[0] == "plugins" {
         return plugin_subcommand(args, elapsed, started);
+    }
+
+    // THE MCP SERVER (MAIN ruling 2026-12-22, obsv gap analysis 4.2.6: ONE
+    // server in the shared router for every family): `aoex mcp …` is aoex's
+    // own command, run by its binary ao-mcp, installed beside aoex — never
+    // a family, never installed on demand (no family may be named mcp).
+    if args[0] == MCP_WORD {
+        return mcp_word(&args[1..], elapsed, started);
     }
 
     // The GENERAL commands (user-ruled 2026-08-07/08): functionality
@@ -452,11 +462,34 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("icaf", "asfm"), // RENAME-KEEP
     ("sprm", "asrm"), // RENAME-KEEP
     ("invt", "estm"), // RENAME-KEEP
+    // user 2026-12-22: the GUI family is guip, the gui product; the old name runs as the new one for one release
+    ("fgui", "guip"), // RENAME-KEEP
+    // user 2026-12-23: the family pkgm is pkgm; the old name runs as the new one for one release
+    ("pkmg", "pkgm"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
 fn aliased_family(args: &[&str]) -> Option<&'static str> {
     ALIASED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first()).map(|(_, n)| *n)
+}
+
+/// The old name's program is reachable and the new name's is not: the
+/// rename has not reached this installation yet, so the old name is no alias
+/// here (it runs its own program, unchanged).
+fn old_program_only(old: &str, new: &str) -> bool {
+    let env = Env::from_process();
+    resolve(&env, new).is_none() && resolve(&env, old).is_some()
+}
+
+/// `--family OLD` / `--package OLD` of an aliased family: the new name, with
+/// the notice — but only where the new family is known and the old one is
+/// not (before the rename reaches a tree or a node, the old name is itself).
+fn aliased_known(word: &str, known: &[String]) -> Option<&'static str> {
+    if known.iter().any(|k| k == word) {
+        return None;
+    }
+    let new = aliased_family(&[word])?;
+    known.iter().any(|k| k == new).then_some(new)
 }
 
 /// The refusal of a renamed family's old name: the new command, or None for
@@ -506,6 +539,10 @@ mod renamed_tests {
             assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
             assert_eq!(aliased_family(&[new, "list", "assets"]), None);
         }
+        assert_eq!(aliased_family(&["fgui", "--version"]), Some("guip")); // RENAME-KEEP
+        assert_eq!(aliased_family(&["guip", "--version"]), None);
+        assert_eq!(aliased_family(&["pkmg", "pack", "--help"]), Some("pkgm")); // RENAME-KEEP
+        assert_eq!(aliased_family(&["pkgm", "pack", "--help"]), None); // RENAME-KEEP (until the sweep the two names are one)
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
             assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
@@ -518,6 +555,47 @@ mod renamed_tests {
             assert!(!RENAMED_FAMILIES[i + 1..].iter().any(|(o, _)| o == old), "{old} is listed twice");
         }
     }
+}
+
+/// THE MCP SERVER's word: `aoex mcp serve|list tools …`.
+const MCP_WORD: &str = "mcp";
+
+/// The MCP server's binary: `ao-mcp`, not `aoex-mcp` — a `$AO_HOME/bin/aoex-<x>`
+/// makes `<x>` an installed family (`fndn_prim::place`).
+const MCP_BIN: &str = "ao-mcp";
+
+/// WHERE THE MCP SERVER IS: `AO_MCP_BIN`, beside this binary (its real
+/// place, `$AO_HOME/aoex/bin`), the install dir, then `$PATH`.
+fn mcp_binary(env: &Env) -> Option<std::path::PathBuf> {
+    if let Some(p) = std::env::var_os("AO_MCP_BIN").filter(|p| !p.is_empty()) {
+        return Some(std::path::PathBuf::from(p));
+    }
+    let name = format!("{MCP_BIN}{}", std::env::consts::EXE_SUFFIX);
+    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(&name)));
+    let install = Some(env.effective_install_dir().join(&name));
+    let path = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).map(|d| d.join(&name)).collect::<Vec<_>>()).unwrap_or_default();
+    beside.into_iter().chain(install).chain(path).find(|p| p.is_file())
+}
+
+/// `aoex mcp …` → `ao-mcp …`: the MCP server, beside the dispatcher
+/// (the dispatcher itself carries no async runtime).
+fn mcp_word(args: &[&str], elapsed: bool, started: Instant) -> u8 {
+    let env = Env::from_process();
+    let Some(m) = mcp_binary(&env) else {
+        eprintln!("aoex mcp: the MCP server ({MCP_BIN}) is not installed — it ships with aoex: `scripts/aoex.sh update aoex`");
+        return EXIT_PLUGIN_NOT_FOUND;
+    };
+    let code = match child::status(Command::new(&m).args(args)) {
+        Ok(s) => s.code().unwrap_or(1) as u8,
+        Err(e) => {
+            eprintln!("aoex mcp: failed to exec {}: {e}", m.display());
+            1
+        }
+    };
+    if elapsed {
+        eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+    }
+    code
 }
 
 /// The install module's top-level words (no family may be named like one).
@@ -650,7 +728,7 @@ mod family_estate_form_tests {
         assert_eq!(ok(&["bnch", "install", "--category", "host", "--component", "bench"]), ["install", "--family", "bnch", "--category", "host", "--component", "bench"]);
         assert_eq!(ok(&["bnch", "install", "host", "bench"]), ["install", "--family", "bnch", "host", "bench"]);
         assert_eq!(ok(&["ao-prot", "uninstall", "host"]), ["uninstall", "--family", "ao-prot", "host"]);
-        assert_eq!(ok(&["pkmg", "install"]), ["install", "--family", "pkmg"]);
+        assert_eq!(ok(&["pkgm", "install"]), ["install", "--family", "pkgm"]);
         assert_eq!(ok(&["vvft", "install", "--dry-run", "true", "host", "bench"]), ["install", "--family", "vvft", "--dry-run", "true", "host", "bench"]);
         // not the form: the install module's own verbs, the families' update/verify, aoex's words
         assert!(family_estate_form(&["sdlc", "install", "on-demand", "prot"]).is_none());
@@ -683,7 +761,7 @@ mod family_estate_form_tests {
 /// the driver's (`--install-deps`, default true).
 fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bool, started: Instant) -> u8 {
     let Some(&first) = args.first() else {
-        eprintln!("aoex {verb}: which family? — `aoex {verb} --family <family> [--category <category>]` (e.g. `aoex {verb} --family prot --category host`, `aoex {verb} --family pkmg --family prot`, `aoex {verb} --all true`)");
+        eprintln!("aoex {verb}: which family? — `aoex {verb} --family <family> [--category <category>]` (e.g. `aoex {verb} --family prot --category host`, `aoex {verb} --family pkgm --family prot`, `aoex {verb} --all true`)");
         return EXIT_USAGE;
     };
     if args.iter().any(|a| matches!(*a, "-h" | "--help")) || first == "help" {
@@ -973,7 +1051,11 @@ struct Selection {
 fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Selection, String> {
     let mut sel = Selection::default();
     let family = |sel: &mut Selection, word: &str, named: bool| -> Result<bool, String> {
-        let f = word.strip_prefix("ao-").unwrap_or(word);
+        let mut f = word.strip_prefix("ao-").unwrap_or(word);
+        if let Some(new) = aliased_known(f, known) {
+            eprintln!("aoex {verb}: the family {f} is now {new} — `--family {new}` (the old name goes after one release)");
+            f = new;
+        }
         if f == "ao" {
             return Err(ao_refusal(verb));
         }
@@ -1464,9 +1546,9 @@ mod estate_tests {
 
     #[test]
     fn leading_families_then_the_category() {
-        let known = v(&["pkmg", "prot", "wfen"]);
-        let s = select_families("install", &["prot", "ao-pkmg", "host", "all"], &known).unwrap();
-        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+        let known = v(&["pkgm", "prot", "wfen"]);
+        let s = select_families("install", &["prot", "ao-pkgm", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
         let s = select_families("install", &["prot", "host"], &known).unwrap();
         assert_eq!((s.families, s.category), (v(&["prot"]), v(&["host"])), "one family as before");
         let s = select_families("install", &["--all", "--keep-going"], &known).unwrap();
@@ -1483,11 +1565,26 @@ mod estate_tests {
         assert!(!s.dry_run);
     }
 
+    /// A RENAMED FAMILY'S OLD NAME (an alias for one release) selects the new
+    /// family where the fleet knows the new one — and is itself where the
+    /// fleet still knows only the old one (before the rename reaches it).
+    #[test]
+    fn an_aliased_family_name_selects_the_new_family() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let after = v(&["guip", "prot"]);
+        for args in [&["--family", "fgui"][..], &["--family=ao-fgui"], &["fgui", "host"]] { // RENAME-KEEP
+            assert_eq!(select_families("update", args, &after).unwrap().families, v(&["guip"]), "{args:?}");
+        }
+        let before = v(&["fgui", "prot"]); // RENAME-KEEP
+        assert_eq!(select_families("update", &["--family", "fgui"], &before).unwrap().families, before[..1].to_vec()); // RENAME-KEEP
+        assert!(select_families("update", &["--family", "fgui"], &v(&["prot"])).unwrap_err().contains("not a family")); // RENAME-KEEP
+    }
+
     /// TODAY'S FORM of each of the six estate commands: the family, the
     /// category and its components by their flags, the switches with their value.
     #[test]
     fn todays_form_names_the_family_and_the_category() {
-        let known = v(&["pkmg", "prot", "wfen"]);
+        let known = v(&["pkgm", "prot", "wfen"]);
         for verb in ESTATE_VERBS {
             let s = select_families(verb, &["--family", "prot", "--category", "host"], &known).unwrap();
             assert_eq!((&s.families, &s.category, s.positional, s.bare.is_empty()), (&v(&["prot"]), &v(&["host"]), false, true), "{verb}");
@@ -1497,8 +1594,8 @@ mod estate_tests {
             let s = select_families(verb, &["--family=ao-prot"], &known).unwrap();
             assert_eq!((s.families, s.category.is_empty(), s.positional), (v(&["prot"]), true, false), "{verb}");
             // several families, the flags in any order, the components, the switches
-            let s = select_families(verb, &["--category", "host", "--family", "prot", "--component", "bench", "--family", "pkmg", "--component=all", "--keep-going", "true", "--dry-run", "true"], &known).unwrap();
-            assert_eq!((&s.families, &s.category, s.keep_going, s.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "all"]), true, true), "{verb}");
+            let s = select_families(verb, &["--category", "host", "--family", "prot", "--component", "bench", "--family", "pkgm", "--component=all", "--keep-going", "true", "--dry-run", "true"], &known).unwrap();
+            assert_eq!((&s.families, &s.category, s.keep_going, s.dry_run), (&v(&["prot", "pkgm"]), &v(&["host", "bench", "all"]), true, true), "{verb}");
             assert!(!s.positional && s.bare.is_empty(), "{verb}");
             // a category with its component in one value
             assert_eq!(select_families(verb, &["--family", "prot", "--category", "host bench"], &known).unwrap().category, v(&["host", "bench"]), "{verb}");
@@ -1514,7 +1611,7 @@ mod estate_tests {
             assert_eq!(s.category, v(&["host", "--engine-restart", "idle"]), "{verb}");
             // refused
             assert_eq!(select_families(verb, &["--family", "ao"], &known).unwrap_err(), super::ao_refusal(verb), "{verb}");
-            assert!(select_families(verb, &["--family", "nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot, wfen"), "{verb}");
+            assert!(select_families(verb, &["--family", "nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkgm, prot, wfen"), "{verb}");
             assert!(select_families(verb, &["--family"], &known).unwrap_err().contains("--family needs a value"), "{verb}");
             assert!(select_families(verb, &["--family", "--category", "host"], &known).unwrap_err().contains("--family needs a value"), "{verb}");
             assert!(select_families(verb, &["--category", "host"], &known).unwrap_err().contains("which family? — --family <family>"), "{verb}");
@@ -1529,7 +1626,7 @@ mod estate_tests {
     /// it selected, and is named with today's form; from v1.1.71 it is refused.
     #[test]
     fn the_former_form_runs_as_before_and_is_named() {
-        let known = v(&["pkmg", "prot", "wfen"]);
+        let known = v(&["pkgm", "prot", "wfen"]);
         let note = |verb: &str, typed: &[&str], as_of: &str| -> Result<Vec<String>, String> {
             let s = select_families(verb, typed, &known).unwrap();
             former_lines(verb, &format!("aoex {verb} {}", typed.join(" ")), None, &s, None, as_of)
@@ -1547,12 +1644,12 @@ mod estate_tests {
             );
             assert_eq!(note(verb, &["prot"], "1.1.68").unwrap(), [format!("warning: aoex {verb} prot is an old form — write aoex {verb} --family prot (the old one is refused from v1.1.71)")], "{verb}");
             // several families, a component, a driver option, bare switches: one line says the whole call
-            let old = select_families(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], &known).unwrap();
-            assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "--release", "v1.1.65"]), true, true), "{verb}");
+            let old = select_families(verb, &["--dry-run", "prot", "ao-pkgm", "--keep-going", "host", "bench", "--release", "v1.1.65"], &known).unwrap();
+            assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&v(&["prot", "pkgm"]), &v(&["host", "bench", "--release", "v1.1.65"]), true, true), "{verb}");
             assert_eq!(
-                note(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], "1.1.68").unwrap(),
+                note(verb, &["--dry-run", "prot", "ao-pkgm", "--keep-going", "host", "bench", "--release", "v1.1.65"], "1.1.68").unwrap(),
                 [format!(
-                    "warning: aoex {verb} --dry-run prot ao-pkmg --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkmg --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.71)"
+                    "warning: aoex {verb} --dry-run prot ao-pkgm --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkgm --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.71)"
                 )],
                 "{verb}"
             );
@@ -1586,7 +1683,7 @@ mod estate_tests {
     /// uninstall --purge true: today's form, the bare switch, and no purge.
     #[test]
     fn a_purge_takes_its_value() {
-        let known = v(&["pkmg", "prot"]);
+        let known = v(&["pkgm", "prot"]);
         let (s, approval) = purge_call("uninstall", &["--family", "prot", "--purge", "true", "--dry-run", "false", "--approval", "ap-1"], &known).unwrap();
         assert_eq!((s.families.clone(), s.purge, s.dry_run, s.positional, s.bare.is_empty(), approval.as_deref()), (v(&["prot"]), true, false, false, true, Some("ap-1")));
         assert_eq!(todays_form("uninstall", None, &s, approval.as_deref()), "aoex uninstall --family prot --purge true --dry-run false --approval ap-1");
@@ -1613,16 +1710,16 @@ mod estate_tests {
 
     #[test]
     fn a_purge_is_a_dry_run_unless_told_and_names_its_families() {
-        let known = v(&["pkmg", "prot"]);
+        let known = v(&["pkgm", "prot"]);
         for args in [&["prot", "--purge"][..], &["--purge", "prot"], &["prot", "host", "--purge"], &["--dry-run", "prot", "--purge"]] {
             let (s, _) = purge_call("uninstall", args, &known).unwrap();
             assert_eq!((s.families, s.dry_run), (v(&["prot"]), true), "{args:?}");
         }
-        for args in [&["prot", "--purge", "--dry-run", "false"][..], &["pkmg", "prot", "--dry-run=false", "--purge"]] {
+        for args in [&["prot", "--purge", "--dry-run", "false"][..], &["pkgm", "prot", "--dry-run=false", "--purge"]] {
             assert!(!purge_call("uninstall", args, &known).unwrap().0.dry_run, "{args:?}");
         }
         assert_eq!(purge_call("uninstall", &["prot", "--purge", "--dry-run", "false", "--approval", "ap-1"], &known).unwrap().1.as_deref(), Some("ap-1"));
-        assert!(purge_call("uninstall", &["prot", "pkmg", "--purge", "--approval", "ap-1"], &known).is_err());
+        assert!(purge_call("uninstall", &["prot", "pkgm", "--purge", "--approval", "ap-1"], &known).is_err());
         for (verb, args) in [("update", &["prot", "--purge"][..]), ("uninstall", &["--all", "--purge"]), ("uninstall", &["prot", "bin", "--purge"]), ("uninstall", &["prot", "--keep-going", "--purge"]), ("uninstall", &["ao", "--purge"])] {
             assert!(purge_call(verb, args, &known).is_err(), "{verb} {args:?}");
         }
@@ -1630,9 +1727,9 @@ mod estate_tests {
 
     #[test]
     fn update_takes_families_a_category_and_the_dry_run_switch() {
-        let known = v(&["pkmg", "prot"]);
-        let s = select_families("update", &["prot", "ao-pkmg", "host", "all"], &known).unwrap();
-        assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+        let known = v(&["pkgm", "prot"]);
+        let s = select_families("update", &["prot", "ao-pkgm", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
         let s = select_families("update", &["--all", "--dry-run", "true"], &known).unwrap();
         assert_eq!((s.families, s.dry_run), (known.clone(), true));
         assert_eq!(select_families("update", &["ao"], &known).unwrap_err(), super::ao_refusal("update"));
@@ -1644,13 +1741,13 @@ mod estate_tests {
 
     #[test]
     fn verify_takes_families_keeps_going_and_refuses_ao() {
-        let known = v(&["pkmg", "prot"]);
-        let s = select_families("verify", &["--keep-going", "prot", "pkmg"], &known).unwrap();
-        assert_eq!((s.families, s.keep_going, s.category.is_empty()), (v(&["prot", "pkmg"]), true, true));
+        let known = v(&["pkgm", "prot"]);
+        let s = select_families("verify", &["--keep-going", "prot", "pkgm"], &known).unwrap();
+        assert_eq!((s.families, s.keep_going, s.category.is_empty()), (v(&["prot", "pkgm"]), true, true));
         // a family named twice is verified once
         assert_eq!(select_families("verify", &["prot", "ao-prot"], &known).unwrap().families, v(&["prot"]));
         assert!(select_families("verify", &["ao", "host"], &known).unwrap_err().contains("`scripts/aoex.sh verify ao`"));
-        assert!(select_families("verify", &["nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot"));
+        assert!(select_families("verify", &["nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkgm, prot"));
         assert_eq!(super::card_owners("verify"), ["sdlc"], "the verify card is sdlc's");
         // BUILD AND REBUILD (user 2026-12-04) are estate verbs of sdlc's too
         for verb in ["rebuild", "build"] {
@@ -1661,17 +1758,17 @@ mod estate_tests {
             assert!(select_families(verb, &["ao"], &known).unwrap_err().contains(&format!("`scripts/aoex.sh {verb} ao`")));
         }
         // verify is the same order as install: dependencies first
-        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n");
-        assert_eq!(dependency_order(&v(&["prot", "pkmg"]), &deps, false), v(&["pkmg", "prot"]));
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkgm, prot]\n");
+        assert_eq!(dependency_order(&v(&["prot", "pkgm"]), &deps, false), v(&["pkgm", "prot"]));
     }
 
     // tests: rebuild, build
     #[test]
     fn rebuild_and_build_run_sdlcs_card_of_that_name() {
-        let known = v(&["pkmg", "prot"]);
+        let known = v(&["pkgm", "prot"]);
         for verb in ["rebuild", "build"] {
-            let s = select_families(verb, &["ao-prot", "pkmg", "host", "all"], &known).unwrap();
-            assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+            let s = select_families(verb, &["ao-prot", "pkgm", "host", "all"], &known).unwrap();
+            assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
             let s = select_families(verb, &["--dry-run", "prot"], &known).unwrap();
             assert!(s.dry_run && s.families == v(&["prot"]) && s.category.is_empty());
             assert!(select_families(verb, &["nosuch"], &known).unwrap_err().contains("is not a family of this fleet"));
@@ -1693,11 +1790,11 @@ mod estate_tests {
 
     #[test]
     fn dependencies_first_and_reversed_for_uninstall() {
-        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot, wfen]\n- family: pkmg\n  require-all: [ao, pkmg, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
-        assert_eq!(deps["prot"], v(&["ao", "pkmg", "prot", "wfen"]));
-        let sel = v(&["prot", "pkmg", "wfen"]);
-        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pkmg", "prot"]));
-        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pkmg", "wfen"]));
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkgm, prot, wfen]\n- family: pkgm\n  require-all: [ao, pkgm, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
+        assert_eq!(deps["prot"], v(&["ao", "pkgm", "prot", "wfen"]));
+        let sel = v(&["prot", "pkgm", "wfen"]);
+        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pkgm", "prot"]));
+        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pkgm", "wfen"]));
         assert_eq!(dependency_order(&v(&["prot", "x"]), &deps, false), v(&["prot", "x"]), "unknown keeps its place");
     }
 
@@ -1705,12 +1802,12 @@ mod estate_tests {
     fn the_registry_names_the_installable_families() {
         let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
-                 [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n\
+                 [repo.ao-pkgm]\nposition = [\"product\"]\n[other]\nretired = true\n\
                  [repo.ao-ghub-mirr]\nfleet-tooling = true\n[repo.ao-parq]\noffering = \"utility\"\n\
                  [repo.ao]\noffering = \"product\"\n[repo.snap]\noffering = \"product\"\n";
         // fleet tooling is no family; a utility is installable like any other;
         // a bare key (`[repo.snap]`) reads like the `ao-` one
-        assert_eq!(parse_families(t), ["parq", "pkmg", "prot", "snap"]);
+        assert_eq!(parse_families(t), ["parq", "pkgm", "prot", "snap"]);
     }
 
     #[test]
@@ -1887,13 +1984,19 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     let Some(package) = package else {
         eprintln!(
             "aoex {verb}: --package <family> is required in this general \
-             form (e.g. `aoex {verb} --package pkmg`) — or name the \
-             family as the command word: `aoex pkmg {verb} …`"
+             form (e.g. `aoex {verb} --package pkgm`) — or name the \
+             family as the command word: `aoex pkgm {verb} …`"
         );
         return EXIT_USAGE;
     };
-    // Accept the repo spelling (`ao-pkmg`) as well as the family code.
-    let family = package.strip_prefix("ao-").unwrap_or(package);
+    // Accept the repo spelling (`ao-pkgm`) as well as the family code.
+    let mut family = package.strip_prefix("ao-").unwrap_or(package);
+    // a renamed family's old name (an alias for one release): the new one,
+    // with the notice — while the old program alone is there, the old name
+    if let Some(new) = aliased_family(&[family]).filter(|new| !old_program_only(family, new)) {
+        eprintln!("aoex {verb}: the family {family} is now {new} — `--package {new}` (the old name goes after one release)");
+        family = new;
+    }
 
     let env = Env::from_process();
     let Some(resolved) = resolve(&env, family) else {
@@ -2042,6 +2145,8 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex keygen \\-\\-package <family> [args]\n\
          aoex <family> prvd [args...]\n\
          aoex install|uninstall|update|verify|rebuild|build \\-\\-family <family>... | \\-\\-all true [\\-\\-category <category>]\n\
+         aoex mcp serve [\\-\\-transport stdio|http] [\\-\\-listen ADDR] [\\-\\-tls\\-cert FILE] [\\-\\-tls\\-key FILE]\n\
+         aoex mcp list tools [\\-\\-output text|json]\n\
          aoex \\-\\-version\n\
          .fi\n\
          .SH DESCRIPTION\n\
@@ -2081,7 +2186,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 12] = [
+    let verbs: [(&str, &str, &str); 13] = [
         (
             "list",
             "aoex list plugins",
@@ -2166,6 +2271,32 @@ fn gen_own_man(args: &[&str]) -> u8 {
              and language what is missing, machine-translated, reviewed and\n\
              approved. Patents only with \\-\\-patent, never in all.",
         ),
+        (
+            "mcp",
+            "aoex mcp serve [\\-\\-transport stdio|http] [\\-\\-listen ADDR] [\\-\\-tls\\-cert FILE] [\\-\\-tls\\-key FILE]\n\
+             \x20              [\\-\\-allowed\\-host HOST]... [\\-\\-family FAMILY]...\n\
+             aoex mcp list tools [\\-\\-family FAMILY]... [\\-\\-output text|json]",
+            "THE MCP SERVER of AO, one for every family (run by aoex\\-mcp,\n\
+             installed beside aoex). Its tools are the installed families'\n\
+             commands (their cli.yaml), named <family>_<command words>, shown\n\
+             and callable as far as the caller's rights reach (the rights\n\
+             table: the permission the router asks for the command). Read\n\
+             commands are offered; change commands only with the setting\n\
+             aoex.mcp.changes = allow, and then always as a DRY RUN first \\(em\n\
+             its answer carries a confirm token, and the same call with it\n\
+             runs the change (once, within 600 s). A family's\n\
+             specs/run/mcp/tools.yaml describes its first tools for an\n\
+             assistant and names its resources (ao://<family>/<name>).\n\
+             \\-\\-transport stdio (default) serves the account that starts it;\n\
+             \\-\\-transport http serves streamable HTTP at https://ADDR/mcp \\(em\n\
+             TLS only (AO's TLS provider; \\-\\-tls\\-cert/\\-\\-tls\\-key or the\n\
+             settings aoex.mcp.tls\\-cert/tls\\-key), every request with\n\
+             Authorization: Bearer <session> of `aoex usrm login` (401\n\
+             without one, 403 refused); an estate without accounts does not\n\
+             start it. A tool runs as its command through aoex, with the\n\
+             caller's session; the family's own access check runs too.\n\
+             `list tools` prints the tools the caller would see.",
+        ),
     ];
     let mut count = 0usize;
     if let Err(e) = std::fs::create_dir_all(out)
@@ -2181,6 +2312,8 @@ fn gen_own_man(args: &[&str]) -> u8 {
             "aoex estate verb"
         } else if verb == AO_TRANSLATE {
             "the ao family's command"
+        } else if verb == MCP_WORD {
+            "aoex's MCP server"
         } else {
             "aoex general command"
         };
@@ -2229,6 +2362,9 @@ fn print_help_text(env: &Env) {
     println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
+    println!("    aoex mcp serve [--transport stdio|http] …   (the MCP server: the families' commands as tools, by your rights;");
+    println!("                                            reads by default, changes only with aoex.mcp.changes = allow, dry run first)");
+    println!("    aoex mcp list tools [--output json]     (the tools you would see)");
     println!("    aoex --version");
     println!();
     println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");
@@ -2653,12 +2789,12 @@ fn suite_pair_route(suite: &str, w: &str, n: &str, pairs: &[(String, Vec<(String
 /// you can see its products"): `list products` (in either order, singular or
 /// plural) is the router's word of every suite — never a member's `list` —
 /// and is answered by the GUI daemon's one derivation, the rows the suite's
-/// Products view shows: `aoex fgui list products --suite <suite> …`.
+/// Products view shows: `aoex guip list products --suite <suite> …`.
 /// `None`: not that call.
 fn suite_products_route(suite: &str, w: &str, n: &str, rest: &[&str]) -> Option<Vec<String>> {
     const OBJECTS: [&str; 2] = ["products", "product"];
     let call = (w == "list" && OBJECTS.contains(&n)) || (OBJECTS.contains(&w) && n == "list");
-    call.then(|| ["fgui", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
+    call.then(|| ["guip", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
 }
 
 /// What `aoex <suite> <word> …` does.
@@ -3023,7 +3159,7 @@ suite = "ops"   # a product of ops
     #[test]
     fn a_suites_products_are_the_gui_daemons_listing() {
         let call = |w: &str, n: &str, rest: &[&str]| suite_products_route("obss", w, n, rest);
-        let want: Vec<String> = ["fgui", "list", "products", "--suite", "obss", "--json"].iter().map(|s| s.to_string()).collect();
+        let want: Vec<String> = ["guip", "list", "products", "--suite", "obss", "--json"].iter().map(|s| s.to_string()).collect();
         assert_eq!(call("list", "products", &["--json"]), Some(want.clone()));
         assert_eq!(call("products", "list", &["--json"]), Some(want));
         assert_eq!(call("list", "product", &[]).map(|v| v.len()), Some(5));
