@@ -13,22 +13,23 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 7 cases in 7 scenario files |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 8 cases in 8 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
-| CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 2 |
+| CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 3 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 4 |
-| unit tests | `#[test]` in the crates' `src/` | 53 |
-| integration tests | `#[test]` in the crates' `tests/` | 40 |
+| unit tests | `#[test]` in the crates' `src/` | 77 |
+| integration tests | `#[test]` in the crates' `tests/` | 44 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex` | 53 | 40 | 0 |
+| `aoex-mcp` | 24 | 4 | 0 |
 
 ## 2. The commands and their tests
 
-10 commands; 10 have every test kind their class requires.
+12 commands; 12 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -56,6 +57,15 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list plugins` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `list plugins` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |
 | `list plugins` | integration | `aoex` `plugin_list_enumerates_binaries_across_sources` | test | plugin list enumerates binaries across sources |
+| `mcp list tools` | cli | `mcp` | asserted | `aoex mcp serve` — the MCP server of every family — driven by a scripted MCP client over stdio and over streamable HTTP (TLS, a signed-in session): the installed family's commands are its tools by the caller's rights (a… |
+| `mcp list tools` | unit | `aoex-mcp` `mcp_list_tools_prints_one_line_or_a_json_array` | test | mcp list tools prints one line or a json array |
+| `mcp serve` | cli | `mcp` | asserted | `aoex mcp serve` — the MCP server of every family — driven by a scripted MCP client over stdio and over streamable HTTP (TLS, a signed-in session): the installed family's commands are its tools by the caller's rights (a… |
+| `mcp serve` | unit | `aoex` `an_old_name_is_listed_once` | test | an old name is listed once |
+| `mcp serve` | integration | `aoex-mcp` `mcp_serve_over_stdio_lists_the_reads_and_runs_them` | test | mcp serve over stdio lists the reads and runs them |
+| `mcp serve` | integration | `aoex-mcp` `mcp_serve_runs_a_change_only_after_its_dry_run` | test | mcp serve runs a change only after its dry run |
+| `mcp serve` | integration | `aoex-mcp` `mcp_serve_answers_parallel_calls_each_with_its_own_answer` | test | mcp serve answers parallel calls each with its own answer |
+| `mcp serve` | integration | `aoex-mcp` `mcp_serve_offers_no_resource_without_a_familys_file` | test | mcp serve offers no resource without a familys file |
+| `mcp serve` | stress | `aoex-mcp` `mcp_serve_answers_parallel_calls_each_with_its_own_answer` | test | mcp serve answers parallel calls each with its own answer |
 | `plugin path` | cli | `plugins` | asserted | `aoex list plugins` names every resolvable family binary with its source and path, in both syntax orders |
 | `plugin path` | cli | `policy-router` | exit | kinds: integration tests: set policy, get policy, delete policy The router's own commands `set policy`, `get policy` and `delete policy` — the same code in every family — through the dispatcher against three real famili… |
 | `plugin path` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
