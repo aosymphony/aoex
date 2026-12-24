@@ -1,7 +1,7 @@
 # THE SETTINGS CATALOGUE of the family aoex — the format is the fleet's
 # (owned by ao-cfgs, `cfgs-lib`; described in ao-cfgs docs/md/
 # configuration.md). `aoex cfgs help aoex` shows it; `aoex cfgs set key --key <key>
-# --value <value>` changes a setting in the file it lives in; the fgui Configuration
+# --value <value>` changes a setting in the file it lives in; the guip Configuration
 # window lists it with every family's. (2026-10-21)
 #
 # aoex.runs.wl-launch lives in `$AO_HOME/config/aoex/runs.env` (store env-file;
@@ -96,4 +96,78 @@ settings:
       dispatch costs one digest of the binary per call (a few milliseconds).
     examples:
       - { value: dispatch, gives: "a binary replaced outside an install is refused until `aoex plugin record --family <f>`" }
+    applies: [next-command]
+  - key: aoex.mcp.changes
+    group: security
+    scope: estate
+    store: env-file
+    file: config/aoex/mcp.env
+    env: AO_AOEX_MCP_CHANGES
+    label: changes
+    type: enum
+    values:
+      - { value: deny, meaning: "the MCP server offers read commands only" }
+      - { value: allow, meaning: "it offers change commands too — each runs first as a dry run that answers with a confirm token; the same call with that token runs it" }
+    default: deny
+    help: >-
+      Whether `aoex mcp serve` offers the families' CHANGE commands as tools
+      (MAIN ruling 2026-12-22: read commands by default, change commands only
+      with an explicit setting). A change without a dry run (the dry-run
+      registry says `how: none`) is never offered. The caller's rights still
+      decide what each caller sees and runs.
+    examples:
+      - { value: deny, gives: "an assistant can query and read, never change" }
+      - { value: allow, gives: "an assistant can change too, always after a dry run it has seen" }
+    applies: [next-command]
+  - key: aoex.mcp.families
+    group: integration
+    scope: estate
+    store: env-file
+    file: config/aoex/mcp.env
+    env: AO_AOEX_MCP_FAMILIES
+    label: families
+    type: string
+    default: ""
+    help: >-
+      The families whose commands `aoex mcp serve` offers, blank-separated
+      (`obsv moni`); empty = every installed family. `--family` on the
+      command line wins.
+    applies: [next-command]
+  - key: aoex.mcp.tls-cert
+    group: connections
+    scope: estate
+    store: env-file
+    file: config/aoex/mcp.env
+    env: AO_AOEX_MCP_TLS_CERT
+    label: tls-cert
+    type: path
+    default: ""
+    help: >-
+      The certificate chain (PEM) of the MCP server's HTTP listener, which
+      is TLS only. `--tls-cert` wins.
+    applies: [next-command]
+  - key: aoex.mcp.tls-key
+    group: connections
+    scope: estate
+    store: env-file
+    file: config/aoex/mcp.env
+    env: AO_AOEX_MCP_TLS_KEY
+    label: tls-key
+    type: path
+    default: ""
+    help: >-
+      The private key (PEM) of the MCP server's HTTP listener. `--tls-key` wins.
+    applies: [next-command]
+  - key: aoex.mcp.timeout
+    group: resources
+    scope: estate
+    store: env-file
+    file: config/aoex/mcp.env
+    env: AO_AOEX_MCP_TIMEOUT
+    label: timeout
+    type: int
+    default: 300
+    help: >-
+      The seconds one tool's command may take before the MCP server stops it
+      (exit 124 in the answer).
     applies: [next-command]
