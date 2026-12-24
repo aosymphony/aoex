@@ -6,7 +6,7 @@ plugin binary and runs it with the remaining args passed through
 verbatim — as a child that receives the SIGTERM/SIGINT/SIGHUP sent to
 `aoex` and, on Linux, dies with `aoex` (PR_SET_PDEATHSIG), so killing
 `aoex` never leaves a family command running. It carries **zero product dependencies**: the verbs (`obsv`,
-`wfen`, `pkmg`, `disc`, `extr`, …) are separate binaries discovered on disk,
+`wfen`, `pkgm`, `disc`, `extr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoex` is how
 you drive it.
@@ -45,7 +45,7 @@ you drive it.
   verb-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate verb (a
   test gates it, as it gates the prvd verbs).
-  **Several families in one call**: `aoex install --family pkmg --family prot --family wfen [--category <category>]` — or
+  **Several families in one call**: `aoex install --family pkgm --family prot --family wfen [--category <category>]` — or
   `aoex install --all true`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
   failure unless `--keep-going true`, with a summary line (ok / failed / not

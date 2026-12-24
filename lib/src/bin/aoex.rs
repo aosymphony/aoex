@@ -464,7 +464,7 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("invt", "estm"), // RENAME-KEEP
     // user 2026-12-22: the GUI family is guip, the gui product; the old name runs as the new one for one release
     ("fgui", "guip"), // RENAME-KEEP
-    // user 2026-12-23: the family pkmg is pkgm; the old name runs as the new one for one release
+    // user 2026-12-23: the family pkgm is pkgm; the old name runs as the new one for one release
     ("pkmg", "pkgm"), // RENAME-KEEP
 ];
 
@@ -728,7 +728,7 @@ mod family_estate_form_tests {
         assert_eq!(ok(&["bnch", "install", "--category", "host", "--component", "bench"]), ["install", "--family", "bnch", "--category", "host", "--component", "bench"]);
         assert_eq!(ok(&["bnch", "install", "host", "bench"]), ["install", "--family", "bnch", "host", "bench"]);
         assert_eq!(ok(&["ao-prot", "uninstall", "host"]), ["uninstall", "--family", "ao-prot", "host"]);
-        assert_eq!(ok(&["pkmg", "install"]), ["install", "--family", "pkmg"]);
+        assert_eq!(ok(&["pkgm", "install"]), ["install", "--family", "pkgm"]);
         assert_eq!(ok(&["vvft", "install", "--dry-run", "true", "host", "bench"]), ["install", "--family", "vvft", "--dry-run", "true", "host", "bench"]);
         // not the form: the install module's own verbs, the families' update/verify, aoex's words
         assert!(family_estate_form(&["sdlc", "install", "on-demand", "prot"]).is_none());
@@ -761,7 +761,7 @@ mod family_estate_form_tests {
 /// the driver's (`--install-deps`, default true).
 fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bool, started: Instant) -> u8 {
     let Some(&first) = args.first() else {
-        eprintln!("aoex {verb}: which family? — `aoex {verb} --family <family> [--category <category>]` (e.g. `aoex {verb} --family prot --category host`, `aoex {verb} --family pkmg --family prot`, `aoex {verb} --all true`)");
+        eprintln!("aoex {verb}: which family? — `aoex {verb} --family <family> [--category <category>]` (e.g. `aoex {verb} --family prot --category host`, `aoex {verb} --family pkgm --family prot`, `aoex {verb} --all true`)");
         return EXIT_USAGE;
     };
     if args.iter().any(|a| matches!(*a, "-h" | "--help")) || first == "help" {
@@ -1546,9 +1546,9 @@ mod estate_tests {
 
     #[test]
     fn leading_families_then_the_category() {
-        let known = v(&["pkmg", "prot", "wfen"]);
-        let s = select_families("install", &["prot", "ao-pkmg", "host", "all"], &known).unwrap();
-        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+        let known = v(&["pkgm", "prot", "wfen"]);
+        let s = select_families("install", &["prot", "ao-pkgm", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.keep_going), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
         let s = select_families("install", &["prot", "host"], &known).unwrap();
         assert_eq!((s.families, s.category), (v(&["prot"]), v(&["host"])), "one family as before");
         let s = select_families("install", &["--all", "--keep-going"], &known).unwrap();
@@ -1584,7 +1584,7 @@ mod estate_tests {
     /// category and its components by their flags, the switches with their value.
     #[test]
     fn todays_form_names_the_family_and_the_category() {
-        let known = v(&["pkmg", "prot", "wfen"]);
+        let known = v(&["pkgm", "prot", "wfen"]);
         for verb in ESTATE_VERBS {
             let s = select_families(verb, &["--family", "prot", "--category", "host"], &known).unwrap();
             assert_eq!((&s.families, &s.category, s.positional, s.bare.is_empty()), (&v(&["prot"]), &v(&["host"]), false, true), "{verb}");
@@ -1594,8 +1594,8 @@ mod estate_tests {
             let s = select_families(verb, &["--family=ao-prot"], &known).unwrap();
             assert_eq!((s.families, s.category.is_empty(), s.positional), (v(&["prot"]), true, false), "{verb}");
             // several families, the flags in any order, the components, the switches
-            let s = select_families(verb, &["--category", "host", "--family", "prot", "--component", "bench", "--family", "pkmg", "--component=all", "--keep-going", "true", "--dry-run", "true"], &known).unwrap();
-            assert_eq!((&s.families, &s.category, s.keep_going, s.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "all"]), true, true), "{verb}");
+            let s = select_families(verb, &["--category", "host", "--family", "prot", "--component", "bench", "--family", "pkgm", "--component=all", "--keep-going", "true", "--dry-run", "true"], &known).unwrap();
+            assert_eq!((&s.families, &s.category, s.keep_going, s.dry_run), (&v(&["prot", "pkgm"]), &v(&["host", "bench", "all"]), true, true), "{verb}");
             assert!(!s.positional && s.bare.is_empty(), "{verb}");
             // a category with its component in one value
             assert_eq!(select_families(verb, &["--family", "prot", "--category", "host bench"], &known).unwrap().category, v(&["host", "bench"]), "{verb}");
@@ -1611,7 +1611,7 @@ mod estate_tests {
             assert_eq!(s.category, v(&["host", "--engine-restart", "idle"]), "{verb}");
             // refused
             assert_eq!(select_families(verb, &["--family", "ao"], &known).unwrap_err(), super::ao_refusal(verb), "{verb}");
-            assert!(select_families(verb, &["--family", "nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot, wfen"), "{verb}");
+            assert!(select_families(verb, &["--family", "nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkgm, prot, wfen"), "{verb}");
             assert!(select_families(verb, &["--family"], &known).unwrap_err().contains("--family needs a value"), "{verb}");
             assert!(select_families(verb, &["--family", "--category", "host"], &known).unwrap_err().contains("--family needs a value"), "{verb}");
             assert!(select_families(verb, &["--category", "host"], &known).unwrap_err().contains("which family? — --family <family>"), "{verb}");
@@ -1626,7 +1626,7 @@ mod estate_tests {
     /// it selected, and is named with today's form; from v1.1.71 it is refused.
     #[test]
     fn the_former_form_runs_as_before_and_is_named() {
-        let known = v(&["pkmg", "prot", "wfen"]);
+        let known = v(&["pkgm", "prot", "wfen"]);
         let note = |verb: &str, typed: &[&str], as_of: &str| -> Result<Vec<String>, String> {
             let s = select_families(verb, typed, &known).unwrap();
             former_lines(verb, &format!("aoex {verb} {}", typed.join(" ")), None, &s, None, as_of)
@@ -1644,12 +1644,12 @@ mod estate_tests {
             );
             assert_eq!(note(verb, &["prot"], "1.1.68").unwrap(), [format!("warning: aoex {verb} prot is an old form — write aoex {verb} --family prot (the old one is refused from v1.1.71)")], "{verb}");
             // several families, a component, a driver option, bare switches: one line says the whole call
-            let old = select_families(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], &known).unwrap();
-            assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&v(&["prot", "pkmg"]), &v(&["host", "bench", "--release", "v1.1.65"]), true, true), "{verb}");
+            let old = select_families(verb, &["--dry-run", "prot", "ao-pkgm", "--keep-going", "host", "bench", "--release", "v1.1.65"], &known).unwrap();
+            assert_eq!((&old.families, &old.category, old.keep_going, old.dry_run), (&v(&["prot", "pkgm"]), &v(&["host", "bench", "--release", "v1.1.65"]), true, true), "{verb}");
             assert_eq!(
-                note(verb, &["--dry-run", "prot", "ao-pkmg", "--keep-going", "host", "bench", "--release", "v1.1.65"], "1.1.68").unwrap(),
+                note(verb, &["--dry-run", "prot", "ao-pkgm", "--keep-going", "host", "bench", "--release", "v1.1.65"], "1.1.68").unwrap(),
                 [format!(
-                    "warning: aoex {verb} --dry-run prot ao-pkmg --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkmg --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.71)"
+                    "warning: aoex {verb} --dry-run prot ao-pkgm --keep-going host bench --release v1.1.65 is an old form — write aoex {verb} --family prot --family pkgm --category host --component bench --release v1.1.65 --keep-going true --dry-run true (the old one is refused from v1.1.71)"
                 )],
                 "{verb}"
             );
@@ -1683,7 +1683,7 @@ mod estate_tests {
     /// uninstall --purge true: today's form, the bare switch, and no purge.
     #[test]
     fn a_purge_takes_its_value() {
-        let known = v(&["pkmg", "prot"]);
+        let known = v(&["pkgm", "prot"]);
         let (s, approval) = purge_call("uninstall", &["--family", "prot", "--purge", "true", "--dry-run", "false", "--approval", "ap-1"], &known).unwrap();
         assert_eq!((s.families.clone(), s.purge, s.dry_run, s.positional, s.bare.is_empty(), approval.as_deref()), (v(&["prot"]), true, false, false, true, Some("ap-1")));
         assert_eq!(todays_form("uninstall", None, &s, approval.as_deref()), "aoex uninstall --family prot --purge true --dry-run false --approval ap-1");
@@ -1710,16 +1710,16 @@ mod estate_tests {
 
     #[test]
     fn a_purge_is_a_dry_run_unless_told_and_names_its_families() {
-        let known = v(&["pkmg", "prot"]);
+        let known = v(&["pkgm", "prot"]);
         for args in [&["prot", "--purge"][..], &["--purge", "prot"], &["prot", "host", "--purge"], &["--dry-run", "prot", "--purge"]] {
             let (s, _) = purge_call("uninstall", args, &known).unwrap();
             assert_eq!((s.families, s.dry_run), (v(&["prot"]), true), "{args:?}");
         }
-        for args in [&["prot", "--purge", "--dry-run", "false"][..], &["pkmg", "prot", "--dry-run=false", "--purge"]] {
+        for args in [&["prot", "--purge", "--dry-run", "false"][..], &["pkgm", "prot", "--dry-run=false", "--purge"]] {
             assert!(!purge_call("uninstall", args, &known).unwrap().0.dry_run, "{args:?}");
         }
         assert_eq!(purge_call("uninstall", &["prot", "--purge", "--dry-run", "false", "--approval", "ap-1"], &known).unwrap().1.as_deref(), Some("ap-1"));
-        assert!(purge_call("uninstall", &["prot", "pkmg", "--purge", "--approval", "ap-1"], &known).is_err());
+        assert!(purge_call("uninstall", &["prot", "pkgm", "--purge", "--approval", "ap-1"], &known).is_err());
         for (verb, args) in [("update", &["prot", "--purge"][..]), ("uninstall", &["--all", "--purge"]), ("uninstall", &["prot", "bin", "--purge"]), ("uninstall", &["prot", "--keep-going", "--purge"]), ("uninstall", &["ao", "--purge"])] {
             assert!(purge_call(verb, args, &known).is_err(), "{verb} {args:?}");
         }
@@ -1727,9 +1727,9 @@ mod estate_tests {
 
     #[test]
     fn update_takes_families_a_category_and_the_dry_run_switch() {
-        let known = v(&["pkmg", "prot"]);
-        let s = select_families("update", &["prot", "ao-pkmg", "host", "all"], &known).unwrap();
-        assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+        let known = v(&["pkgm", "prot"]);
+        let s = select_families("update", &["prot", "ao-pkgm", "host", "all"], &known).unwrap();
+        assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
         let s = select_families("update", &["--all", "--dry-run", "true"], &known).unwrap();
         assert_eq!((s.families, s.dry_run), (known.clone(), true));
         assert_eq!(select_families("update", &["ao"], &known).unwrap_err(), super::ao_refusal("update"));
@@ -1741,13 +1741,13 @@ mod estate_tests {
 
     #[test]
     fn verify_takes_families_keeps_going_and_refuses_ao() {
-        let known = v(&["pkmg", "prot"]);
-        let s = select_families("verify", &["--keep-going", "prot", "pkmg"], &known).unwrap();
-        assert_eq!((s.families, s.keep_going, s.category.is_empty()), (v(&["prot", "pkmg"]), true, true));
+        let known = v(&["pkgm", "prot"]);
+        let s = select_families("verify", &["--keep-going", "prot", "pkgm"], &known).unwrap();
+        assert_eq!((s.families, s.keep_going, s.category.is_empty()), (v(&["prot", "pkgm"]), true, true));
         // a family named twice is verified once
         assert_eq!(select_families("verify", &["prot", "ao-prot"], &known).unwrap().families, v(&["prot"]));
         assert!(select_families("verify", &["ao", "host"], &known).unwrap_err().contains("`scripts/aoex.sh verify ao`"));
-        assert!(select_families("verify", &["nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkmg, prot"));
+        assert!(select_families("verify", &["nosuch"], &known).unwrap_err().contains("`nosuch` is not a family of this fleet; the families: pkgm, prot"));
         assert_eq!(super::card_owners("verify"), ["sdlc"], "the verify card is sdlc's");
         // BUILD AND REBUILD (user 2026-12-04) are estate verbs of sdlc's too
         for verb in ["rebuild", "build"] {
@@ -1758,17 +1758,17 @@ mod estate_tests {
             assert!(select_families(verb, &["ao"], &known).unwrap_err().contains(&format!("`scripts/aoex.sh {verb} ao`")));
         }
         // verify is the same order as install: dependencies first
-        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n");
-        assert_eq!(dependency_order(&v(&["prot", "pkmg"]), &deps, false), v(&["pkmg", "prot"]));
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkgm, prot]\n");
+        assert_eq!(dependency_order(&v(&["prot", "pkgm"]), &deps, false), v(&["pkgm", "prot"]));
     }
 
     // tests: rebuild, build
     #[test]
     fn rebuild_and_build_run_sdlcs_card_of_that_name() {
-        let known = v(&["pkmg", "prot"]);
+        let known = v(&["pkgm", "prot"]);
         for verb in ["rebuild", "build"] {
-            let s = select_families(verb, &["ao-prot", "pkmg", "host", "all"], &known).unwrap();
-            assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkmg"]), v(&["host", "all"]), false));
+            let s = select_families(verb, &["ao-prot", "pkgm", "host", "all"], &known).unwrap();
+            assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
             let s = select_families(verb, &["--dry-run", "prot"], &known).unwrap();
             assert!(s.dry_run && s.families == v(&["prot"]) && s.category.is_empty());
             assert!(select_families(verb, &["nosuch"], &known).unwrap_err().contains("is not a family of this fleet"));
@@ -1790,11 +1790,11 @@ mod estate_tests {
 
     #[test]
     fn dependencies_first_and_reversed_for_uninstall() {
-        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkmg, prot, wfen]\n- family: pkmg\n  require-all: [ao, pkmg, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
-        assert_eq!(deps["prot"], v(&["ao", "pkmg", "prot", "wfen"]));
-        let sel = v(&["prot", "pkmg", "wfen"]);
-        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pkmg", "prot"]));
-        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pkmg", "wfen"]));
+        let deps = parse_require_all("families:\n- family: prot\n  require-all: [ao, pkgm, prot, wfen]\n- family: pkgm\n  require-all: [ao, pkgm, wfen]\n- family: wfen\n  require-all: [ao, wfen]\n");
+        assert_eq!(deps["prot"], v(&["ao", "pkgm", "prot", "wfen"]));
+        let sel = v(&["prot", "pkgm", "wfen"]);
+        assert_eq!(dependency_order(&sel, &deps, false), v(&["wfen", "pkgm", "prot"]));
+        assert_eq!(dependency_order(&sel, &deps, true), v(&["prot", "pkgm", "wfen"]));
         assert_eq!(dependency_order(&v(&["prot", "x"]), &deps, false), v(&["prot", "x"]), "unknown keeps its place");
     }
 
@@ -1802,12 +1802,12 @@ mod estate_tests {
     fn the_registry_names_the_installable_families() {
         let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
-                 [repo.ao-pkmg]\nposition = [\"product\"]\n[other]\nretired = true\n\
+                 [repo.ao-pkgm]\nposition = [\"product\"]\n[other]\nretired = true\n\
                  [repo.ao-ghub-mirr]\nfleet-tooling = true\n[repo.ao-parq]\noffering = \"utility\"\n\
                  [repo.ao]\noffering = \"product\"\n[repo.snap]\noffering = \"product\"\n";
         // fleet tooling is no family; a utility is installable like any other;
         // a bare key (`[repo.snap]`) reads like the `ao-` one
-        assert_eq!(parse_families(t), ["parq", "pkmg", "prot", "snap"]);
+        assert_eq!(parse_families(t), ["parq", "pkgm", "prot", "snap"]);
     }
 
     #[test]
@@ -1984,12 +1984,12 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     let Some(package) = package else {
         eprintln!(
             "aoex {verb}: --package <family> is required in this general \
-             form (e.g. `aoex {verb} --package pkmg`) — or name the \
-             family as the command word: `aoex pkmg {verb} …`"
+             form (e.g. `aoex {verb} --package pkgm`) — or name the \
+             family as the command word: `aoex pkgm {verb} …`"
         );
         return EXIT_USAGE;
     };
-    // Accept the repo spelling (`ao-pkmg`) as well as the family code.
+    // Accept the repo spelling (`ao-pkgm`) as well as the family code.
     let mut family = package.strip_prefix("ao-").unwrap_or(package);
     // a renamed family's old name (an alias for one release): the new one,
     // with the notice — while the old program alone is there, the old name
