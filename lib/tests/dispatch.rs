@@ -828,13 +828,13 @@ fn several_families_run_in_dependency_order_and_uninstall_reverses() {
     let (plugins, home) = estate_plane(tmp.path());
     fs::write(
         home.join("ao/REPOS.toml"),
-        "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n[repo.ao-pkmg]\noffering = \"product\"\n",
+        "[repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\"\n[repo.ao-pkgm]\noffering = \"product\"\n",
     )
     .unwrap();
     fs::create_dir_all(home.join("ao/specs/deploy")).unwrap();
     fs::write(
         home.join("ao/specs/deploy/family-deps.yaml"),
-        "families:\n- family: prot\n  require-all: [ao, pkmg, prot]\n- family: pkmg\n  require-all: [ao, pkmg]\n",
+        "families:\n- family: prot\n  require-all: [ao, pkgm, prot]\n- family: pkgm\n  require-all: [ao, pkgm]\n",
     )
     .unwrap();
     let fams = |out: &std::process::Output| -> Vec<String> {
@@ -843,16 +843,16 @@ fn several_families_run_in_dependency_order_and_uninstall_reverses() {
             .filter_map(|l| l.split("FAMILY=").nth(1).map(|r| r.split_whitespace().next().unwrap_or("").to_string()))
             .collect()
     };
-    let a = run_estate(&["install", "--family", "prot", "--family", "pkmg", "--category", "host"], &plugins, &home);
+    let a = run_estate(&["install", "--family", "prot", "--family", "pkgm", "--category", "host"], &plugins, &home);
     assert!(a.status.success(), "{}", String::from_utf8_lossy(&a.stderr));
-    assert_eq!(fams(&a), ["pkmg", "prot"], "pkmg first: prot requires it");
-    assert!(String::from_utf8_lossy(&a.stderr).contains("2 families — ok: pkmg prot"));
+    assert_eq!(fams(&a), ["pkgm", "prot"], "pkgm first: prot requires it");
+    assert!(String::from_utf8_lossy(&a.stderr).contains("2 families — ok: pkgm prot"));
     let b = run_estate(&["uninstall", "--all", "true"], &plugins, &home);
-    assert_eq!(fams(&b), ["prot", "pkmg"], "reversed");
+    assert_eq!(fams(&b), ["prot", "pkgm"], "reversed");
     // the former form: several families as leading words
-    let c = run_estate(&["install", "prot", "pkmg", "host"], &plugins, &home);
-    assert_eq!(fams(&c), ["pkmg", "prot"]);
-    assert!(String::from_utf8_lossy(&c.stderr).contains("write aoex install --family prot --family pkmg --category host (the old one is refused from v1.1.71)"), "{}", String::from_utf8_lossy(&c.stderr));
+    let c = run_estate(&["install", "prot", "pkgm", "host"], &plugins, &home);
+    assert_eq!(fams(&c), ["pkgm", "prot"]);
+    assert!(String::from_utf8_lossy(&c.stderr).contains("write aoex install --family prot --family pkgm --category host (the old one is refused from v1.1.71)"), "{}", String::from_utf8_lossy(&c.stderr));
 }
 
 #[test]
@@ -981,12 +981,12 @@ fn a_family_gets_its_own_value_of_an_environment_setting() {
         home.join("demo/specs/configs/settings.yaml"),
         "family: demo\nsettings:\n  - { key: demo.runs.limit, group: resources, scope: estate, store: ao-env, label: l, type: int, default: 1, help: h }\n  - { key: demo.runs.start, group: runs, scope: estate, store: env-file, file: config/demo.env, label: l, type: string, default: '00:00', help: h }\n",
     );
-    put(home.join("ao/specs/deploy/family-deps.yaml"), "families:\n- { family: prot, class: product, require-all: [ao, pkmg, prot] }\n- { family: pkmg, class: substrate, require-all: [ao, pkmg] }\n");
+    put(home.join("ao/specs/deploy/family-deps.yaml"), "families:\n- { family: prot, class: product, require-all: [ao, pkgm, prot] }\n- { family: pkgm, class: substrate, require-all: [ao, pkgm] }\n");
     fs::create_dir_all(&bin).unwrap();
     let say = "echo \"$0 ${AO_DEMO_RUNS_LIMIT:-none} ${AO_DEMO_RUNS_START:-none} mark=${AO_CFGS_LAYERED:+yes}\" | sed 's,.*/aoex-,,'";
-    fs::write(bin.join("aoex-pkmg"), format!("#!/bin/sh\n{say}\n")).unwrap();
-    fs::write(bin.join("aoex-prot"), format!("#!/bin/sh\n{say}\n[ -z \"$1\" ] || {} pkmg\n", aoex_bin().display())).unwrap();
-    make_executable(&bin.join("aoex-pkmg"));
+    fs::write(bin.join("aoex-pkgm"), format!("#!/bin/sh\n{say}\n")).unwrap();
+    fs::write(bin.join("aoex-prot"), format!("#!/bin/sh\n{say}\n[ -z \"$1\" ] || {} pkgm\n", aoex_bin().display())).unwrap();
+    make_executable(&bin.join("aoex-pkgm"));
     make_executable(&bin.join("aoex-prot"));
     let call = |args: &[&str], env: &[(&str, &str)]| {
         let mut c = Command::new(aoex_bin());
@@ -995,15 +995,15 @@ fn a_family_gets_its_own_value_of_an_environment_setting() {
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).lines().map(str::to_string).collect::<Vec<_>>()
     };
-    assert_eq!(call(&["prot", "x"], &[]), ["prot 4 none mark=", "pkmg 4 none mark="], "no layer: the host's line alone");
+    assert_eq!(call(&["prot", "x"], &[]), ["prot 4 none mark=", "pkgm 4 none mark="], "no layer: the host's line alone");
     put(data.join("prot/cfgs/env.json"), r#"{"values": {"demo.runs.limit": 9, "demo.runs.start": "06:00"}}"#);
-    assert_eq!(call(&["prot", "x"], &[]), ["prot 9 06:00 mark=yes", "pkmg 4 none mark="], "prot's values are not handed down to pkmg");
-    assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkmg 9 06:00 mark=yes"], "in a run of prot they are pkmg's");
-    put(data.join("pkmg/cfgs/env.json"), r#"{"values": {"demo.runs.limit": 2}}"#);
-    assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkmg 2 06:00 mark=yes"]);
-    assert_eq!(call(&["pkmg"], &[("AO_DEMO_RUNS_LIMIT", "7")]), ["pkmg 7 none mark="], "given to the call");
+    assert_eq!(call(&["prot", "x"], &[]), ["prot 9 06:00 mark=yes", "pkgm 4 none mark="], "prot's values are not handed down to pkgm");
+    assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkgm 9 06:00 mark=yes"], "in a run of prot they are pkgm's");
+    put(data.join("pkgm/cfgs/env.json"), r#"{"values": {"demo.runs.limit": 2}}"#);
+    assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkgm 2 06:00 mark=yes"]);
+    assert_eq!(call(&["pkgm"], &[("AO_DEMO_RUNS_LIMIT", "7")]), ["pkgm 7 none mark="], "given to the call");
     put(data.join("ao/cfgs/layer.json"), r#"{"values": {}, "forced": ["demo.runs.limit"]}"#);
-    assert_eq!(call(&["pkmg"], &[]), ["pkmg 4 none mark="], "forced: the host's value");
+    assert_eq!(call(&["pkgm"], &[]), ["pkgm 4 none mark="], "forced: the host's value");
 }
 
 /// A command two members have is named with its member — unless the suite has
