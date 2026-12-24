@@ -1,12 +1,14 @@
 # Standalone workspace for ao-aoex — the AO family executor (`aoex`).
 # Split out of ao-base 2026-06-06 so the executor (the spine that
 # dispatches every `aoex <verb>`) is its own repo, not buried in a
-# Library. One member crate (api/); cross-repo edges → ao-base
+# Library. Two member crates: lib/ (the dispatcher `aoex`) and mcp/ (the
+# MCP server `aoex-mcp`, `aoex mcp serve`, kept out of the dispatcher so it
+# stays light); cross-repo edges → ao-base
 # (base-cli-common, the shared agent-mode / JSON-help CLI conventions) and
 # → ao-user (usrl-lib, the command-line session file).
 [workspace]
 resolver = "2"
-members = ["lib"]
+members = ["lib", "mcp"]
 
 [workspace.package]
 version      = "1.0.0"
@@ -17,4 +19,4 @@ authors      = ["AOmation GmbH <info@aomation.de>"]
 readme       = "README.md"
 
 [workspace.dependencies]
-base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.72" }
+base-cli-common = { git = "https://github.com/aosymphony/base.git", tag = "v1.1.74" }

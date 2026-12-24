@@ -14,3 +14,4 @@ policy-router  journey       policy-router.sh
 suites         journey-fake  suites.sh
 ask            single-fake   ask.sh
 completion     single-fake   completion.sh
+mcp            journey-fake  mcp.sh
