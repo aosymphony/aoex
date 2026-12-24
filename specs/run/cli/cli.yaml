@@ -829,3 +829,63 @@ commands:
         help: The patent office (with --patent); empty = none — --patent refuses without one
         value: OFFICE
         possible_values: [de, ep, us]
+  mcp:
+    about: 'The MCP server: serve, list tools'
+    about_long: |-
+      THE MCP SERVER of AO, one for every family (run by ao-mcp,
+      installed beside aoex): the installed families' commands as MCP
+      tools, named <family>_<command words>, shown and callable as far
+      as the caller's rights reach. Read commands are offered; change
+      commands only with the setting aoex.mcp.changes = allow, and then
+      always as a dry run first — its answer carries a confirm token,
+      and the same call with it runs the change.
+    commands:
+      serve:
+        about: Serve the families' commands as MCP tools (stdio or streamable HTTP)
+        about_long: |-
+          `--transport stdio` (default) serves the account that starts it
+          (its session, else its OS account); `--transport http` serves
+          streamable HTTP at https://ADDR/mcp — TLS only (AO's TLS
+          provider), every request with `Authorization: Bearer <session>`
+          of `aoex usrm login` (401 without one, 403 refused). An estate
+          without accounts does not start the HTTP listener. A tool runs
+          as its command through aoex with the caller's session; the
+          family's own access check runs too.
+        parameters:
+          transport:
+            help: stdio (default) or http
+            value: TRANSPORT
+            possible_values: [stdio, http]
+          listen:
+            help: 'HOST:PORT of the HTTP listener (default: aoex''s port in the port map + 100)'
+            value: ADDR
+          tls-cert:
+            help: The listener's certificate chain, PEM (setting aoex.mcp.tls-cert)
+            type: path
+            value: FILE
+          tls-key:
+            help: Its private key, PEM (setting aoex.mcp.tls-key)
+            type: path
+            value: FILE
+          allowed-host:
+            help: A Host name requests may carry besides the loopback names and the listen address
+            value: HOST
+            repeatable: true
+          family:
+            help: 'Offer only these families'' commands (setting aoex.mcp.families; default: every installed one)'
+            value: FAMILY
+            repeatable: true
+      list:
+        about: 'List: the tools you would see'
+        commands:
+          tools:
+            about: The tools the caller would see, one line each (name, class, permission, command)
+            parameters:
+              family:
+                help: Only these families' tools
+                value: FAMILY
+                repeatable: true
+              output:
+                help: text (default) or json
+                value: FORMAT
+                possible_values: [text, json]
