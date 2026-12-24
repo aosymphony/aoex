@@ -107,7 +107,7 @@ settings:
     file: config/aoex/mcp.env
     env: AO_AOEX_MCP_FAMILIES
     label: families
-    type: string
+    type: text
     default: ""
     help: >-
       The families whose commands `aoex mcp serve` offers, blank-separated
