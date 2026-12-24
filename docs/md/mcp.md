@@ -52,7 +52,7 @@ Exit codes: 0 done, 2 a call that is no command (or the HTTP listener without it
 
 - TLS only, from AO's TLS provider (`fndn_tls`: rustls on aws-lc-rs, X25519MLKEM768 first), with the certificate chain and key of `--tls-cert`/`--tls-key`, else the settings `aoex.mcp.tls-cert`/`aoex.mcp.tls-key`; there is no plain-text mode.
 - The endpoint is `/mcp`; answers are JSON (stateless streamable HTTP).
-- `--listen` defaults to aoex's port in the port map (`$AO_DATA/ao/fgui-ports.map`) plus 100.
+- `--listen` defaults to aoex's port in the port map (`$AO_DATA/ao/guip-ports.map`) plus 100.
 - A request's `Host` must be a loopback name, the listen address or an `--allowed-host`.
 - An admitted session is trusted for 30 s before ao-user is asked again.
 - An estate without accounts has no sessions: the listener does not start (exit 1).
@@ -86,5 +86,5 @@ They live in `$AO_HOME/config/aoex/mcp.env`; the environment wins.
 ## Open
 
 - Natural-language questions answered by the server itself (R14 of the obsv gap analysis) are not part of it: the assistant writes the query, the resources tell it how.
-- The fgui AI window does not use the server yet.
+- The guip AI window does not use the server yet.
 - An assistant's client session over HTTP is the user's `aoex usrm login` session token; an OAuth flow for MCP clients is not built.
