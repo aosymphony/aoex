@@ -59,6 +59,13 @@ you drive it.
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc check admission | install on-demand`).
 - **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run --benchmark <name> --family <family>`, `aoex bnch list`.
+- **The MCP server** — `aoex mcp serve [--transport stdio|http]` runs `ao-mcp`
+  (crate `mcp/`, installed beside `aoex`): one MCP server for every family, the
+  installed families' commands as tools by the caller's rights; read commands
+  by default, change commands only with the setting `aoex.mcp.changes = allow`
+  and then always as a dry run first; HTTP only over TLS and for signed-in
+  sessions. `aoex mcp list tools` shows what the caller would see
+  ([`docs/md/mcp.md`](docs/md/mcp.md)).
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
@@ -77,7 +84,7 @@ you drive it.
 
 ## Suites
 
-A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task (user 2026-12-04):
+A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task:
 
 - The members: the families whose `suite` in `REPOS.toml` names the suite, the substrates that are operations of those, the suite itself when it has a command of its own (vift, acds), and the members `op/ao/specs/catalogs/suites.yaml` lists with the reason each belongs.
 - `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install --family <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
@@ -89,7 +96,7 @@ A suite's commands are the union of its members' commands — its products, subs
 - The two syntax orders (`aoex vift vm start …`) and the other number of the object go to the product whose spec has the command.
 - A suite in the suite is followed down to its products.
 - Commands of a member that no group takes are shown under "Other": nothing is lost; the gate check-suites keeps that list empty.
-- `aoex <suite> list products` (or `products list`) is the router's word of every suite: the suite's member products — with their short text, edition, class, installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex fgui list products --suite <suite>`).
+- `aoex <suite> list products` (or `products list`) is the router's word of every suite: the suite's member products — with their short text, edition, class, installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex guip list products --suite <suite>`).
 - A suite has no benchmark words: the benchmarks are the family bnch's (`aoex bnch run | list --family <product>`).
 - The grouping is computed by `fndn_prim::suites`, one reader for aoex, the GUI and the gate.
 
@@ -103,7 +110,7 @@ to render.
 
 ```
 ao-aoex/
-├── Cargo.toml         single-crate workspace
+├── Cargo.toml         workspace: lib/ (the dispatcher) and mcp/ (the MCP server ao-mcp)
 ├── Makefile           build / test / install / fmt / clippy / examples
 ├── src/lib.rs         resolution API (resolve / Env / Source / list_plugins)
 ├── src/bin/aoex.rs   the aoex dispatcher binary

@@ -38,7 +38,7 @@ aoex usrm add global-account --email anna@example.com --user anna
 
 ## In the GUI
 
-The family GUI's Command line window (Commands › Command line) is the same question in a window: a typed line with a missing must opens the command's own form with what was typed filled in, the missing musts marked, the rest under "more options", the line as it will run above it; Run runs that line, Cancel puts it back (op/fgui `docs/md/gui-formatting-rules.md`, "The Command line window").
+The family GUI's Command line window (Commands › Command line) is the same question in a window: a typed line with a missing must opens the command's own form with what was typed filled in, the missing musts marked, the rest under "more options", the line as it will run above it; Run runs that line, Cancel puts it back (op/guip `docs/md/gui-formatting-rules.md`, "The Command line window").
 
 ## The test
 

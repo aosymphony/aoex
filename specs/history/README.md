@@ -10,7 +10,7 @@ topic: history
 
 ## What goes to History
 
-- A finished run of a `aoex` command from Live, Test or Example, when it ended more than 90 days ago (`AO_FGUI_HISTORY_DAYS`; 0 = never).
+- A finished run of a `aoex` command from Live, Test or Example, when it ended more than 90 days ago (`AO_GUIP_HISTORY_DAYS`; 0 = never).
 - A finished run moved by hand: Runs ▸ ⋯ ▸ to history.
 - With the run, everything that belongs to it:
   - its child runs;
@@ -38,4 +38,4 @@ topic: history
 
 ## Related
 
-- The environments and History: ao-fgui `docs/md/environments.md` §5.
+- The environments and History: ao-guip `docs/md/environments.md` §5.
