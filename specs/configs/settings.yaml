@@ -79,7 +79,7 @@ settings:
       - { value: "no", gives: "every step of aoex takes a slot and leaves a job record, as before the fast path" }
     applies: [next-command, "restart:ao-wfen.service"]
   - key: aoex.mcp.changes
-    group: mcp
+    group: security
     scope: estate
     store: env-file
     file: config/aoex/mcp.env
@@ -101,7 +101,7 @@ settings:
       - { value: allow, gives: "an assistant can change too, always after a dry run it has seen" }
     applies: [next-command]
   - key: aoex.mcp.families
-    group: mcp
+    group: integration
     scope: estate
     store: env-file
     file: config/aoex/mcp.env
@@ -115,7 +115,7 @@ settings:
       command line wins.
     applies: [next-command]
   - key: aoex.mcp.tls-cert
-    group: mcp
+    group: connections
     scope: estate
     store: env-file
     file: config/aoex/mcp.env
@@ -128,7 +128,7 @@ settings:
       is TLS only. `--tls-cert` wins.
     applies: [next-command]
   - key: aoex.mcp.tls-key
-    group: mcp
+    group: connections
     scope: estate
     store: env-file
     file: config/aoex/mcp.env
@@ -140,7 +140,7 @@ settings:
       The private key (PEM) of the MCP server's HTTP listener. `--tls-key` wins.
     applies: [next-command]
   - key: aoex.mcp.timeout
-    group: mcp
+    group: resources
     scope: estate
     store: env-file
     file: config/aoex/mcp.env

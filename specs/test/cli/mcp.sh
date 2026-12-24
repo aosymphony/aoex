@@ -19,7 +19,11 @@ cp "$mcpbin" "$tmp/lone/ao-mcp"; unset AO_MCP_BIN
 
 # AN ESTATE WITH ACCOUNTS: ann may read and run obsv's commands
 mkdir -p "$AO_DATA/ao" "$AO_HOME/obsv/specs/run/cli" "$AO_HOME/obsv/specs/run/mcp" "$AO_HOME/obsv/docs/md"
-printf '[[users]]\nname = "ann"\n' > "$AO_DATA/ao/users.toml"
+# the account store is usrm's: the scenario points the estate at a scratch
+# store of its own (AO_USERS_FILE, read by usrl_lib::users_file_in) and writes
+# one account into it — nothing here reads the store
+export AO_USERS_FILE="$tmp/accounts.store"
+printf '[[users]]\nname = "ann"\n' > "$AO_USERS_FILE"
 rights() {  # rights <permissions of ann on ao:obsv, JSON list>
     cat > "$AO_DATA/ao/rights.json" <<JSON
 {"format":"ao-rights/1","version":$RANDOM,"permissions":["read","run","change"],
@@ -122,14 +126,20 @@ test "$(q 'd["initialize"]["result"]["serverInfo"]["name"]' < "$tmp/stdio.json")
 names="$(q '" ".join(t["name"] for t in d["1"]["result"]["tools"])' < "$tmp/stdio.json")"
 test "$names" = "obsv_query_signals"   # the read; the change is not offered, the listener is no tool
 test "$(q 'd["1"]["result"]["tools"][0]["annotations"]["readOnlyHint"]' < "$tmp/stdio.json")" = True
-q 'd["1"]["result"]["tools"][0]["description"]' < "$tmp/stdio.json" | grep -q "^THE way to ask obsv"
+out="$(q 'd["1"]["result"]["tools"][0]["description"]' < "$tmp/stdio.json")"
+grep -q "^THE way to ask obsv" <<<"$out"
 test "$(q 'd["2"]["result"].get("isError", False)' < "$tmp/stdio.json")" = False
-q 'd["2"]["result"]["content"][0]["text"]' < "$tmp/stdio.json" | grep -q "^obsv query signals --query disk full session=tok-ann latch=0"
+out="$(q 'd["2"]["result"]["content"][0]["text"]' < "$tmp/stdio.json")"
+grep -q "^obsv query signals --query disk full session=tok-ann latch=0" <<<"$out"
 test "$(q 'd["3"]["result"]["isError"]' < "$tmp/stdio.json")" = True
-q 'd["3"]["result"]["content"][0]["text"]' < "$tmp/stdio.json" | grep -q "access refused: ann may not read the tenant acme"
-q 'd["4"]["result"]["content"][0]["text"]' < "$tmp/stdio.json" | grep -q "aoex.mcp.changes is deny"
-q 'd["5"]["result"]["contents"][0]["text"]' < "$tmp/stdio.json" | grep -q "^## 3c. The query language"
-! q 'd["5"]["result"]["contents"][0]["text"]' < "$tmp/stdio.json" | grep -q "3d." || exit 1
+out="$(q 'd["3"]["result"]["content"][0]["text"]' < "$tmp/stdio.json")"
+grep -q "access refused: ann may not read the tenant acme" <<<"$out"
+out="$(q 'd["4"]["result"]["content"][0]["text"]' < "$tmp/stdio.json")"
+grep -q "aoex.mcp.changes is deny" <<<"$out"
+out="$(q 'd["5"]["result"]["contents"][0]["text"]' < "$tmp/stdio.json")"
+grep -q "^## 3c. The query language" <<<"$out"
+out="$(q 'd["5"]["result"]["contents"][0]["text"]' < "$tmp/stdio.json")"
+! grep -q "3d." <<<"$out" || exit 1
 
 # `list tools`: what the caller would see
 AO_SESSION=tok-ann aoex mcp list tools > "$tmp/list.txt"
@@ -140,7 +150,8 @@ test "$(wc -l < "$tmp/list.txt")" = 1
 rights '["read"]'
 mcp '[["tools/list", {}], ["tools/call", {"name": "obsv_query_signals", "arguments": {"query": "x"}}]]' > "$tmp/none.json"
 test "$(q 'len(d["1"]["result"]["tools"])' < "$tmp/none.json")" = 0
-q 'd["2"]["result"]["content"][0]["text"]' < "$tmp/none.json" | grep -q "access refused"
+out="$(q 'd["2"]["result"]["content"][0]["text"]' < "$tmp/none.json")"
+grep -q "access refused" <<<"$out"
 
 # ── changes allowed: a dry run first, its token runs it once
 rights '["read","run","change"]'
@@ -168,10 +179,14 @@ print(json.dumps({"listed": listed, "dry": dry, "other": other, "real": real, "a
 PY
 AO_SESSION=tok-ann python3 "$tmp/change.py" > "$tmp/change.json"
 test "$(q '" ".join(sorted(d["listed"]))' < "$tmp/change.json")" = "obsv_delete_rule obsv_query_signals"
-q 'd["dry"]["content"][0]["text"]' < "$tmp/change.json" | grep -q "^DRY RUN — nothing was changed."
-q 'd["dry"]["content"][0]["text"]' < "$tmp/change.json" | grep -q "obsv delete rule --rule r1 --dry-run true session=tok-ann latch=1"
-q 'd["other"]["content"][0]["text"]' < "$tmp/change.json" | grep -q "belongs to another call"
-q 'd["real"]["content"][0]["text"]' < "$tmp/change.json" | grep -qx "obsv delete rule --rule r1 session=tok-ann latch=0 access=estate"
+out="$(q 'd["dry"]["content"][0]["text"]' < "$tmp/change.json")"
+grep -q "^DRY RUN — nothing was changed." <<<"$out"
+out="$(q 'd["dry"]["content"][0]["text"]' < "$tmp/change.json")"
+grep -q "obsv delete rule --rule r1 --dry-run true session=tok-ann latch=1" <<<"$out"
+out="$(q 'd["other"]["content"][0]["text"]' < "$tmp/change.json")"
+grep -q "belongs to another call" <<<"$out"
+out="$(q 'd["real"]["content"][0]["text"]' < "$tmp/change.json")"
+grep -qx "obsv delete rule --rule r1 session=tok-ann latch=0 access=estate" <<<"$out"
 test "$(q 'd["again"]["isError"]' < "$tmp/change.json")" = True
 rm -f "$AO_HOME/config/aoex/mcp.env"
 
@@ -194,21 +209,24 @@ post() {  # post <session or -> <json body>; prints the HTTP status, then the bo
     cat "$tmp/body"
 }
 init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"scenario","version":"1"}}}'
-test "$(post - "$init" | head -1)" = 401
-test "$(post tok-bad "$init" | head -1)" = 401
-test "$(post tok-ann "$init" | head -1)" = 200
+test "$(post - "$init" | sed -n 1p)" = 401
+test "$(post tok-bad "$init" | sed -n 1p)" = 401
+test "$(post tok-ann "$init" | sed -n 1p)" = 200
 post tok-ann '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' > "$tmp/h-list.txt"
 test "$(head -1 "$tmp/h-list.txt")" = 200
-tail -n +2 "$tmp/h-list.txt" | q '" ".join(t["name"] for t in d["result"]["tools"])' | grep -qx "obsv_query_signals"
+out="$(tail -n +2 "$tmp/h-list.txt" | q '" ".join(t["name"] for t in d["result"]["tools"])')"
+grep -qx "obsv_query_signals" <<<"$out"
 post tok-ann '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"obsv_query_signals","arguments":{"query":"up"}}}' > "$tmp/h-call.txt"
-tail -n +2 "$tmp/h-call.txt" | q 'd["result"]["content"][0]["text"]' | grep -q "^obsv query signals --query up session=tok-ann latch=0 access=enforce"
+out="$(tail -n +2 "$tmp/h-call.txt" | q 'd["result"]["content"][0]["text"]')"
+grep -q "^obsv query signals --query up session=tok-ann latch=0 access=enforce" <<<"$out"
 post tok-ann '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"obsv_query_signals","arguments":{"query":"x","tenant":"acme"}}}' > "$tmp/h-acme.txt"
-tail -n +2 "$tmp/h-acme.txt" | q 'd["result"]["isError"]' | grep -qx True
+out="$(tail -n +2 "$tmp/h-acme.txt" | q 'd["result"]["isError"]')"
+grep -qx True <<<"$out"
 kill "$srv"; wait "$srv" 2>/dev/null || true
 trap - EXIT
 
 # an estate without accounts has no sessions: the HTTP listener does not start
-rm -f "$AO_DATA/ao/users.toml"
+rm -f "$AO_USERS_FILE"
 rc=0; aoex mcp serve --transport http --listen "127.0.0.1:$port" --tls-cert "$tmp/cert.pem" --tls-key "$tmp/key.pem" > "$tmp/open.txt" 2>&1 || rc=$?
 test "$rc" = 1; grep -q "signed-in sessions only" "$tmp/open.txt"
 echo "mcp: ok"
