@@ -17,9 +17,9 @@ export AO_FORMER_AS_OF=1.1.70
 aoex install --family prot > "$tmp/i.txt" 2> "$tmp/i.err"
 grep -qx "wfen workflow run --file $base/install.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/i.txt"
 test "$(grep -c 'old form' "$tmp/i.err" || true)" = 0
-aoex install --family prot --family pkmg --category host > "$tmp/i2.txt" 2> "$tmp/i2.err"
-test "$(grep -o 'FAMILY=[a-z]*' "$tmp/i2.txt" | paste -sd' ')" = 'FAMILY=pkmg FAMILY=prot'
-grep -q '2 families — ok: pkmg prot' "$tmp/i2.err"
+aoex install --family prot --family pkgm --category host > "$tmp/i2.txt" 2> "$tmp/i2.err"
+test "$(grep -o 'FAMILY=[a-z]*' "$tmp/i2.txt" | paste -sd' ')" = 'FAMILY=pkgm FAMILY=prot'
+grep -q '2 families — ok: pkgm prot' "$tmp/i2.err"
 test "$(grep -c 'old form' "$tmp/i2.err" || true)" = 0
 aoex install --family prot --dry-run true > "$tmp/i3.txt"
 grep -q '^DRY RUN — aoex install: 1 family in dependency order: prot (category host)' "$tmp/i3.txt"
@@ -45,9 +45,9 @@ for v in install uninstall update verify rebuild build; do
     AO_FORMER_AS_OF=1.1.71 aoex "$v" --family prot --category host > "$tmp/still.txt" 2> "$tmp/still.err"
     grep -qx "wfen workflow run --file $base/$v.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/still.txt"
 done
-aoex install prot pkmg host > "$tmp/i4.txt" 2> "$tmp/i4.err"       # former-form: keep
-test "$(grep -o 'FAMILY=[a-z]*' "$tmp/i4.txt" | paste -sd' ')" = 'FAMILY=pkmg FAMILY=prot'
-grep -q 'write aoex install --family prot --family pkmg --category host (the old one' "$tmp/i4.err"
+aoex install prot pkgm host > "$tmp/i4.txt" 2> "$tmp/i4.err"       # former-form: keep
+test "$(grep -o 'FAMILY=[a-z]*' "$tmp/i4.txt" | paste -sd' ')" = 'FAMILY=pkgm FAMILY=prot'
+grep -q 'write aoex install --family prot --family pkgm --category host (the old one' "$tmp/i4.err"
 
 # the family form: `aoex <family> install|uninstall <category…>` is the estate verb (the docs' `aoex bnch install host bench`)
 aoex prot install --category host --component bench > "$tmp/ff.txt" 2> "$tmp/ff.err"
@@ -56,14 +56,14 @@ test "$(grep -c 'old form' "$tmp/ff.err" || true)" = 0
 aoex prot install host bench > "$tmp/ffo.txt" 2> "$tmp/ffo.err"    # former-form: keep
 cmp -s "$tmp/ff.txt" "$tmp/ffo.txt"
 grep -qx 'warning: aoex prot install host bench is an old form — write aoex prot install --category host --component bench (the old one is refused from v1.1.71)' "$tmp/ffo.err"
-aoex ao-pkmg uninstall --category host > "$tmp/ff2.txt"
-grep -qx "wfen workflow run --file $base/uninstall.yaml --param FAMILY=pkmg --param DEPLOY_CATEGORY=host" "$tmp/ff2.txt"
+aoex ao-pkgm uninstall --category host > "$tmp/ff2.txt"
+grep -qx "wfen workflow run --file $base/uninstall.yaml --param FAMILY=pkgm --param DEPLOY_CATEGORY=host" "$tmp/ff2.txt"
 rc=0; aoex nosuch install --category host > "$tmp/ff3.txt" 2>&1 || rc=$?
 test "$rc" = 2
 grep -q 'aoex install: `nosuch` is not a family of this fleet' "$tmp/ff3.txt"
 
 aoex uninstall --all true > "$tmp/u.txt" 2> "$tmp/u.err"
-test "$(grep -o 'FAMILY=[a-z]*' "$tmp/u.txt" | paste -sd' ')" = 'FAMILY=prot FAMILY=pkmg'
+test "$(grep -o 'FAMILY=[a-z]*' "$tmp/u.txt" | paste -sd' ')" = 'FAMILY=prot FAMILY=pkgm'
 grep -q "uninstall.yaml --param FAMILY=prot" "$tmp/u.txt"
 
 aoex update --family ao-prot --category host > "$tmp/up.txt"
@@ -73,10 +73,10 @@ aoex verify --family prot --category host --component all > "$tmp/v.txt"
 grep -qx "wfen workflow run --file $base/verify.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host all" "$tmp/v.txt"
 
 # rebuild and build (sdlc's cards of that name): dependency order, the category, the dry run
-aoex rebuild --family prot --family pkmg --category host > "$tmp/rb.txt" 2> "$tmp/rb.err"
-test "$(grep -o 'FAMILY=[a-z]*' "$tmp/rb.txt" | paste -sd' ')" = 'FAMILY=pkmg FAMILY=prot'
+aoex rebuild --family prot --family pkgm --category host > "$tmp/rb.txt" 2> "$tmp/rb.err"
+test "$(grep -o 'FAMILY=[a-z]*' "$tmp/rb.txt" | paste -sd' ')" = 'FAMILY=pkgm FAMILY=prot'
 grep -q "^wfen workflow run --file $base/rebuild.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host$" "$tmp/rb.txt"
-grep -q '2 families — ok: pkmg prot' "$tmp/rb.err"
+grep -q '2 families — ok: pkgm prot' "$tmp/rb.err"
 aoex build --family ao-prot --category host > "$tmp/b.txt"
 grep -qx "wfen workflow run --file $base/build.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/b.txt"
 aoex build --family prot --dry-run true > "$tmp/b2.txt"
@@ -101,13 +101,13 @@ for v in install uninstall update verify rebuild build; do
 done
 
 # the engine's failure is the verb's exit code; --keep-going runs the rest
-printf '#!/bin/sh\ncase "$*" in *FAMILY=pkmg*) exit 5;; esac\necho "wfen $*"\n' > "$AO_PLUGIN_DIR/aoex-wfen"
-rc=0; aoex update --family prot --family pkmg > "$tmp/f.txt" 2> "$tmp/f.err" || rc=$?
+printf '#!/bin/sh\ncase "$*" in *FAMILY=pkgm*) exit 5;; esac\necho "wfen $*"\n' > "$AO_PLUGIN_DIR/aoex-wfen"
+rc=0; aoex update --family prot --family pkgm > "$tmp/f.txt" 2> "$tmp/f.err" || rc=$?
 test "$rc" = 5
-grep -q 'failed: pkmg; not run: prot' "$tmp/f.err"
-rc=0; aoex verify --family prot --family pkmg --keep-going true > "$tmp/g.txt" 2> "$tmp/g.err" || rc=$?
+grep -q 'failed: pkgm; not run: prot' "$tmp/f.err"
+rc=0; aoex verify --family prot --family pkgm --keep-going true > "$tmp/g.txt" 2> "$tmp/g.err" || rc=$?
 test "$rc" = 5
-grep -q 'ok: prot; failed: pkmg' "$tmp/g.err"
+grep -q 'ok: prot; failed: pkgm' "$tmp/g.err"
 
 # the install gate: a refusal of the install module stops before the engine
 printf '#!/bin/sh\necho "refused $4" >&2\nexit 3\n' > "$AO_PLUGIN_DIR/aoex-sdlc"
