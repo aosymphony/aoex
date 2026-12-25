@@ -42,7 +42,7 @@ Exit codes: 0 done, 2 a call that is no command (or the HTTP listener without it
 
 - The caller is asked of usrm exactly as the REST API asks it: `aoex-usrm authorize` for `read` on the command `aoex mcp serve`, with the caller's session.
 - Over stdio the session is the process's own (`AO_SESSION`; the dispatcher fills it from the session file).
-- Over HTTP it is the request's `Authorization: Bearer <session>`, always: no session or one that does not verify is 401, a refused one 403, ao-user not reachable 503; the server's own account, an OS account and the floor role never stand in.
+- Over HTTP it is the request's `Authorization: Bearer <session>`, always: no session or one that does not verify is 401, a refused one 403, usrm not reachable 503; the server's own account, an OS account and the floor role never stand in.
 - A tool is listed and called only when the rights table (`rights.json`) gives the caller the permission the router will ask for its command on `ao:<family>:command:<words>` (the family's declared permission, else `read` for a read-only path and `run` otherwise).
 - An estate without accounts is open over stdio; an estate with accounts but no readable table shows nothing.
 - When a tool runs, the family's router asks usrm again (the S4 check); over HTTP with the request's session, no session file, no service key and the access check enforcing.
