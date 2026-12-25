@@ -3474,6 +3474,22 @@ fn suite_products_route(suite: &str, w: &str, n: &str, rest: &[&str]) -> Option<
     call.then(|| ["fgui", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
 }
 
+/// A MEMBER'S OWN `list products` IS NEVER SILENTLY SHADOWED: the suite's
+/// `list products` stays the router's word (the suite's products), so a
+/// member that has a command of the same words (icsm's service products in
+/// icts) is reached in the long form only. The members that have it — the
+/// suite's listing and the answer of `aoex <suite> list products` name them
+/// with the call that reaches their own command.
+fn suite_products_members(members: &[(String, Vec<String>)]) -> Vec<String> {
+    const OWN: [&str; 4] = ["list products", "list product", "products list", "product list"];
+    members.iter().filter(|(_, c)| c.iter().any(|c| OWN.contains(&c.as_str()))).map(|(m, _)| m.clone()).collect()
+}
+
+/// The line that names a member's own `list products` beside the suite's.
+fn suite_products_note(suite: &str, member: &str) -> String {
+    format!("aoex {suite} list products: the suite's products — {member} has a list products of its own: `aoex {suite} {member} list products …`")
+}
+
 /// What `aoex <suite> <word> …` does.
 #[derive(Debug, PartialEq)]
 enum SuiteRoute {
@@ -3604,6 +3620,11 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     let products = suite_products(name, &suites, &verbs, &mut Vec::new(), &mut nested);
     let member_named = all.iter().any(|m| m.family == first && m.role != "own") || nested.iter().any(|n| n == first) || products.iter().any(|(m, _)| m == first);
     if let Some(call) = args.get(2).filter(|_| !member_named).and_then(|next| suite_products_route(name, first, next, &args[3..])) {
+        // a member's command of the same words: said, with the long form
+        let theirs: Vec<(String, Vec<String>)> = all.iter().filter(|m| m.role != "own").filter_map(|m| cmds(&m.family).map(|c| (m.family.clone(), c))).collect();
+        for m in suite_products_members(&theirs) {
+            eprintln!("{}", suite_products_note(name, &m));
+        }
         return Ok(Some(call));
     }
     // `aoex <suite> <member> …`: the member's call, always (a member not
@@ -3791,6 +3812,10 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
     outln!(out, "  aoex {name} <member> <command> …   a member's command, always");
     outln!(out, "  aoex {name} <command> …            where one member has the command");
     outln!(out, "  aoex {name} list products          the suite's products, installed or not");
+    let theirs: Vec<(String, Vec<String>)> = all.iter().filter(|m| m.role != "own").filter_map(|m| cmds(&m.family).map(|c| (m.family.clone(), c))).collect();
+    for m in suite_products_members(&theirs) {
+        outln!(out, "  aoex {name} {m} list products     {m}'s own list products — only with the member named");
+    }
     let _ = std::io::Write::write_all(&mut std::io::stdout(), out.as_bytes());
 }
 
@@ -3843,6 +3868,18 @@ suite = "ops"   # a product of ops
         // anything else stays the members' (a product's `list`)
         assert_eq!(call("list", "benchmarks", &[]), None);
         assert_eq!(call("list", "daemons", &[]), None);
+    }
+
+    /// A member's own `list products` (icsm in icts) is named, never
+    /// silently shadowed by the suite's.
+    #[test]
+    fn a_members_own_list_products_is_named_beside_the_suites() {
+        let m = |f: &str, c: &[&str]| (f.to_string(), c.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let members = [m("icsm", &["define product", "list products", "list services"]), m("asum", &["list", "classes"]), m("iclm", &["list product-content"])];
+        assert_eq!(suite_products_members(&members), vec!["icsm".to_string()]);
+        assert!(suite_products_members(&members[1..]).is_empty());
+        let note = suite_products_note("icts", "icsm");
+        assert!(note.contains("the suite's products") && note.contains("`aoex icts icsm list products …`"), "{note}");
     }
 
     /// ao.env gives the plugins its `AO_` keys — the estate's roots — but
