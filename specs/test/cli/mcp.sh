@@ -24,8 +24,12 @@ mkdir -p "$AO_DATA/ao" "$AO_HOME/obsv/specs/run/cli" "$AO_HOME/obsv/specs/run/mc
 # one account into it — nothing here reads the store
 export AO_USERS_FILE="$tmp/accounts.store"
 printf '[[users]]\nname = "ann"\n' > "$AO_USERS_FILE"
+# the rights table: with AO_USERS_FILE set, the estate reads it BESIDE that
+# store (command_spec::rights::rights_path), no longer <AO_DATA>/ao/rights.json —
+# the scenario names it (AO_RIGHTS_FILE) so the server reads exactly this one
+export AO_RIGHTS_FILE="$tmp/rights.json"
 rights() {  # rights <permissions of ann on ao:obsv, JSON list>
-    cat > "$AO_DATA/ao/rights.json" <<JSON
+    cat > "$AO_RIGHTS_FILE" <<JSON
 {"format":"ao-rights/1","version":$RANDOM,"permissions":["read","run","change"],
  "principals":{"ann":{"rules":[{"scope":"ao:obsv","allow":$1,"from":"role test"},
                                {"scope":"ao:aoex","allow":["read"],"from":"role test"}]}}}

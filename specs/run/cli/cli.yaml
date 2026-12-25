@@ -815,13 +815,51 @@ commands:
         - 'true'
         - 'false'
       review:
-        help: true = the review pass
+        help: true = the AI review pass — a second model scores each entry (accuracy, fluency, fit) and proposes better texts as suggestions of the improvement layer
         type: enum
         value: REVIEW
         default: 'false'
         possible_values:
         - 'true'
         - 'false'
+      review-limit:
+        help: With --review, at most N entries per language (0 = all)
+        value: REVIEW_LIMIT
+        default: '200'
+      review-threshold:
+        help: With --review, propose where the lowest score is below X (0..1)
+        value: REVIEW_THRESHOLD
+        default: '0.8'
+      review-scope:
+        help: With --review, machine leaves out what a person reviewed; all takes it too
+        value: REVIEW_SCOPE
+        default: machine
+        possible_values: [machine, all]
+      export:
+        help: One language's catalogue as served here, as GNU gettext PO or XLIFF 2.0 (with --lang, one code)
+        value: EXPORT
+        possible_values: [po, xliff]
+      out:
+        help: With --export, the file written; empty = stdout
+        type: path
+        value: OUT
+      import:
+        help: A PO or XLIFF file of a vendor, into the improvement layer ($AO_DATA/lang/improve/<lang>.yaml)
+        type: path
+        value: IMPORT
+      import-state:
+        help: With --import, the state of the entries written (suggested waits for a reviewer)
+        value: IMPORT_STATE
+        default: suggested
+        possible_values: [suggested, reviewed]
+      import-tmx:
+        help: A translation memory (TMX 1.4) into the memory (exact matches reused) and as suggestions of the improvement layer
+        type: path
+        value: IMPORT_TMX
+      import-glossary:
+        help: A terminology file (TBX or CSV en,<lang>) into the overlay's glossary ($AO_DATA/lang/glossary/<lang>.csv), with --lang, one code
+        type: path
+        value: IMPORT_GLOSSARY
       patent:
         help: A patent's office versions — a family or general (never part of all)
         value: PATENT
