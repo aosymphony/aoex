@@ -11,7 +11,7 @@
 //! `config/ao.env`, so a plugin sees that estate, that data and that session.
 //!
 //! `aoex context list | show [<name>] | use <name>|none | add <name> --home <dir>
-//! [--data <dir>] [--session-file <file>] [--fleet-root <dir>] | delete <name>`;
+//! [--data <dir>] [--session-file <file>] [--fleet-root <dir>] | remove <name>`;
 //! every change takes `--dry-run true`.
 
 use std::path::{Path, PathBuf};
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[test]
-    fn context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry() {
+    fn context_add_list_show_use_and_remove_files_set_what_the_environment_does_not_carry() {
         let d = tempfile::tempdir().unwrap();
         let keys = vec![("AO_HOME".to_string(), "/appl/lab".to_string()), ("AO_DATA".to_string(), "/dat/lab".to_string())];
         write_private(&d.path().join("lab.env"), &render(&keys)).unwrap();

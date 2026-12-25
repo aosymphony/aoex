@@ -34,7 +34,7 @@ test "$rc" = 2
 aoex context use none > /dev/null
 test "$(aoex envp)" = "home= data= session="
 aoex context use lab > /dev/null
-out=$(aoex context delete lab --dry-run true); grep -q 'no context would be current' <<<"$out"
-out=$(aoex context delete lab); grep -q 'no context is current now' <<<"$out"
+out=$(aoex context remove lab --dry-run true); grep -q 'no context would be current' <<<"$out"
+out=$(aoex context remove lab); grep -q 'no context is current now' <<<"$out"
 test ! -e "$AO_CONTEXTS_DIR/current"
 test "$(aoex context list | cut -f2)" = prod

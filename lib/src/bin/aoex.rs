@@ -354,7 +354,7 @@ fn context_command(args: &[&str]) -> u8 {
     };
     let allowed: &[&str] = match words.first().copied() {
         Some("add") => &["home", "data", "session-file", "fleet-root", "dry-run"],
-        Some("use" | "delete") => &["dry-run"],
+        Some("use" | "remove") => &["dry-run"],
         _ => &[],
     };
     if let Some((f, _)) = flags.iter().find(|(f, _)| !allowed.contains(&f.as_str())) {
@@ -451,25 +451,25 @@ fn context_command(args: &[&str]) -> u8 {
                 }
             }
         }
-        ["delete", name] => {
+        ["remove", name] => {
             let file = dir.join(format!("{name}.env"));
             if !context::valid_name(name) || !file.is_file() {
-                eprintln!("aoex context delete: no context {name} in {}", dir.display());
+                eprintln!("aoex context remove: no context {name} in {}", dir.display());
                 return EXIT_USAGE;
             }
             let was_current = std::fs::read_to_string(dir.join("current")).is_ok_and(|c| c.trim() == *name);
             if dry {
-                println!("DRY RUN — aoex context delete: {} would be removed{}", file.display(), if was_current { ", and no context would be current" } else { "" });
+                println!("DRY RUN — aoex context remove: {} would be removed{}", file.display(), if was_current { ", and no context would be current" } else { "" });
                 return 0;
             }
             let r = std::fs::remove_file(&file).and_then(|_| if was_current { std::fs::remove_file(dir.join("current")) } else { Ok(()) });
             match r {
                 Ok(()) => {
-                    println!("context {name} deleted{}", if was_current { " (no context is current now)" } else { "" });
+                    println!("context {name} removed{}", if was_current { " (no context is current now)" } else { "" });
                     0
                 }
                 Err(e) => {
-                    eprintln!("aoex context delete: {e}");
+                    eprintln!("aoex context remove: {e}");
                     1
                 }
             }
@@ -3010,7 +3010,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
              aoex context show [<name>]\n\
              aoex context use <name>|none [\\-\\-dry\\-run true]\n\
              aoex context add <name> \\-\\-home <dir> [\\-\\-data <dir>] [\\-\\-session\\-file <file>] [\\-\\-fleet\\-root <dir>] [\\-\\-dry\\-run true]\n\
-             aoex context delete <name> [\\-\\-dry\\-run true]",
+             aoex context remove <name> [\\-\\-dry\\-run true]",
             "Named contexts: an estate (AO_HOME), its data (AO_DATA), a\n\
              session file (AO_SESSION_FILE) and a fleet root under one name,\n\
              a file <name>.env (0600) in AO_CONTEXTS_DIR, else ~/.ao/contexts.\n\
@@ -3294,7 +3294,7 @@ fn print_help_json(env: &Env) {
                 "path": ["context"],
                 "description": "Named contexts: an estate (AO_HOME), its data (AO_DATA) and a session file under one name; list, show, use <name>|none, add <name> --home …, delete <name> (--dry-run true for a change). A value in the environment wins.",
                 "flags": ["--home", "--data", "--session-file", "--fleet-root", "--dry-run"],
-                "subcommands": ["list", "show", "use", "add", "delete"]
+                "subcommands": ["list", "show", "use", "add", "remove"]
             },
             "completion": {
                 "path": ["completion"],

@@ -110,8 +110,8 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
         Some("families") if before.get(1) == Some(&"search") && before.last() == Some(&"--class") => ["suite", "product", "substrate", "utility"].iter().map(|s| s.to_string()).collect(),
         Some("alias" | "aliases") if before.len() == 1 => ["list", "set", "delete"].iter().map(|s| s.to_string()).collect(),
         Some("alias" | "aliases") if before.len() == 3 && before[1] == "set" => vec!["--command".into(), "--dry-run".into()],
-        Some("context" | "contexts") if before.len() == 1 => ["list", "show", "use", "add", "delete"].iter().map(|s| s.to_string()).collect(),
-        Some("context" | "contexts") if before.len() == 2 && matches!(before[1], "show" | "use" | "delete") => {
+        Some("context" | "contexts") if before.len() == 1 => ["list", "show", "use", "add", "remove"].iter().map(|s| s.to_string()).collect(),
+        Some("context" | "contexts") if before.len() == 2 && matches!(before[1], "show" | "use" | "remove") => {
             let env = |k: &str| std::env::var(k).ok();
             let mut v = super::context::dir(&env).map(|d| super::context::names(&d)).unwrap_or_default();
             if before[1] == "use" {

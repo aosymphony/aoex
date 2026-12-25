@@ -207,8 +207,8 @@ commands:
             type: enum
             default: 'false'
             possible_values: ['true', 'false']
-      delete:
-        about: Delete a context
+      remove:
+        about: Remove a context
         positionals:
         - name: name
           required: true

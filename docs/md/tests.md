@@ -47,15 +47,15 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `completion` | cli | `completion` | asserted | `aoex completion <shell>` writes a script for bash, zsh, fish and PowerShell that asks the hidden `aoex __complete` |
 | `completion` | unit | `aoex` `completion_writes_a_script_per_shell_calling_the_hidden_command` | test | completion writes a script per shell calling the hidden command |
 | `context add` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
-| `context add` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
-| `context delete` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
-| `context delete` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context add` | unit | `aoex` `context_add_list_show_use_and_remove_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context remove` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
+| `context remove` | unit | `aoex` `context_add_list_show_use_and_remove_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
 | `context list` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
-| `context list` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context list` | unit | `aoex` `context_add_list_show_use_and_remove_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
 | `context show` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
-| `context show` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context show` | unit | `aoex` `context_add_list_show_use_and_remove_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
 | `context use` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
-| `context use` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context use` | unit | `aoex` `context_add_list_show_use_and_remove_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
 | `families search` | cli | `catalogue` | asserted | THE CATALOGUE SEARCH: `aoex families search <word>…` lists the installable families of the registry holding every word, installed or not, as text or JSON |
 | `families search` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |

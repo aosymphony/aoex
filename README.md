@@ -129,7 +129,7 @@ you drive it.
 - Each is a file `<name>.env` (mode 0600) in `AO_CONTEXTS_DIR`, else `~/.ao/contexts` — per person, beside the command-line session file `~/.ao/session`.
 - The current context is named in the file `current` there, or by `AO_CONTEXT=<name>` for one call (`AO_CONTEXT=none`: none).
 - At every call the dispatcher sets the current context's keys the environment does not carry — a value in the environment wins — before it reads the estate's `config/ao.env`; a plugin sees that estate, its data and its session.
-- `aoex context list` (current marked `*`), `aoex context show [<name>]` (a key the environment overrides is said), `aoex context use <name>|none`, `aoex context add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>]`, `aoex context delete <name>`.
+- `aoex context list` (current marked `*`), `aoex context show [<name>]` (a key the environment overrides is said), `aoex context use <name>|none`, `aoex context add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>]`, `aoex context remove <name>`.
 - Every change takes `--dry-run true`; a context name is letters, digits, `.`, `_`, `-`.
 
 ## Notice of a newer release
