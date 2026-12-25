@@ -158,6 +158,7 @@ A suite's commands are the union of its members' commands — its products, subs
 - `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install --family <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
 - `aoex <suite> --output json` is the same listing as JSON; the suite's GUI window reads it.
 - `aoex <suite> <member> <command> …` runs the member's command, always.
+- A member's name that is also the first word of another member's command (in eams the member work, and wlph's `work done`, `work history`): where the words after the name are no command of the named member and the words with the name are the command of exactly one other member, that member's command runs (`aoex eams work done …` is wlph's; `aoex eams work create order …` stays work's).
 - `aoex <suite> <command> …` runs the one member that has the command; the suite's own command comes first; the longest command decides.
 - A command two members have is refused, naming both forms (`aoex mobs moni get policy …` or `aoex mobs ntfr get policy …`).
 - A command of a member that is not installed is refused with that member and its install command.
