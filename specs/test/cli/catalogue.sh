@@ -20,8 +20,8 @@ test "$(cut -f1 "$tmp/s.txt" | tr '\n' ' ')" = "moni prot "
 grep -q "^moni	product	enterprise	mobs	installed	" "$tmp/s.txt"
 grep -q "^prot	product	.*	-	Protect" "$tmp/s.txt"
 test "$(aoex families search backup hosts | cut -f1)" = moni
-aoex families search backup --output json | grep -q '"family":"moni"'
-! aoex families search gone base | grep -q . || exit 1
+out=$(aoex families search backup --output json); grep -q '"family":"moni"' <<<"$out"
+out=$(aoex families search gone base) || true; ! grep -q . <<<"$out" || exit 1
 test -z "$(aoex families search backup --class suite)"
 printf '#!/bin/sh\necho "sdlc $*"\n' > "$AO_PLUGIN_DIR/aoex-sdlc"; chmod +x "$AO_PLUGIN_DIR/aoex-sdlc"
 test "$(aoex families available)" = "sdlc families available"

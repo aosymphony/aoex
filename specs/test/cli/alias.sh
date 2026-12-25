@@ -8,12 +8,12 @@
 plugin prot
 prefs="$AO_DATA/ao/fgui-prefs"
 
-aoex alias set pl --command "prot list jobs --state 'not done'" --dry-run true | grep -q 'DRY RUN'
+out=$(aoex alias set pl --command "prot list jobs --state 'not done'" --dry-run true); grep -q 'DRY RUN' <<<"$out"
 test ! -d "$prefs"
-aoex alias set pl --command "prot list jobs --state 'not done'" | grep -q '^alias pl = aoex prot list jobs'
+out=$(aoex alias set pl --command "prot list jobs --state 'not done'"); grep -q '^alias pl = aoex prot list jobs' <<<"$out"
 grep -q '"aoex.aliases"' "$prefs"/*.json
 test "$(stat -c %a "$prefs"/*.json)" = 600
-aoex alias list | grep -q "^pl	prot list jobs"
+out=$(aoex alias list); grep -q "^pl	prot list jobs" <<<"$out"
 test "$(aoex pl --limit 5)" = "prot list jobs --state not done --limit 5"
 
 for n in prot list install context; do
@@ -33,8 +33,8 @@ aoex alias set zz --command "prot list" > /dev/null
 plugin zz
 test "$(aoex zz x)" = "zz x"
 
-aoex alias delete pl --dry-run true | grep -q 'DRY RUN'
-aoex alias delete pl | grep -q 'deleted'
-! aoex alias list | grep -q '^pl	' || exit 1
+out=$(aoex alias delete pl --dry-run true); grep -q 'DRY RUN' <<<"$out"
+out=$(aoex alias delete pl); grep -q 'deleted' <<<"$out"
+out=$(aoex alias list) || true; ! grep -q '^pl	' <<<"$out" || exit 1
 rc=0; aoex alias delete pl 2> /dev/null || rc=$?
 test "$rc" = 2

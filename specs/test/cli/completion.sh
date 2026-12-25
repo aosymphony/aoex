@@ -31,19 +31,19 @@ SH
 chmod +x "$AO_PLUGIN_DIR/aoex-demo"
 
 for sh in bash zsh fish powershell; do
-    aoex completion "$sh" | grep -q 'aoex __complete'
+    out=$(aoex completion "$sh"); grep -q 'aoex __complete' <<<"$out"
 done
 rc=0; aoex completion tcsh 2> "$tmp/err.txt" || rc=$?
 test "$rc" = 2
 grep -q 'no script for the shell tcsh' "$tmp/err.txt"
 
-aoex __complete pr | grep -qx prot
-aoex __complete '' | grep -qx completion
+out=$(aoex __complete pr); grep -qx prot <<<"$out"
+out=$(aoex __complete ''); grep -qx completion <<<"$out"
 test "$(aoex __complete demo '' | tr '\n' ' ')" = "add list "
 test "$(aoex __complete demo add account -- | tr '\n' ' ')" = "--kind --user "
 test "$(aoex __complete demo add account --kind r)" = robot
 test "$(wc -l < "$calls")" = 1   # the spec was read once, then the cache answered
-ls "$AO_HOME/cache/completion/" | grep -q '^demo-'
+out=$(ls "$AO_HOME/cache/completion/"); grep -q '^demo-' <<<"$out"
 
 # bash drives the script as a shell would
 if command -v bash > /dev/null; then

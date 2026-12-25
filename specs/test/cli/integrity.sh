@@ -9,9 +9,9 @@ plugin prot
 plugin moni
 m="$AO_HOME/config/aoex/plugins.sha256"
 
-aoex plugin record --dry-run true | grep -q 'DRY RUN'
+out=$(aoex plugin record --dry-run true); grep -q 'DRY RUN' <<<"$out"
 test ! -e "$m"
-aoex plugin record --family prot | grep -q 'recorded 1 digest'
+out=$(aoex plugin record --family prot); grep -q 'recorded 1 digest' <<<"$out"
 grep -q '  aoex-prot$' "$m"
 (cd "$AO_PLUGIN_DIR" && sha256sum -c --quiet "$m")   # the sha256sum format
 aoex plugin verify > "$tmp/v1.txt"
