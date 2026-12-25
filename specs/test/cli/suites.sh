@@ -144,4 +144,19 @@ aoex wwas --output json > "$tmp/wwas.json"
 test "$(tasks "$tmp/wwas.txt")" = "$(jq -r '.groups | map(.title) | join(",")' "$tmp/wwas.json")"
 test "$(jq -r '.groups | map(.title) | join(",")' "$tmp/wwas.json")" = "Workflows,Jobs and queues,Clusters,Federation,Schedules and triggers,Migration in,Configure"
 test "$(jq -r '.other | length' "$tmp/wwas.json")" = 0
-echo "ok: suites mobs, vift and wwas"
+
+# A MEMBER'S NAME THAT IS THE FIRST WORD OF ANOTHER MEMBER'S COMMAND (eams:
+# the member work, and wlph's `work done`, `work history`): the short form
+# reaches wlph's command; the member's own commands stay its call, and the
+# long form names either
+install work; install wlph
+test "$(aoex eams work done --work-order WO-1)" = "wlph: work done --work-order WO-1"
+test "$(aoex eams work history --output json)" = "wlph: work history --output json"
+test "$(aoex eams wlph work done --work-order WO-1)" = "wlph: work done --work-order WO-1"
+test "$(aoex eams work create order --title x)" = "work: create order --title x"
+test "$(aoex eams work list orders)" = "work: list orders"
+test "$(aoex eams work --help)" = "work: --help"
+# wlph not installed: the member's call, as ever
+uninstall wlph
+test "$(aoex eams work done --work-order WO-1)" = "work: done --work-order WO-1"
+echo "ok: suites mobs, vift, wwas and eams"

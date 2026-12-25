@@ -3474,6 +3474,33 @@ fn suite_products_route(suite: &str, w: &str, n: &str, rest: &[&str]) -> Option<
     call.then(|| ["fgui", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
 }
 
+/// A MEMBER'S NAME THAT IS ALSO THE FIRST WORD OF ANOTHER MEMBER'S COMMAND
+/// (in eams the member work, and wlph's `work done`, `work history`):
+/// `aoex <suite> <member> …` is the member's call, always — but where the
+/// words after the name are no command of that member and the words WITH
+/// the name are the command of exactly one other member, the short form
+/// reaches that member's command. `words` are the command words after the
+/// suite (the member's name first); the member that owns the command, or
+/// `None`: the named member's call. A member whose commands are not known
+/// here (not installed) keeps its call.
+fn suite_member_word_owner(first: &str, words: &[&str], all: &[fndn_prim::suites::Member], cmds: &dyn Fn(&str) -> Option<Vec<String>>) -> Option<String> {
+    if words.len() < 2 || words[0] != first {
+        return None;
+    }
+    let (named, others): (Vec<fndn_prim::suites::Member>, Vec<fndn_prim::suites::Member>) = all.iter().filter(|m| m.role != "own").cloned().partition(|m| m.family == first);
+    // the named member's commands must be known, and the words after its
+    // name must be none of them
+    if named.is_empty() || named.iter().any(|m| cmds(&m.family).is_none_or(|c| c.is_empty())) || !fndn_prim::suites::owners(&words[1..], &named, cmds).is_empty() {
+        return None;
+    }
+    match fndn_prim::suites::owners(words, &others, cmds).as_slice() {
+        // at least the name and one more word: a one-word command `work` of
+        // another member never takes the member's call away
+        [(m, n)] if *n >= 2 => Some(m.clone()),
+        _ => None,
+    }
+}
+
 /// What `aoex <suite> <word> …` does.
 #[derive(Debug, PartialEq)]
 enum SuiteRoute {
@@ -3609,6 +3636,13 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     // `aoex <suite> <member> …`: the member's call, always (a member not
     // installed here is the on-demand install's, as `aoex <member> …` is)
     if member_named {
+        // … unless the member's name is the first word of ANOTHER member's
+        // command (`aoex eams work done`: wlph's `work done`, beside the
+        // member work)
+        let words: Vec<&str> = args[1..].iter().copied().take_while(|w| command_word(w)).collect();
+        if let Some(m) = suite_member_word_owner(first, &words, &all, &cmds) {
+            return Ok(Some(std::iter::once(m).chain(args[1..].iter().map(|s| s.to_string())).collect()));
+        }
         return Ok(Some(args[2..].iter().fold(vec![first.to_string()], |mut v, a| {
             v.push(a.to_string());
             v
@@ -3859,6 +3893,38 @@ suite = "ops"   # a product of ops
     /// of its own — `run benchmark` is the word `run` of the suite's
     /// products like any other (`aoex <suite> run benchmark` is no command:
     /// refused where no product, or two, have a `run`).
+    /// A member's name that is the first word of another member's command
+    /// (eams: the member work, wlph's `work done`): the short form reaches
+    /// that command; the member's own commands and words stay the member's.
+    #[test]
+    fn a_members_name_as_first_word_of_another_members_command_reaches_it() {
+        let m = |f: &str| fndn_prim::suites::Member { family: f.into(), role: "substrate".into(), why: String::new(), scope: Vec::new() };
+        let all = [m("work"), m("wlph"), m("mntc"), m("asrm")];
+        let cmds = |f: &str| -> Option<Vec<String>> {
+            let c: &[&str] = match f {
+                "work" => &["create order", "order history", "done order"],
+                "wlph" => &["work done", "work history", "plan week", "work"],
+                "mntc" => &["work history", "generate"],
+                _ => return None,
+            };
+            Some(c.iter().map(|s| s.to_string()).collect())
+        };
+        let own = |words: &[&str]| suite_member_word_owner("work", words, &all, &cmds);
+        // wlph's command, with its arguments after it
+        assert_eq!(own(&["work", "done"]), Some("wlph".to_string()));
+        // the member's own commands and a bare name stay the member's call
+        assert_eq!(own(&["work", "create", "order"]), None);
+        assert_eq!(own(&["work", "done", "order"]), None, "work has `done order`");
+        assert_eq!(own(&["work"]), None);
+        // a word no member has (the router's words of the member): the member's call
+        assert_eq!(own(&["work", "policy"]), None);
+        // two other members have it: the member's call, never a guess
+        assert_eq!(own(&["work", "history"]), None);
+        // a member whose commands are not known here keeps its call
+        assert_eq!(suite_member_word_owner("asrm", &["asrm", "work", "done"], &all, &cmds), None);
+        assert_eq!(suite_member_word_owner("mntc", &["mntc", "generate"], &all, &cmds), None);
+    }
+
     #[test]
     fn a_suites_old_benchmark_words_are_no_suite_command() {
         let ms = m(&[("obsv", &["list", "run"]), ("moni", &["check", "run"])]);
