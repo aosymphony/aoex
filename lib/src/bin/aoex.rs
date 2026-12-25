@@ -2797,6 +2797,38 @@ fn suite_products_route(suite: &str, w: &str, n: &str, rest: &[&str]) -> Option<
     call.then(|| ["guip", "list", "products", "--suite", suite].iter().map(|s| s.to_string()).chain(rest.iter().map(|s| s.to_string())).collect())
 }
 
+/// THE SUITE'S POLICY VIEW (wwas gap 9, v1190-wwas-policy): `list
+/// policies` (in either order, singular or plural) is the router's word of
+/// every suite, as `list products` is — one view of the rules every member
+/// keeps: each member that has `get policy` answers it, one section per
+/// member (`--output json`: one object, the member's name → its answer).
+/// Reading only; a change stays the member's own `set policy`.
+fn suite_policies_call(w: &str, n: &str) -> bool {
+    const OBJECTS: [&str; 2] = ["policies", "policy"];
+    (w == "list" && OBJECTS.contains(&n)) || (OBJECTS.contains(&w) && n == "list")
+}
+
+/// The members' answers as one view: text sections, or one JSON object
+/// (an answer that is no JSON stays its text).
+fn suite_policies_view(suite: &str, answers: &[(String, i32, String)], json: bool) -> String {
+    if json {
+        let mut o = serde_json::Map::new();
+        for (m, code, out) in answers {
+            let v = serde_json::from_str::<serde_json::Value>(out.trim()).unwrap_or_else(|_| serde_json::Value::String(out.trim().to_string()));
+            o.insert(m.clone(), if *code == 0 { v } else { serde_json::json!({ "error": v, "exit": code }) });
+        }
+        return serde_json::to_string_pretty(&serde_json::json!({ "suite": suite, "policies": o })).unwrap_or_default();
+    }
+    let mut t = String::new();
+    for (m, code, out) in answers {
+        t.push_str(&format!("── {m} (aoex {suite} {m} get policy){}\n", if *code == 0 { String::new() } else { format!(" — failed, exit {code}") }));
+        let body = out.trim_end();
+        t.push_str(if body.is_empty() { "(no policy set)" } else { body });
+        t.push_str("\n\n");
+    }
+    t
+}
+
 /// What `aoex <suite> <word> …` does.
 #[derive(Debug, PartialEq)]
 enum SuiteRoute {
@@ -2928,6 +2960,41 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
     let member_named = all.iter().any(|m| m.family == first && m.role != "own") || nested.iter().any(|n| n == first) || products.iter().any(|(m, _)| m == first);
     if let Some(call) = args.get(2).filter(|_| !member_named).and_then(|next| suite_products_route(name, first, next, &args[3..])) {
         return Ok(Some(call));
+    }
+    // THE POLICY VIEW: every member's `get policy`, one view
+    if args.get(2).is_some_and(|next| !member_named && suite_policies_call(first, next)) {
+        let here: Vec<fndn_prim::suites::Member> = all.iter().filter(|m| m.role != "own" && cmds(&m.family).is_some()).cloned().collect();
+        let owners: Vec<String> = here
+            .iter()
+            .filter(|m| cmds(&m.family).is_some_and(|c| c.iter().any(|c| c == "get policy")))
+            .map(|m| m.family.clone())
+            .collect();
+        if owners.is_empty() {
+            eprintln!("aoex {name} list policies: no member of the suite {name} installed here has `get policy`");
+            return Err(EXIT_USAGE);
+        }
+        let rest: Vec<&str> = args[3..].to_vec();
+        let json = rest.windows(2).any(|w| w[0] == "--output" && w[1] == "json") || rest.contains(&"--output=json");
+        let me = std::env::current_exe().unwrap_or_else(|_| "aoex".into());
+        let mut answers = Vec::new();
+        let mut worst = 0;
+        for m in &owners {
+            let out = std::process::Command::new(&me).arg(m).args(["get", "policy"]).args(&rest).stdin(std::process::Stdio::null()).output();
+            let (code, text) = match out {
+                Ok(o) => {
+                    let mut t = String::from_utf8_lossy(&o.stdout).into_owned();
+                    if !o.status.success() {
+                        t.push_str(&String::from_utf8_lossy(&o.stderr));
+                    }
+                    (o.status.code().unwrap_or(1), t)
+                }
+                Err(e) => (1, format!("{e}")),
+            };
+            worst = worst.max(code);
+            answers.push((m.clone(), code, text));
+        }
+        print!("{}", suite_policies_view(name, &answers, json));
+        return Err(if worst == 0 { 0 } else { 1 });
     }
     // `aoex <suite> <member> …`: the member's call, always (a member not
     // installed here is the on-demand install's, as `aoex <member> …` is)
@@ -3119,6 +3186,30 @@ fn print_suite(name: &str, entry: Option<&fndn_prim::suites::Suite>, all: &[fndn
 
 #[cfg(test)]
 mod suite_tests {
+    #[test]
+    fn list_policies_is_the_router_word_of_every_suite() {
+        use super::{suite_policies_call, suite_policies_view};
+        assert!(suite_policies_call("list", "policies"));
+        assert!(suite_policies_call("policies", "list"));
+        assert!(suite_policies_call("list", "policy"));
+        assert!(!suite_policies_call("get", "policy"));
+        assert!(!suite_policies_call("list", "products"));
+        let answers = vec![
+            ("wfen".to_string(), 0, "max_parallel: 8\n".to_string()),
+            ("wlen".to_string(), 0, String::new()),
+            ("wffd".to_string(), 2, "refused: no session\n".to_string()),
+        ];
+        let t = suite_policies_view("wwas", &answers, false);
+        assert!(t.contains("── wfen (aoex wwas wfen get policy)\nmax_parallel: 8\n"), "{t}");
+        assert!(t.contains("── wlen (aoex wwas wlen get policy)\n(no policy set)"), "{t}");
+        assert!(t.contains("── wffd (aoex wwas wffd get policy) — failed, exit 2\nrefused: no session"), "{t}");
+        let j: serde_json::Value = serde_json::from_str(&suite_policies_view("wwas", &[("wfen".into(), 0, "{\"max_parallel\":8}".into()), ("wlfd".into(), 1, "boom".into())], true)).unwrap();
+        assert_eq!(j["suite"], "wwas");
+        assert_eq!(j["policies"]["wfen"]["max_parallel"], 8);
+        assert_eq!(j["policies"]["wlfd"]["error"], "boom");
+        assert_eq!(j["policies"]["wlfd"]["exit"], 1);
+    }
+
     use super::*;
 
     const REG: &str = r#"

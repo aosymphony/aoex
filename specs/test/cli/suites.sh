@@ -154,4 +154,13 @@ aoex wwas --output json > "$tmp/wwas.json"
 test "$(tasks "$tmp/wwas.txt")" = "$(jq -r '.groups | map(.title) | join(",")' "$tmp/wwas.json")"
 test "$(jq -r '.groups | map(.title) | join(",")' "$tmp/wwas.json")" = "Workflows,Jobs and queues,Clusters,Federation,Schedules and triggers,Migration in,Configure"
 test "$(jq -r '.other | length' "$tmp/wwas.json")" = 0
+# THE POLICY VIEW (router word of every suite, as list products): every
+# installed member's `get policy`, one section each, or one JSON object
+aoex wwas list policies > "$tmp/pol.txt"
+grep -qx '── wfen (aoex wwas wfen get policy)' "$tmp/pol.txt"
+grep -qx 'wfen: get policy' "$tmp/pol.txt"
+grep -qx '── wlen (aoex wwas wlen get policy)' "$tmp/pol.txt"
+grep -qx 'wlen: get policy' "$tmp/pol.txt"
+aoex wwas policies list --output json | jq -e '.suite == "wwas" and .policies.wfen == "wfen: get policy --output json" and .policies.wlen == "wlen: get policy --output json"' > /dev/null
+aoex mobs list policies | grep -qx 'ntfr: get policy'
 echo "ok: suites mobs, vift and wwas"
