@@ -167,5 +167,5 @@ grep -qx 'wfen: get policy' "$tmp/pol.txt"
 grep -qx '── wlen (aoex wwas wlen get policy)' "$tmp/pol.txt"
 grep -qx 'wlen: get policy' "$tmp/pol.txt"
 aoex wwas policies list --output json | jq -e '.suite == "wwas" and .policies.wfen == "wfen: get policy --output json" and .policies.wlen == "wlen: get policy --output json"' > /dev/null
-aoex mobs list policies | grep -qx 'ntfr: get policy'
+out=$(aoex mobs list policies); grep -qx 'ntfr: get policy' <<<"$out"
 echo "ok: suites mobs, vift and wwas"
