@@ -136,7 +136,7 @@ you drive it.
 
 - After a command, once a day, at a terminal (stderr) and never in agent mode, the dispatcher says when a newer AO release than its own is available.
 - The newest release is the first line of a file, never read from the network: `aoex.notice.source` (`AO_AOEX_NOTICE_SOURCE`, or `$AO_HOME/config/aoex/notice.env`), default `$AO_HOME/config/aoex/newest-release`, written by the estate's release rollout or a mirror.
-- `aoex.notice` (`AO_AOEX_NOTICE`): `true` (default) or `false`.
+- `aoex.notice.enabled` (`AO_AOEX_NOTICE_ENABLED`): `true` (default) or `false`.
 - The day it was said is remembered per person in `~/.ao/notice-day` (`AO_NOTICE_STAMP`).
 
 ## Resolution order

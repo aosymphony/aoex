@@ -79,7 +79,7 @@ settings:
       - { value: "no", gives: "every step of aoex takes a slot and leaves a job record, as before the fast path" }
     applies: [next-command, "restart:ao-wfen.service"]
   - key: aoex.plugins.verify
-    group: plugins
+    group: security
     scope: estate
     store: env-file
     file: config/aoex/plugins.env
@@ -97,12 +97,12 @@ settings:
     examples:
       - { value: dispatch, gives: "a binary replaced outside an install is refused until `aoex plugin record --family <f>`" }
     applies: [next-command]
-  - key: aoex.notice
-    group: notice
+  - key: aoex.notice.enabled
+    group: messages
     scope: estate
     store: env-file
     file: config/aoex/notice.env
-    env: AO_AOEX_NOTICE
+    env: AO_AOEX_NOTICE_ENABLED
     label: notice
     type: enum
     values:
@@ -115,7 +115,7 @@ settings:
       remembered per person in ~/.ao/notice-day.
     applies: [next-command]
   - key: aoex.notice.source
-    group: notice
+    group: messages
     scope: estate
     store: env-file
     file: config/aoex/notice.env
@@ -156,7 +156,7 @@ settings:
     file: config/aoex/mcp.env
     env: AO_AOEX_MCP_FAMILIES
     label: families
-    type: string
+    type: text
     default: ""
     help: >-
       The families whose commands `aoex mcp serve` offers, blank-separated

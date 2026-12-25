@@ -7,7 +7,7 @@
 //!   `$AO_HOME/config/aoex/notice.env`), default
 //!   `$AO_HOME/config/aoex/newest-release` — one line `v1.1.77`; the
 //!   estate's release rollout or a mirror writes it.
-//! * The setting `aoex.notice` (`AO_AOEX_NOTICE`): `true` (default) or `false`.
+//! * The setting `aoex.notice.enabled` (`AO_AOEX_NOTICE_ENABLED`): `true` (default) or `false`.
 //! * The day is remembered per person in `~/.ao/notice-day` (or
 //!   `AO_NOTICE_STAMP`).
 
@@ -46,7 +46,7 @@ pub fn source(home: Option<&Path>) -> Option<PathBuf> {
 
 /// is the notice on (the default)
 pub fn enabled(home: Option<&Path>) -> bool {
-    !matches!(setting(home, "AO_AOEX_NOTICE").as_deref().map(str::trim), Some("false" | "off" | "no" | "0"))
+    !matches!(setting(home, "AO_AOEX_NOTICE_ENABLED").as_deref().map(str::trim), Some("false" | "off" | "no" | "0"))
 }
 
 /// today as days since the epoch
@@ -70,7 +70,7 @@ pub fn due(own: &str, src: &Path, stamp: &Path, day: u64) -> Option<String> {
     }
     let _ = std::fs::write(stamp, format!("{day}\n"));
     Some(format!(
-        "aoex: the release {newest} is available (this is {own}) — the estate is updated by its release rollout; `aoex.notice=false` silences this line"
+        "aoex: the release {newest} is available (this is {own}) — the estate is updated by its release rollout; `aoex.notice.enabled=false` silences this line"
     ))
 }
 
