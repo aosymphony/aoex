@@ -31,7 +31,7 @@ Exit codes: 0 done, 2 a call that is no command (or the HTTP listener without it
 
 ## Reads and changes
 
-- A tool is a READ or a CHANGE: the dry-run registry's record of the command (`class:` in ao `specs/catalogs/dry-run.yaml`), else the router's classifier (`command_spec::dry_run`, by the command's verb).
+- A tool is a READ or a CHANGE: the dry-run registry's record of the command (`class:` in ao `specs/catalogs/dry-run.yaml`), else the router's classifier (`command_spec::dry_run`, by the command's action).
 - Reads are offered by default.
 - Changes are offered only with the setting `aoex.mcp.changes = allow`, and never one whose dry run is `how: none`.
 - A change ALWAYS runs as a dry run first: the first call runs the command with `--dry-run true` under the dry-run latch (`AO_DRY_RUN=1`) and answers with what would change and a CONFIRM TOKEN.
@@ -40,12 +40,12 @@ Exit codes: 0 done, 2 a call that is no command (or the HTTP listener without it
 
 ## Who sees what
 
-- The caller is asked of ao-user exactly as the REST API asks it: `aoex-usrm authorize` for `read` on the command `aoex mcp serve`, with the caller's session.
+- The caller is asked of usrm exactly as the REST API asks it: `aoex-usrm authorize` for `read` on the command `aoex mcp serve`, with the caller's session.
 - Over stdio the session is the process's own (`AO_SESSION`; the dispatcher fills it from the session file).
 - Over HTTP it is the request's `Authorization: Bearer <session>`, always: no session or one that does not verify is 401, a refused one 403, ao-user not reachable 503; the server's own account, an OS account and the floor role never stand in.
 - A tool is listed and called only when the rights table (`rights.json`) gives the caller the permission the router will ask for its command on `ao:<family>:command:<words>` (the family's declared permission, else `read` for a read-only path and `run` otherwise).
 - An estate without accounts is open over stdio; an estate with accounts but no readable table shows nothing.
-- When a tool runs, the family's router asks ao-user again (the S4 check); over HTTP with the request's session, no session file, no service key and the access check enforcing.
+- When a tool runs, the family's router asks usrm again (the S4 check); over HTTP with the request's session, no session file, no service key and the access check enforcing.
 - A family's own rights per data set still decide what an answer holds (obsv's tenants: a refused tenant is the tool's error).
 
 ## The HTTP listener
@@ -54,7 +54,7 @@ Exit codes: 0 done, 2 a call that is no command (or the HTTP listener without it
 - The endpoint is `/mcp`; answers are JSON (stateless streamable HTTP).
 - `--listen` defaults to aoex's port in the port map (`$AO_DATA/ao/guip-ports.map`) plus 100.
 - A request's `Host` must be a loopback name, the listen address or an `--allowed-host`.
-- An admitted session is trusted for 30 s before ao-user is asked again.
+- An admitted session is trusted for 30 s before usrm is asked again.
 - An estate without accounts has no sessions: the listener does not start (exit 1).
 
 ## A family's MCP file
