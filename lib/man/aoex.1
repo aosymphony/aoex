@@ -3,9 +3,10 @@
 aoex \- the AO Platform dispatcher
 .SH SYNOPSIS
 .nf
-aoex [\-e|\-\-elapsed] [\-\-ask] <family> [args...]
+aoex [\-e|\-\-elapsed] [\-\-ask] [\-\-query <expression>] <family> [args...]
 aoex list plugins
 aoex plugin path <name>
+aoex completion bash|zsh|fish|powershell
 aoex gen\-specs\-cli \-\-package <family>
 aoex gen\-man \-\-package <family> [\-\-out <dir>]
 aoex keygen \-\-package <family> [args]
@@ -38,6 +39,15 @@ whole command line and runs it. Without \-\-ask a missing must
 is the command's own error (exit 2): a script never waits. With
 \-\-ask and no terminal on stdin and stderr the dispatcher names
 the missing musts and exits 2; nothing is run.
+.SH QUERY
+\-\-query <expression> (before the family) asks the family for
+JSON (AO_OUTPUT=json), reads its output (one JSON document, or JSON
+lines as a list) and prints what the expression selects, as JSON on
+one line \(em a JMESPath subset: a.b, [0], [\-1], [*], [], *,
+[?cond] with == != < <= > >= && || !, [a, b], {x: a}, | and the
+functions length, keys, values, sort, join, contains, starts_with,
+max, min, sum, to_string. An expression that does not parse is exit
+2 and nothing runs; a failed command's output is printed unchanged.
 .SH PLUGIN SEARCH ORDER
 .nf
 1. $AO_PLUGIN_DIR

@@ -168,6 +168,13 @@ A suite's commands are the union of its members' commands — its products, subs
 - A suite has no benchmark words: the benchmarks are the family bnch's (`aoex bnch run | list --family <product>`).
 - The grouping is computed by `fndn_prim::suites`, one reader for aoex, the GUI and the gate.
 
+## Platforms
+
+- The dispatcher resolves Windows paths and `.exe` names; the child's death with the dispatcher (PR_SET_PDEATHSIG) is Linux only; the fleet runs on RHEL 10.
+- The recorded run on Windows and macOS is the CI job `platforms` (`.github/workflows/ci.yml`, started by hand: workflow_dispatch): build and `cargo test -p aoex` on `macos-latest` and `windows-latest`, the bash scenarios on macOS, the log kept as the run's artifact `platform-run-<os>`.
+- The integration tests `lib/tests/dispatch.rs` and `lib/tests/signals.rs` are Unix only; a Windows run builds and runs the unit tests.
+- A Windows build needs the dependencies to build there: `cfgs-lib` sets Unix file modes without a `cfg(unix)` guard (`stores.rs`, `save_prefs`) — the first Windows run names every such place.
+
 ## Layout
 
 Layout follows [`../ao/LAYOUT-conventions.md`](../ao/LAYOUT-conventions.md).

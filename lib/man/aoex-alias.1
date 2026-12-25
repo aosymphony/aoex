@@ -1,0 +1,18 @@
+.TH AOEX-ALIAS 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-alias \- alias (aoex general command)
+.SH SYNOPSIS
+.nf
+aoex alias list
+aoex alias set <name> \-\-command "<family> <command> ..." [\-\-dry\-run true]
+aoex alias delete <name> [\-\-dry\-run true]
+.fi
+.SH DESCRIPTION
+The account's aliases, kept in its preferences (cfgs, key
+aoex.aliases): `aoex <name> [more words]` runs `aoex <command>
+[more words]`. An alias never shadows: set refuses aoex's own
+commands, a resolvable or well\-known family and the
+registry's families; at dispatch a resolvable family wins; an
+alias expands once.
+.SH SEE ALSO
+aoex(1).

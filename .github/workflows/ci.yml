@@ -38,3 +38,44 @@ jobs:
       # pre-existing lints; tighten once the backlog is cleared.
       - name: Clippy
         run: cargo clippy --workspace --all-targets
+
+  # THE RECORDED RUN ON WINDOWS AND macOS (gap A22): manual only — the
+  # dispatch and signal tests and the CLI scenarios that need no Linux, on
+  # GitHub's hosted runners; the log is kept as the run's artifact.
+  platforms:
+    name: platforms (${{ matrix.os }})
+    if: github.repository_owner == 'bs2910' && github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Authorize sibling git deps
+        shell: bash
+        run: |
+          git config --global \
+            url."https://x-access-token:${{ secrets.CI_GIT_TOKEN }}@github.com/bs2910/".insteadOf \
+            "https://github.com/bs2910/"
+      - name: Install toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - name: Build and test the dispatcher
+        shell: bash
+        run: |
+          set -o pipefail
+          { uname -a; cargo --version; cargo build -p aoex && cargo test -p aoex; } 2>&1 | tee platform-run.log
+      - name: CLI scenarios (bash)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -o pipefail
+          for s in plugins completion didyoumean query; do
+            echo "== $s"; AO_AOEX_BIN="$PWD/target/debug/aoex" bash specs/test/cli/$s.sh
+          done 2>&1 | tee -a platform-run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-run-${{ matrix.os }}
+          path: platform-run.log

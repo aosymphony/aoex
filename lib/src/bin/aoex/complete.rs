@@ -258,7 +258,9 @@ mod tests {
 
     #[test]
     fn own_commands_complete_their_words() {
-        assert_eq!(c(&["completion", ""]), SHELLS);
+        let mut shells: Vec<&str> = SHELLS.to_vec();
+        shells.sort();
+        assert_eq!(c(&["completion", ""]), shells, "the candidates are sorted");
         assert_eq!(c(&["list", ""]), ["plugins"]);
         assert_eq!(c(&["plugin", "path", "d"]), ["demo"]);
         assert_eq!(c(&["install", "--family", "p"]), ["prot"]);

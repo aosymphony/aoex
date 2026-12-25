@@ -1,0 +1,18 @@
+.TH AOEX-COMPLETION 1 "" "aoex 1.0.0" "AO Platform"
+.SH NAME
+aoex\-completion \- completion (aoex general command)
+.SH SYNOPSIS
+.nf
+aoex completion bash|zsh|fish|powershell
+.fi
+.SH DESCRIPTION
+Write the shell's tab completion script to stdout: bash
+(`source <(aoex completion bash)`), zsh, fish, PowerShell. The
+script asks the dispatcher for the candidates: aoex's own
+commands, every family it resolves, and a family's commands,
+flags and a flag's choices from the family's own command line
+(its gen\-specs\-cli), cached per binary version under
+$AO_HOME/cache/completion. Completion never runs a family
+command.
+.SH SEE ALSO
+aoex(1).
