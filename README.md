@@ -96,7 +96,7 @@ A suite's commands are the union of its members' commands — its products, subs
 - The two syntax orders (`aoex vift vm start …`) and the other number of the object go to the product whose spec has the command.
 - A suite in the suite is followed down to its products.
 - Commands of a member that no group takes are shown under "Other": nothing is lost; the gate check-suites keeps that list empty.
-- `aoex <suite> list products` (or `products list`) is the router's word of every suite: the suite's member products — with their short text, edition, class, installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex fgui list products --suite <suite>`).
+- `aoex <suite> list products` (or `products list`) is the router's word of every suite: the suite's member products — with their short text, edition, class, installed or not and the version, their daemons, their dashboard health and their GUI port; `--json` for a program. The GUI daemon answers it (`aoex guip list products --suite <suite>`).
 - `aoex <suite> list policies` (or `policies list`) is the router's word of every suite too: one view of the rules every member keeps — each installed member that has `get policy` answers it, one section per member; `--output json` gives one object (the member → its answer); reading only, a change stays the member's own `set policy`.
 - A suite has no benchmark words: the benchmarks are the family bnch's (`aoex bnch run | list --family <product>`).
 - The grouping is computed by `fndn_prim::suites`, one reader for aoex, the GUI and the gate.
