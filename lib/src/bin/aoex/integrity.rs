@@ -113,7 +113,7 @@ pub fn check_dispatch(home: &Path, family: &str, bin: &Path) -> Result<(), Strin
         Ok(())
     } else {
         Err(format!(
-            "aoex-{family} ({}) is not the binary recorded in {} (sha256 {actual}, recorded {rec}) — refused; `aoex plugin verify` names every changed binary, `aoex plugin record --family {family}` records a binary you installed",
+            "the plugin {family} ({}) is not the binary recorded in {} (sha256 {actual}, recorded {rec}) — refused; `aoex plugin verify` names every changed binary, `aoex plugin record --family {family}` records a binary you installed",
             bin.display(),
             manifest_path(home).display()
         ))
