@@ -71,6 +71,74 @@ you drive it.
   product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
   `aoex-disc-dispatch`).
 
+## Query
+
+- `aoex --query <expression> <family> <command> …` asks the family for JSON (`AO_OUTPUT=json`), reads what it prints — one JSON document, or JSON lines as their list — and prints what the expression selects, as JSON on one line: every family at once, through the dispatcher.
+- The expression is a JMESPath subset (the language of `az --query` and `aws --query`): `a.b.c`, `"quoted"`, `@`, `[0]`, `[-1]`, `[*]`, `[]` (flatten), `*` (object values), `[?cond]` (filter), `[a, b]`, `{x: a, y: b}`, `|` (ends a projection).
+- Conditions: `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `( )`; literals `'text'`, `` `json` ``, numbers.
+- Functions: `length`, `keys`, `values`, `sort`, `join`, `contains`, `starts_with`, `max`, `min`, `sum`, `to_string`.
+- An expression that does not parse is exit 2 before anything runs; a failed command's output is printed unchanged with its exit code; output that is no JSON is exit 1.
+- Example: `aoex --query "jobs[?state=='running'].id" prot list jobs`.
+
+## Shell completion
+
+- `aoex completion bash|zsh|fish|powershell` writes the shell's tab completion script to stdout.
+- bash: `source <(aoex completion bash)`, or the output saved as `/etc/bash_completion.d/aoex`.
+- zsh: `source <(aoex completion zsh)`, or saved as `_aoex` in `$fpath`.
+- fish: `aoex completion fish > ~/.config/fish/completions/aoex.fish`.
+- PowerShell: `aoex completion powershell | Out-String | Invoke-Expression`, or the output in `$PROFILE`.
+- The script hands the typed words to the hidden `aoex __complete <words…>`, which prints one candidate per line.
+- The first word: aoex's own commands and every family the dispatcher resolves (and the shipped well-known names).
+- aoex's own commands complete their words: `list plugins`, `plugin list|path <family>`, `completion <shell>`, the estate verbs' flags, a `--family` value, a `--category` value.
+- A family completes from its own command line, read from the binary's hidden `gen-specs-cli` (the seam `--ask` reads): its command words, then its flags, after a flag its enumeration.
+- The family's command line is cached per binary version (size and modification time) in `$AO_HOME/cache/completion/<family>-<size>-<mtime>.yaml`; a new binary replaces the old cache file.
+- Completion never runs a family command; a family that does not describe itself completes nothing and the shell falls back to file names.
+
+## Did you mean
+
+- A family that is neither resolvable nor installable on demand is still exit 127 with the searched places, and the line under it names the nearest families and aoex commands: `did you mean `aoex prot`?`.
+- A family command that fails as a usage error (exit 2) on a command word its command tree does not know gets a line naming the nearest words of that level: `did you mean `aoex demo list accounts`?`; the family's own error stays above it.
+- The command tree is the family's own (its `gen-specs-cli`, the cache of the completion).
+- Near: the optimal-string-alignment distance (a swap of two neighbours counts one) at most 1 for a word of up to three letters, at most 2 for a longer one, or the word a prefix of at least three letters; at most three names, nearest first.
+- JSON errors (agent mode, `AO_ERRORS=json`) get no prose line.
+
+## Plugin integrity
+
+- `aoex plugin record [--family <family>]… [--dry-run true]` writes the SHA-256 digest of every resolvable family binary — or of the ones named, merged with the others already recorded — to `$AO_HOME/config/aoex/plugins.sha256`, one `<hex>  aoex-<family>` line each (the `sha256sum` format).
+- `aoex plugin verify [--family <family>]… [--strict true]` prints one line per plugin: name, `ok` · `changed` · `unrecorded` · `missing`, path; exit 1 when one is changed, or unrecorded with `--strict true`.
+- The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
+- Whether the check runs at every dispatch or at install only is open for a ruling; the default changes nothing at dispatch.
+
+## Catalogue search
+
+- `aoex families search <word>… [--class suite|product|substrate|utility] [--output json]` lists the installable families of the fleet registry (`REPOS.toml`, retired, embedded and fleet tooling left out) whose name, short name, description, suite, class, edition or kind holds every word, case ignored.
+- One line per family: name, class, edition, suite, `installed` or `-`, description; `--output json` (or agent mode) gives the same as a JSON list.
+- `aoex install --family <family>` installs a hit; the other `aoex families` words stay the install module's (sdlc).
+
+## User aliases
+
+- `aoex alias set <name> --command "<family> <command> …"` keeps a command line under a short name for the account; `aoex <name> [more words]` runs `aoex <command> [more words]`.
+- The aliases are the account's preferences (cfgs: `$AO_DATA/ao/fgui-prefs/<account>.json`, key `aoex.aliases`, mode 0600); the account is the session's, or the operating-system user on an estate without accounts.
+- An alias never shadows: `set` refuses aoex's own commands, a family the dispatcher resolves or knows by name, and every family of the registry; at dispatch a resolvable family wins over an alias of the same name.
+- An alias expands once: an alias in an alias is not followed.
+- `aoex alias list`, `aoex alias delete <name>`; every change takes `--dry-run true`.
+
+## Named contexts
+
+- A context names an estate (`AO_HOME`), its data (`AO_DATA`), a session file (`AO_SESSION_FILE`) and a fleet root (`AO_FLEET_ROOT`) together — kubectl's contexts, the AWS profiles.
+- Each is a file `<name>.env` (mode 0600) in `AO_CONTEXTS_DIR`, else `~/.ao/contexts` — per person, beside the command-line session file `~/.ao/session`.
+- The current context is named in the file `current` there, or by `AO_CONTEXT=<name>` for one call (`AO_CONTEXT=none`: none).
+- At every call the dispatcher sets the current context's keys the environment does not carry — a value in the environment wins — before it reads the estate's `config/ao.env`; a plugin sees that estate, its data and its session.
+- `aoex context list` (current marked `*`), `aoex context show [<name>]` (a key the environment overrides is said), `aoex context use <name>|none`, `aoex context add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>]`, `aoex context delete <name>`.
+- Every change takes `--dry-run true`; a context name is letters, digits, `.`, `_`, `-`.
+
+## Notice of a newer release
+
+- After a command, once a day, at a terminal (stderr) and never in agent mode, the dispatcher says when a newer AO release than its own is available.
+- The newest release is the first line of a file, never read from the network: `aoex.notice.source` (`AO_AOEX_NOTICE_SOURCE`, or `$AO_HOME/config/aoex/notice.env`), default `$AO_HOME/config/aoex/newest-release`, written by the estate's release rollout or a mirror.
+- `aoex.notice.enabled` (`AO_AOEX_NOTICE_ENABLED`): `true` (default) or `false`.
+- The day it was said is remembered per person in `~/.ao/notice-day` (`AO_NOTICE_STAMP`).
+
 ## Resolution order
 
 `aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:
@@ -100,6 +168,13 @@ A suite's commands are the union of its members' commands — its products, subs
 - `aoex <suite> list policies` (or `policies list`) is the router's word of every suite too: one view of the rules every member keeps — each installed member that has `get policy` answers it, one section per member; `--output json` gives one object (the member → its answer); reading only, a change stays the member's own `set policy`.
 - A suite has no benchmark words: the benchmarks are the family bnch's (`aoex bnch run | list --family <product>`).
 - The grouping is computed by `fndn_prim::suites`, one reader for aoex, the GUI and the gate.
+
+## Platforms
+
+- The dispatcher resolves Windows paths and `.exe` names; the child's death with the dispatcher (PR_SET_PDEATHSIG) is Linux only; the fleet runs on RHEL 10.
+- The recorded run on Windows and macOS is the CI job `platforms` (`.github/workflows/ci.yml`, started by hand: workflow_dispatch): build and `cargo test -p aoex` on `macos-latest` and `windows-latest`, the bash scenarios on macOS, the log kept as the run's artifact `platform-run-<os>`.
+- The integration tests `lib/tests/dispatch.rs` and `lib/tests/signals.rs` are Unix only; a Windows run builds and runs the unit tests.
+- A Windows build needs the dependencies to build there: `cfgs-lib` sets Unix file modes without a `cfg(unix)` guard (`stores.rs`, `save_prefs`) — the first Windows run names every such place.
 
 ## Layout
 

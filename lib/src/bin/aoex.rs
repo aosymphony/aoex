@@ -11,10 +11,31 @@ use aoex::{list_plugins, resolve, Env, Source, WELL_KNOWN_PLUGINS};
 mod child;
 #[path = "aoex/ask.rs"]
 mod ask;
+#[path = "aoex/complete.rs"]
+mod complete;
+#[path = "aoex/suggest.rs"]
+mod suggest;
+#[path = "aoex/integrity.rs"]
+mod integrity;
+#[path = "aoex/context.rs"]
+mod context;
+#[path = "aoex/alias.rs"]
+mod alias;
+#[path = "aoex/notice.rs"]
+mod notice;
+#[path = "aoex/catalogue.rs"]
+mod catalogue;
+#[path = "aoex/query.rs"]
+mod query;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
 static ASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `--query <expression>` (a leading global flag): the family's JSON output
+/// filtered by the expression (`query.rs`)
+static QUERY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// an alias expanded in this call: no alias in an alias (`alias.rs`)
+static ALIASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 const EXIT_PLUGIN_NOT_FOUND: u8 = 127;
 const EXIT_USAGE: u8 = 2;
@@ -30,6 +51,7 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().collect();
     let elapsed_start = Instant::now();
     drop_layered();
+    apply_context();
     load_estate_config();
     load_session();
 
@@ -45,7 +67,418 @@ fn main() -> ExitCode {
     ASK.store(ask, std::sync::atomic::Ordering::Relaxed);
 
     let result = run(&rest, elapsed, elapsed_start);
+    if rest.first() != Some(&"__complete") {
+        say_notice();
+    }
     ExitCode::from(result)
+}
+
+/// the estate's data directory and this call's account, where both are known
+fn prefs_owner() -> Option<(std::path::PathBuf, String)> {
+    let env = |k: &str| std::env::var(k).ok();
+    let home = fndn_prim::place::home_given(&env)?;
+    let data = std::path::PathBuf::from(env("AO_DATA").filter(|d| !d.trim().is_empty())?);
+    let user = account(&home, &data)?;
+    Some((data, user))
+}
+
+/// the aliases of this call's account (none without an estate)
+fn account_aliases() -> Vec<(String, String)> {
+    prefs_owner().map(|(data, user)| alias::of(&cfgs_lib::stores::load_prefs(&data, &user))).unwrap_or_default()
+}
+
+/// `aoex alias list | set <name> --command "<line>" | delete <name>` (a change
+/// with `--dry-run true`)
+fn alias_command(args: &[&str]) -> u8 {
+    let usage = "aoex alias: usage: aoex alias list | set <name> --command \"<family> <command> …\" | delete <name> — a change with --dry-run true";
+    let Some((data, user)) = prefs_owner() else {
+        eprintln!("aoex alias: the aliases are the account's preferences — AO_HOME and AO_DATA must name the estate");
+        return EXIT_USAGE;
+    };
+    let mut words: Vec<&str> = Vec::new();
+    let mut command: Option<String> = None;
+    let mut dry = false;
+    let mut i = 0;
+    while i < args.len() {
+        let (f, glued) = match args[i].split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (args[i], None),
+        };
+        if !f.starts_with("--") {
+            words.push(args[i]);
+            i += 1;
+            continue;
+        }
+        let v = match glued {
+            Some(v) => Some(v),
+            None => {
+                i += 1;
+                args.get(i).copied()
+            }
+        };
+        match (f, v) {
+            ("--command", Some(v)) => command = Some(v.to_string()),
+            ("--dry-run", Some(v @ ("true" | "false"))) => dry = v == "true",
+            _ => {
+                eprintln!("{usage}");
+                return EXIT_USAGE;
+            }
+        }
+        i += 1;
+    }
+    let prefs = cfgs_lib::stores::load_prefs(&data, &user);
+    let have = alias::of(&prefs);
+    match words.as_slice() {
+        [] | ["list"] => {
+            for (n, c) in have {
+                println!("{n}\t{c}");
+            }
+            0
+        }
+        ["set", name] => {
+            let Some(c) = command else {
+                eprintln!("aoex alias set: --command \"<family> <command> …\" is required");
+                return EXIT_USAGE;
+            };
+            if !alias::valid_name(name) {
+                eprintln!("aoex alias set: `{name}` is no alias name (lower-case letters, digits, - and _)");
+                return EXIT_USAGE;
+            }
+            if let Some(why) = alias_shadows(name) {
+                eprintln!("aoex alias set: {name} would shadow {why} — an alias never does; choose another name");
+                return EXIT_USAGE;
+            }
+            match alias::split(&c) {
+                Ok(w) if !w.is_empty() => {}
+                Ok(_) => {
+                    eprintln!("aoex alias set: --command is empty");
+                    return EXIT_USAGE;
+                }
+                Err(m) => {
+                    eprintln!("aoex alias set: --command: {m}");
+                    return EXIT_USAGE;
+                }
+            }
+            if dry {
+                println!("DRY RUN — aoex alias set: {name} would be `aoex {c}` for the account {user}");
+                return 0;
+            }
+            match cfgs_lib::stores::set_pref(&data, &user, alias::KEY, Some(alias::with(&prefs, name, Some(&c)))) {
+                Ok(()) => {
+                    println!("alias {name} = aoex {c} (account {user})");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex alias set: {e}");
+                    1
+                }
+            }
+        }
+        ["delete", name] => {
+            if !have.iter().any(|(n, _)| n == name) {
+                eprintln!("aoex alias delete: the account {user} has no alias {name}");
+                return EXIT_USAGE;
+            }
+            if dry {
+                println!("DRY RUN — aoex alias delete: {name} would be removed for the account {user}");
+                return 0;
+            }
+            match cfgs_lib::stores::set_pref(&data, &user, alias::KEY, Some(alias::with(&prefs, name, None))) {
+                Ok(()) => {
+                    println!("alias {name} deleted (account {user})");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex alias delete: {e}");
+                    1
+                }
+            }
+        }
+        _ => {
+            eprintln!("{usage}");
+            EXIT_USAGE
+        }
+    }
+}
+
+/// what an alias of this name would shadow: aoex's own command, a family
+/// the dispatcher resolves or knows, a family of the registry
+fn alias_shadows(name: &str) -> Option<String> {
+    let env = Env::from_process();
+    if complete::OWN_WORDS.contains(&name) || ESTATE_VERBS.contains(&name) || INSTALL_WORDS.contains(&name) || ["alias", "aliases", "context", "contexts", "plugins", "prvd", AO_TRANSLATE].contains(&name) {
+        return Some(format!("aoex's own command {name}"));
+    }
+    if resolve(&env, name).is_some() || WELL_KNOWN_PLUGINS.iter().any(|p| p.short == name) {
+        return Some(format!("the family {name}"));
+    }
+    for (base, fleet) in registry_bases() {
+        let repos = family_dir(&base, fleet, "ao").join(REGISTRY_FILE);
+        if repos.is_file() && (known_families(&repos).iter().any(|f| f == name) || name == "ao") {
+            return Some(format!("the registry's family {name}"));
+        }
+    }
+    None
+}
+
+/// `aoex families search <word>… [--class <class>] [--output text|json]`
+fn families_search(args: &[&str]) -> u8 {
+    let mut words: Vec<&str> = Vec::new();
+    let mut class: Option<String> = None;
+    let mut json = json_output();
+    let mut i = 0;
+    while i < args.len() {
+        let (f, glued) = match args[i].split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (args[i], None),
+        };
+        if !f.starts_with("--") {
+            words.push(args[i]);
+            i += 1;
+            continue;
+        }
+        let v = glued.or_else(|| {
+            i += 1;
+            args.get(i).copied()
+        });
+        match (f, v) {
+            ("--class", Some(v)) => class = Some(v.to_string()),
+            ("--output", Some("json")) => json = true,
+            ("--output", Some("text")) => json = false,
+            _ => {
+                eprintln!("aoex families search: usage: aoex families search <word>… [--class suite|product|substrate|utility] [--output text|json]");
+                return EXIT_USAGE;
+            }
+        }
+        i += 1;
+    }
+    let reg = registry_bases().into_iter().map(|(b, fleet)| family_dir(&b, fleet, "ao").join(REGISTRY_FILE)).find(|p| p.is_file());
+    let Some(reg) = reg.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| fndn_prim::fleet::Registry::parse(&t).ok()) else {
+        eprintln!("aoex families search: the fleet registry (ao's REPOS.toml) is not found — install the platform family first");
+        return 1;
+    };
+    let env = Env::from_process();
+    let hits = catalogue::search(&reg, &words, class.as_deref(), &|f| resolve(&env, f).is_some());
+    if json {
+        println!("{}", serde_json::to_string(&hits).unwrap_or_else(|_| "[]".into()));
+    } else {
+        for h in &hits {
+            println!("{}\t{}\t{}\t{}\t{}\t{}", h.family, h.class, h.edition, if h.suite.is_empty() { "-" } else { &h.suite }, if h.installed { "installed" } else { "-" }, h.what);
+        }
+        if hits.is_empty() {
+            eprintln!("aoex families search: no installable family holds {}", words.join(" "));
+        }
+    }
+    0
+}
+
+/// stdout is JSON (agent mode or AO_OUTPUT=json)
+fn json_output() -> bool {
+    let mode = base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real());
+    matches!(mode.output, base_cli_common::agent_mode::OutputFormat::Json)
+}
+
+/// THE NOTICE OF A NEWER RELEASE (gaps A7, A20, `notice.rs`): after the
+/// command, once a day, only at a terminal and never in agent mode
+fn say_notice() {
+    use std::io::IsTerminal;
+    if !std::io::stderr().is_terminal() || base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real()).is_agent() {
+        return;
+    }
+    let env = |k: &str| std::env::var(k).ok();
+    let home = fndn_prim::place::home_given(&env);
+    if !notice::enabled(home.as_deref()) {
+        return;
+    }
+    let Some(src) = notice::source(home.as_deref()) else { return };
+    let stamp = env("AO_NOTICE_STAMP")
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| env("HOME").filter(|h| !h.is_empty()).map(|h| std::path::PathBuf::from(h).join(".ao").join("notice-day")));
+    let Some(stamp) = stamp else { return };
+    if let Some(l) = notice::due(env!("AO_RELEASE"), &src, &stamp, notice::today()) {
+        eprintln!("{l}");
+    }
+}
+
+/// THE CURRENT NAMED CONTEXT (gap A16, `context.rs`): its AO_HOME, AO_DATA,
+/// AO_SESSION_FILE and AO_FLEET_ROOT where the environment carries none —
+/// before the estate's config is read, so that estate's ao.env applies.
+fn apply_context() {
+    match context::to_apply(&|k| std::env::var(k).ok()) {
+        Ok(keys) => {
+            for (k, v) in keys {
+                std::env::set_var(k, v);
+            }
+        }
+        Err(m) => eprintln!("aoex: {m}"),
+    }
+}
+
+/// `aoex context list | show [<name>] | use <name>|none | add <name> --home …
+/// | delete <name>`, every change with `--dry-run true`
+fn context_command(args: &[&str]) -> u8 {
+    let env = |k: &str| std::env::var(k).ok();
+    let Some(dir) = context::dir(&env) else {
+        eprintln!("aoex context: neither AO_CONTEXTS_DIR nor HOME is set");
+        return EXIT_USAGE;
+    };
+    // the words, then the flags (`--name value` or `--name=value`)
+    let words: Vec<&str> = args.iter().copied().take_while(|a| !a.starts_with("--")).collect();
+    let mut flags: Vec<(String, String)> = Vec::new();
+    let mut rest = args[words.len()..].iter();
+    while let Some(a) = rest.next() {
+        let Some(f) = a.strip_prefix("--") else {
+            eprintln!("aoex context: `{a}` after the flags — the name comes before them");
+            return EXIT_USAGE;
+        };
+        let (f, v) = match f.split_once('=') {
+            Some((f, v)) => (f.to_string(), v.to_string()),
+            None => match rest.next() {
+                Some(v) => (f.to_string(), v.to_string()),
+                None => {
+                    eprintln!("aoex context: --{f} needs a value");
+                    return EXIT_USAGE;
+                }
+            },
+        };
+        flags.push((f, v));
+    }
+    let flag = |n: &str| flags.iter().rev().find(|(f, _)| f == n).map(|(_, v)| v.clone());
+    let dry = match flag("dry-run").as_deref() {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(v) => {
+            eprintln!("aoex context: --dry-run takes true or false, not {v}");
+            return EXIT_USAGE;
+        }
+    };
+    let allowed: &[&str] = match words.first().copied() {
+        Some("add") => &["home", "data", "session-file", "fleet-root", "dry-run"],
+        Some("use" | "delete") => &["dry-run"],
+        _ => &[],
+    };
+    if let Some((f, _)) = flags.iter().find(|(f, _)| !allowed.contains(&f.as_str())) {
+        eprintln!("aoex context: --{f} is no parameter of `aoex context {}`", words.join(" "));
+        return EXIT_USAGE;
+    }
+    let cur = context::current(&dir, &env);
+    match words.as_slice() {
+        [] | ["list"] => {
+            for n in context::names(&dir) {
+                let keys = context::read(&dir, &n).unwrap_or_default();
+                let get = |k: &str| keys.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()).unwrap_or_default();
+                println!("{}\t{n}\t{}\t{}", if cur.as_deref() == Some(n.as_str()) { "*" } else { "" }, get("AO_HOME"), get("AO_DATA"));
+            }
+            0
+        }
+        ["show"] | ["show", _] => {
+            let Some(name) = words.get(1).map(|s| s.to_string()).or(cur.clone()) else {
+                println!("no current context (the environment and the estate's ao.env decide)");
+                return 0;
+            };
+            match context::read(&dir, &name) {
+                Some(keys) => {
+                    println!("context {name}{}", if cur.as_deref() == Some(name.as_str()) { " (current)" } else { "" });
+                    for (k, v) in keys {
+                        let over = std::env::var(&k).ok().filter(|e| !e.is_empty() && *e != v);
+                        println!("  {k}={v}{}", over.map(|e| format!("   (the environment says {e} and wins)")).unwrap_or_default());
+                    }
+                    0
+                }
+                None => {
+                    eprintln!("aoex context show: no context {name} in {}", dir.display());
+                    EXIT_USAGE
+                }
+            }
+        }
+        ["use", name] => {
+            if *name != "none" && context::read(&dir, name).is_none() {
+                eprintln!("aoex context use: no context {name} in {} — `aoex context add {name} --home <dir>`", dir.display());
+                if let Some(l) = suggest::line("aoex context use ", &suggest::near(name, &context::names(&dir))) {
+                    eprintln!("aoex: {l}");
+                }
+                return EXIT_USAGE;
+            }
+            if dry {
+                println!("DRY RUN — aoex context use: the current context would be {name}");
+                return 0;
+            }
+            let r = if *name == "none" {
+                std::fs::remove_file(dir.join("current")).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+            } else {
+                context::write_private(&dir.join("current"), &format!("{name}\n"))
+            };
+            match r {
+                Ok(()) => {
+                    println!("current context: {name}");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex context use: {}: {e}", dir.display());
+                    1
+                }
+            }
+        }
+        ["add", name] => {
+            if !context::valid_name(name) {
+                eprintln!("aoex context add: `{name}` is no context name (letters, digits, . _ -; not none)");
+                return EXIT_USAGE;
+            }
+            let Some(home) = flag("home") else {
+                eprintln!("aoex context add: --home <dir> is required (the estate's AO_HOME)");
+                return EXIT_USAGE;
+            };
+            let mut keys = vec![("AO_HOME".to_string(), home)];
+            for (f, k) in [("data", "AO_DATA"), ("session-file", "AO_SESSION_FILE"), ("fleet-root", "AO_FLEET_ROOT")] {
+                if let Some(v) = flag(f) {
+                    keys.push((k.to_string(), v));
+                }
+            }
+            let file = dir.join(format!("{name}.env"));
+            let verb = if file.exists() { "replaced" } else { "added" };
+            if dry {
+                println!("DRY RUN — aoex context add: {} would be {verb}:\n{}", file.display(), context::render(&keys));
+                return 0;
+            }
+            match context::write_private(&file, &context::render(&keys)) {
+                Ok(()) => {
+                    println!("context {name} {verb} ({}) — `aoex context use {name}`", file.display());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex context add: {}: {e}", file.display());
+                    1
+                }
+            }
+        }
+        ["delete", name] => {
+            let file = dir.join(format!("{name}.env"));
+            if !context::valid_name(name) || !file.is_file() {
+                eprintln!("aoex context delete: no context {name} in {}", dir.display());
+                return EXIT_USAGE;
+            }
+            let was_current = std::fs::read_to_string(dir.join("current")).is_ok_and(|c| c.trim() == *name);
+            if dry {
+                println!("DRY RUN — aoex context delete: {} would be removed{}", file.display(), if was_current { ", and no context would be current" } else { "" });
+                return 0;
+            }
+            let r = std::fs::remove_file(&file).and_then(|_| if was_current { std::fs::remove_file(dir.join("current")) } else { Ok(()) });
+            match r {
+                Ok(()) => {
+                    println!("context {name} deleted{}", if was_current { " (no context is current now)" } else { "" });
+                    0
+                }
+                Err(e) => {
+                    eprintln!("aoex context delete: {e}");
+                    1
+                }
+            }
+        }
+        _ => {
+            eprintln!("aoex context: usage: aoex context list | show [<name>] | use <name>|none | add <name> --home <dir> [--data <dir>] [--session-file <file>] [--fleet-root <dir>] | delete <name> — a change with --dry-run true");
+            EXIT_USAGE
+        }
+    }
 }
 
 /// THE ESTATE'S ROOTS FROM ITS CONFIG (user-ruled 2026-09-27: "AO_DATA has
@@ -206,6 +639,13 @@ fn extract_leading<'a>(args: &[&'a str]) -> (bool, bool, Vec<&'a str>) {
         match args[i] {
             "--elapsed" | "-e" => elapsed = true,
             "--ask" => ask = true,
+            "--query" if i + 1 < args.len() => {
+                let _ = QUERY.set(args[i + 1].to_string());
+                i += 1;
+            }
+            q if q.starts_with("--query=") => {
+                let _ = QUERY.set(q["--query=".len()..].to_string());
+            }
             _ => break,
         }
         i += 1;
@@ -220,6 +660,7 @@ mod leading_tests {
         assert_eq!(super::extract_leading(&["--ask", "-e", "user", "add"]), (true, true, vec!["user", "add"]));
         assert_eq!(super::extract_leading(&["user", "--ask"]), (false, false, vec!["user", "--ask"]));
         assert_eq!(super::extract_leading(&["--elapsed", "user"]), (true, false, vec!["user"]));
+        assert_eq!(super::extract_leading(&["--query", "a.b", "-e", "user"]), (true, false, vec!["user"]), "--query takes its value");
     }
 }
 
@@ -238,6 +679,23 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
         print_help();
         return 0;
+    }
+
+    // SHELL COMPLETION (gap A11): `aoex completion <shell>` writes the
+    // script; the hidden `aoex __complete <words…>` answers it (complete.rs)
+    // USER ALIASES (gap A14): `aoex alias …` (alias.rs)
+    if args[0] == "alias" || args[0] == "aliases" {
+        return alias_command(&args[1..]);
+    }
+    // NAMED CONTEXTS (gap A16): `aoex context …` (context.rs)
+    if args[0] == "context" || args[0] == "contexts" {
+        return context_command(&args[1..]);
+    }
+    if args[0] == "completion" {
+        return completion_command(&args[1..]);
+    }
+    if args[0] == "__complete" {
+        return complete_words(&args[1..]);
     }
 
     // `aoex --version` / `-V`.
@@ -300,6 +758,11 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // can be installed, by class and purpose; what is installed) and `aoex
     // licence …` (the edition's licence) are the install module's commands —
     // the sdlc family's (`aoex-sdlc families|licence …`).
+    // THE CATALOGUE SEARCH (gap A5): `aoex families search …` is aoex's own
+    // reading of the registry; the other `families` words are the module's
+    if args[0] == "families" && args.get(1) == Some(&"search") {
+        return families_search(&args[2..]);
+    }
     if INSTALL_WORDS.contains(&args[0]) {
         return install_module_word(args[0], &args[1..], elapsed, started);
     }
@@ -353,6 +816,22 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     let plugin_args = &args[1..];
 
     let env = Env::from_process();
+    // A USER ALIAS (gap A14): only a name no family resolves to; expanded once
+    if resolve(&env, plugin_name).is_none() && !ALIASED.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(command) = account_aliases().into_iter().find(|(n, _)| n == plugin_name).map(|(_, c)| c) {
+            return match alias::expand(&command, plugin_args) {
+                Ok(words) => {
+                    ALIASED.store(true, std::sync::atomic::Ordering::Relaxed);
+                    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+                    run(&w, elapsed, started)
+                }
+                Err(m) => {
+                    eprintln!("aoex: the alias {plugin_name} (`{command}`): {m} — `aoex alias set {plugin_name} --command …`");
+                    EXIT_USAGE
+                }
+            };
+        }
+    }
     // ON-DEMAND INSTALL (user-ruled 2026-10-31: "if, for example, prot is
     // selected and a command is run, then an installation can take place"):
     // a family not installed is handed to the install module, which installs
@@ -376,10 +855,25 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
                     envvar = aoex::AO_PLUGIN_DIR_ENV,
                     install = env.effective_install_dir().display(),
                 );
+                // DID YOU MEAN (gap A21): the nearest families and own commands
+                if let Some(l) = suggest::line("aoex ", &suggest::near(plugin_name, &suggestion_names(&env))) {
+                    eprintln!("aoex: {l}");
+                }
                 return EXIT_PLUGIN_NOT_FOUND;
             }
         },
     };
+
+    // PLUGIN INTEGRITY AT DISPATCH (gap A8; the setting aoex.plugins.verify =
+    // dispatch, off by default): a binary that is not the one recorded is refused
+    if let Some(home) = fndn_prim::place::home_given(&|k| std::env::var(k).ok()) {
+        if integrity::at_dispatch(Some(&home)) {
+            if let Err(m) = integrity::check_dispatch(&home, plugin_name, &resolved.path) {
+                eprintln!("aoex: {m}");
+                return 126;
+            }
+        }
+    }
 
     // `--ask`: the missing musts asked for at the terminal (ask.rs); without
     // a terminal an error naming them — never a wait
@@ -392,14 +886,53 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         plugin_args.iter().map(|x| x.to_string()).collect()
     };
 
-    let status = child::status(
-        Command::new(&resolved.path)
-            .args(&asked)
-            .envs(layered_env(plugin_name))
-            .stdin(Stdio::inherit())
-            .stdout(Stdio::inherit())
-            .stderr(Stdio::inherit()),
-    );
+    // `--query` (gap A13): the expression is checked before the command runs;
+    // the family is asked for JSON, its stdout read into a file of its own
+    let query: Option<(query::Node, std::path::PathBuf)> = match QUERY.get() {
+        None => None,
+        Some(e) => match query::parse(e) {
+            Ok(n) => {
+                let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+                Some((n, std::env::temp_dir().join(format!("aoex-query-{}-{nanos}.out", std::process::id()))))
+            }
+            Err(m) => {
+                eprintln!("aoex --query: `{e}`: {m}");
+                return EXIT_USAGE;
+            }
+        },
+    };
+    let stdout = match &query {
+        None => Stdio::inherit(),
+        Some((_, f)) => match std::fs::File::create(f) {
+            Ok(file) => Stdio::from(file),
+            Err(e) => {
+                eprintln!("aoex --query: {}: {e}", f.display());
+                return 1;
+            }
+        },
+    };
+    let mut cmd = Command::new(&resolved.path);
+    cmd.args(&asked).envs(layered_env(plugin_name)).stdin(Stdio::inherit()).stdout(stdout).stderr(Stdio::inherit());
+    if query.is_some() {
+        cmd.env("AO_OUTPUT", "json");
+    }
+    let status = child::status(&mut cmd);
+    if let Some((node, file)) = &query {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let _ = std::fs::remove_file(file);
+        let ok = status.as_ref().is_ok_and(|s| s.success());
+        if !ok {
+            print!("{text}");
+        } else {
+            match query::read_output(&text).and_then(|v| query::eval(node, &v)) {
+                Ok(v) => println!("{}", serde_json::to_string(&v).unwrap_or_default()),
+                Err(m) => {
+                    eprintln!("aoex --query: aoex {plugin_name}: {m}");
+                    return 1;
+                }
+            }
+        }
+    }
 
     let code = match status {
         Ok(s) => s.code().unwrap_or(1) as u8,
@@ -413,10 +946,38 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
         }
     };
 
+    // DID YOU MEAN, inside a family (gap A21): a usage error (2) whose line
+    // has a command word the family's command tree does not know
+    if code == EXIT_USAGE && !json_errors() {
+        let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok());
+        if let Some(spec) = complete::spec_cached(home.as_deref(), plugin_name, &resolved.path, &|b| ask::spec_of(b)) {
+            let words: Vec<&str> = asked.iter().map(String::as_str).collect();
+            if let Some((path, typed, names)) = suggest::unknown_word(&spec, &words) {
+                let prefix = format!("aoex {plugin_name} {}", path.iter().map(|w| format!("{w} ")).collect::<String>());
+                if let Some(l) = suggest::line(&prefix, &names) {
+                    eprintln!("aoex: `{typed}` is no command of aoex {plugin_name} {} — {l}", path.join(" ").trim());
+                }
+            }
+        }
+    }
+
     if elapsed {
         eprintln!("aoex: elapsed {:.3?}", started.elapsed());
     }
     code
+}
+
+/// the errors are JSON (agent mode): no prose line is added to them
+fn json_errors() -> bool {
+    let mode = base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real());
+    matches!(mode.errors, base_cli_common::agent_mode::ErrorFormat::Json)
+}
+
+/// the names a mistyped first word is compared with: the families and aoex's own commands
+fn suggestion_names(env: &Env) -> Vec<String> {
+    let mut v = completion_families(env);
+    v.extend(complete::OWN_WORDS.iter().filter(|w| !w.starts_with('-')).map(|w| w.to_string()));
+    v
 }
 
 /// THE FAMILY THAT OWNS INSTALLING — its command `aoex-<owner>` carries the
@@ -444,8 +1005,12 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
 /// 2026-12-05: "keeps working as an alias for one release").
 const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("obss", "mobs"),
-    // the suite idau is uars, the users and rights suite (user 2026-12-13)
-    ("idau", "uars"),
+    // the suite idau was uars (user 2026-12-13), and uars and idas are iams, the
+    // Identity and Access Management suite (user 2026-12-23): the old names run as
+    // iams for one release, with the notice — then they move to RENAMED_FAMILIES
+    ("idau", "iams"),
+    ("uars", "iams"), // RENAME-KEEP
+    ("idas", "iams"), // RENAME-KEEP
     // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
     ("idnt", "idpr"),
     ("iris", "idra"),
@@ -529,8 +1094,10 @@ mod renamed_tests {
     fn an_aliased_name_runs_as_the_new_one() {
         assert_eq!(aliased_family(&["obss", "check"]), Some("mobs"));
         assert_eq!(aliased_family(&["mobs", "check"]), None);
-        assert_eq!(aliased_family(&["idau", "list", "accounts"]), Some("uars"));
-        assert_eq!(aliased_family(&["uars"]), None);
+        assert_eq!(aliased_family(&["idau", "list", "accounts"]), Some("iams"));
+        assert_eq!(aliased_family(&["uars", "list", "roles"]), Some("iams")); // RENAME-KEEP
+        assert_eq!(aliased_family(&["idas", "show", "identity-provider"]), Some("iams")); // RENAME-KEEP
+        assert_eq!(aliased_family(&["iams"]), None);
         assert_eq!(aliased_family(&["idnt", "show", "config"]), Some("idpr"));
         assert_eq!(aliased_family(&["iris", "show", "baseline"]), Some("idra"));
         for (old, new) in [("icas", "asim"), ("icsv", "icsm"), ("ifas", "asfm"), ("ifsv", "icsf"), ("iclc", "iclm")] { // RENAME-KEEP
@@ -2076,15 +2643,156 @@ fn plugin_subcommand(args: &[&str], elapsed: bool, started: Instant) -> u8 {
                 }
             }
         }
+        Some(w @ ("verify" | "record")) => plugin_integrity(w, &words[1..], &env),
         Some(other) => {
             eprintln!(
                 "aoex: unknown command: {} {other}\n\
-                 usage: aoex list plugins | aoex plugin path <n>",
+                 usage: aoex list plugins | aoex plugin path <n> | aoex plugin verify|record [--family <f>]…",
                 args[0]
             );
             EXIT_USAGE
         }
     }
+}
+
+/// `aoex completion bash|zsh|fish|powershell`: the shell's script on stdout
+fn completion_command(args: &[&str]) -> u8 {
+    match args {
+        [shell] => match complete::script(shell) {
+            Some(s) => {
+                print!("{s}");
+                0
+            }
+            None => {
+                eprintln!("aoex completion: no script for the shell {shell} — one of {}", complete::SHELLS.join(", "));
+                EXIT_USAGE
+            }
+        },
+        _ => {
+            eprintln!("aoex completion: which shell? — `aoex completion <shell>` ({})", complete::SHELLS.join(" | "));
+            EXIT_USAGE
+        }
+    }
+}
+
+/// the families completion offers: every resolvable plugin and the shipped
+/// well-known names
+fn completion_families(env: &Env) -> Vec<String> {
+    let mut v: Vec<String> = list_plugins(env).into_iter().map(|p| p.name).collect();
+    v.extend(WELL_KNOWN_PLUGINS.iter().filter(|p| p.maturity == aoex::PluginMaturity::Shipped).map(|p| p.short.to_string()));
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// the hidden `aoex __complete <words…>`: one candidate per line, never an error
+fn complete_words(words: &[&str]) -> u8 {
+    let env = Env::from_process();
+    let families = completion_families(&env);
+    let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok());
+    let spec_of = |fam: &str| {
+        let r = resolve(&env, fam)?;
+        complete::spec_cached(home.as_deref(), fam, &r.path, &|b| ask::spec_of(b))
+    };
+    for c in complete::candidates(words, &families, &spec_of) {
+        println!("{c}");
+    }
+    0
+}
+
+/// `aoex plugin verify|record [--family <f>]… [--strict true] [--dry-run true]`
+/// (gap A8, `integrity.rs`)
+fn plugin_integrity(word: &str, args: &[&str], env: &Env) -> u8 {
+    let mut families: Vec<String> = Vec::new();
+    let mut dry = false;
+    let mut strict = false;
+    let mut i = 0;
+    while i < args.len() {
+        let (flag, glued) = match args[i].split_once('=') {
+            Some((f, v)) => (f, Some(v)),
+            None => (args[i], None),
+        };
+        let value = match glued {
+            Some(v) => Some(v),
+            None => {
+                i += 1;
+                args.get(i).copied()
+            }
+        };
+        match (flag, value) {
+            ("--family", Some(v)) => families.push(v.to_string()),
+            ("--dry-run", Some(v @ ("true" | "false"))) if word == "record" => dry = v == "true",
+            ("--strict", Some(v @ ("true" | "false"))) if word == "verify" => strict = v == "true",
+            _ => {
+                eprintln!("aoex plugin {word}: unknown or incomplete argument `{}` — `aoex plugin {word} [--family <family>]… {}`", args[i.min(args.len() - 1)], if word == "record" { "[--dry-run true]" } else { "[--strict true]" });
+                return EXIT_USAGE;
+            }
+        }
+        i += 1;
+    }
+    let Some(home) = fndn_prim::place::home_given(&|k| std::env::var(k).ok()) else {
+        eprintln!("aoex plugin {word}: AO_HOME is not set — the manifest lives in $AO_HOME/config/aoex/plugins.sha256");
+        return EXIT_USAGE;
+    };
+    let manifest = integrity::manifest_path(&home);
+    let mut recorded = std::fs::read_to_string(&manifest).map(|t| integrity::parse(&t)).unwrap_or_default();
+    let found: Vec<(String, Option<std::path::PathBuf>)> = if families.is_empty() {
+        let mut v: Vec<(String, Option<std::path::PathBuf>)> = list_plugins(env).into_iter().map(|p| (p.name, Some(p.path))).collect();
+        if word == "verify" {
+            for f in recorded.keys() {
+                if !v.iter().any(|(n, _)| n == f) {
+                    v.push((f.clone(), None));
+                }
+            }
+        }
+        v
+    } else {
+        families.iter().map(|f| (f.clone(), resolve(env, f).map(|r| r.path))).collect()
+    };
+    if word == "record" {
+        let mut n = 0;
+        for (fam, path) in &found {
+            let Some(path) = path else {
+                eprintln!("aoex plugin record: plugin not found: aoex-{fam}");
+                return EXIT_PLUGIN_NOT_FOUND;
+            };
+            match integrity::digest(path) {
+                Ok(hex) => {
+                    println!("{fam}\t{hex}\t{}", path.display());
+                    recorded.insert(fam.clone(), hex);
+                    n += 1;
+                }
+                Err(e) => {
+                    eprintln!("aoex plugin record: {}: {e}", path.display());
+                    return 1;
+                }
+            }
+        }
+        if dry {
+            println!("DRY RUN — aoex plugin record: {n} digest(s) would be written to {}", manifest.display());
+            return 0;
+        }
+        let text = integrity::render(&recorded);
+        let written = manifest
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|_| std::fs::write(manifest.with_extension("sha256.tmp"), text))
+            .and_then(|_| std::fs::rename(manifest.with_extension("sha256.tmp"), &manifest));
+        if let Err(e) = written {
+            eprintln!("aoex plugin record: write {}: {e}", manifest.display());
+            return 1;
+        }
+        println!("recorded {n} digest(s) in {}", manifest.display());
+        return 0;
+    }
+    let mut bad = false;
+    for (fam, path) in &found {
+        let actual = path.as_ref().and_then(|p| integrity::digest(p).ok());
+        let st = integrity::state_of(recorded.get(fam), actual.as_deref());
+        bad |= st == integrity::State::Changed || (strict && st == integrity::State::Unrecorded);
+        println!("{fam}\t{}\t{}", st.word(), path.as_ref().map(|p| p.display().to_string()).unwrap_or_default());
+    }
+    u8::from(bad)
 }
 
 fn print_help() {
@@ -2141,9 +2849,10 @@ fn gen_own_man(args: &[&str]) -> u8 {
          aoex \\- the AO Platform dispatcher\n\
          .SH SYNOPSIS\n\
          .nf\n\
-         aoex [\\-e|\\-\\-elapsed] [\\-\\-ask] <family> [args...]\n\
+         aoex [\\-e|\\-\\-elapsed] [\\-\\-ask] [\\-\\-query <expression>] <family> [args...]\n\
          aoex list plugins\n\
          aoex plugin path <name>\n\
+         aoex completion bash|zsh|fish|powershell\n\
          aoex gen\\-specs\\-cli \\-\\-package <family>\n\
          aoex gen\\-man \\-\\-package <family> [\\-\\-out <dir>]\n\
          aoex keygen \\-\\-package <family> [args]\n\
@@ -2176,6 +2885,15 @@ fn gen_own_man(args: &[&str]) -> u8 {
          is the command's own error (exit 2): a script never waits. With\n\
          \\-\\-ask and no terminal on stdin and stderr the dispatcher names\n\
          the missing musts and exits 2; nothing is run.\n\
+         .SH QUERY\n\
+         \\-\\-query <expression> (before the family) asks the family for\n\
+         JSON (AO_OUTPUT=json), reads its output (one JSON document, or JSON\n\
+         lines as a list) and prints what the expression selects, as JSON on\n\
+         one line \\(em a JMESPath subset: a.b, [0], [\\-1], [*], [], *,\n\
+         [?cond] with == != < <= > >= && || !, [a, b], {{x: a}}, | and the\n\
+         functions length, keys, values, sort, join, contains, starts_with,\n\
+         max, min, sum, to_string. An expression that does not parse is exit\n\
+         2 and nothing runs; a failed command's output is printed unchanged.\n\
          .SH PLUGIN SEARCH ORDER\n\
          .nf\n\
          1. ${}\n\
@@ -2190,7 +2908,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
     // One page per GENERAL verb the CLI spec declares (spec↔man parity:
     // the gate's check-spec-man compares the two surfaces). Hand-rolled
     // roff like the main page — the dispatcher stays dependency-free.
-    let verbs: [(&str, &str, &str); 13] = [
+    let verbs: &[(&str, &str, &str)] = &[
         (
             "list",
             "aoex list plugins",
@@ -2200,9 +2918,17 @@ fn gen_own_man(args: &[&str]) -> u8 {
         ),
         (
             "plugin",
-            "aoex plugin path <name>",
+            "aoex plugin path <name>\n\
+             aoex plugin verify [\\-\\-family <family>]... [\\-\\-strict true]\n\
+             aoex plugin record [\\-\\-family <family>]... [\\-\\-dry\\-run true]",
             "Introspect the plugin resolution: `path` prints where one\n\
-             family resolves to.",
+             family resolves to. Plugin integrity: `record` writes the SHA\\-256\n\
+             digest of every resolvable family binary (or the ones named, merged\n\
+             with the others) to $AO_HOME/config/aoex/plugins.sha256 (sha256sum\n\
+             format); `verify` compares: ok, changed (exit 1), unrecorded (exit 1\n\
+             with \\-\\-strict true), missing. The setting aoex.plugins.verify\n\
+             (AO_AOEX_PLUGINS_VERIFY): command (default, only these commands\n\
+             check) or dispatch (every dispatch refuses a changed binary, exit 126).",
         ),
         (
             "gen-specs-cli",
@@ -2255,6 +2981,54 @@ fn gen_own_man(args: &[&str]) -> u8 {
             "build",
             "aoex build \\-\\-family <family>... | \\-\\-all true [\\-\\-category host] [\\-\\-keep\\-going true] [\\-\\-dry\\-run true]",
             ESTATE_MAN,
+        ),
+        (
+            "families",
+            "aoex families search <word>... [\\-\\-class suite|product|substrate|utility] [\\-\\-output text|json]",
+            "Search the catalogue: the installable families of the fleet\n\
+             registry (REPOS.toml) whose name, short name, description, suite,\n\
+             class, edition or kind holds every word (case ignored), each with\n\
+             its class, edition, suite, whether it is installed here and its\n\
+             description. The other `aoex families` words are the install\n\
+             module's (sdlc).",
+        ),
+        (
+            "alias",
+            "aoex alias list\n\
+             aoex alias set <name> \\-\\-command \"<family> <command> ...\" [\\-\\-dry\\-run true]\n\
+             aoex alias delete <name> [\\-\\-dry\\-run true]",
+            "The account's aliases, kept in its preferences (cfgs, key\n\
+             aoex.aliases): `aoex <name> [more words]` runs `aoex <command>\n\
+             [more words]`. An alias never shadows: set refuses aoex's own\n\
+             commands, a resolvable or well\\-known family and the\n\
+             registry's families; at dispatch a resolvable family wins; an\n\
+             alias expands once.",
+        ),
+        (
+            "context",
+            "aoex context list\n\
+             aoex context show [<name>]\n\
+             aoex context use <name>|none [\\-\\-dry\\-run true]\n\
+             aoex context add <name> \\-\\-home <dir> [\\-\\-data <dir>] [\\-\\-session\\-file <file>] [\\-\\-fleet\\-root <dir>] [\\-\\-dry\\-run true]\n\
+             aoex context delete <name> [\\-\\-dry\\-run true]",
+            "Named contexts: an estate (AO_HOME), its data (AO_DATA), a\n\
+             session file (AO_SESSION_FILE) and a fleet root under one name,\n\
+             a file <name>.env (0600) in AO_CONTEXTS_DIR, else ~/.ao/contexts.\n\
+             The current one (the file current there, or AO_CONTEXT for one\n\
+             call) sets its keys at every call where the environment carries\n\
+             none \\(em before the estate's config/ao.env is read.",
+        ),
+        (
+            "completion",
+            "aoex completion bash|zsh|fish|powershell",
+            "Write the shell's tab completion script to stdout: bash\n\
+             (`source <(aoex completion bash)`), zsh, fish, PowerShell. The\n\
+             script asks the dispatcher for the candidates: aoex's own\n\
+             commands, every family it resolves, and a family's commands,\n\
+             flags and a flag's choices from the family's own command line\n\
+             (its gen\\-specs\\-cli), cached per binary version under\n\
+             $AO_HOME/cache/completion. Completion never runs a family\n\
+             command.",
         ),
         (
             "translate",
@@ -2317,7 +3091,7 @@ fn gen_own_man(args: &[&str]) -> u8 {
         return 1;
     }
     count += 1;
-    for (verb, synopsis, desc) in verbs {
+    for &(verb, synopsis, desc) in verbs {
         let title = format!("AOEX-{}", verb.to_uppercase());
         let kind = if ESTATE_VERBS.contains(&verb) {
             "aoex estate verb"
@@ -2354,9 +3128,10 @@ fn print_help_text(env: &Env) {
     println!("aoex {} — AO Platform dispatcher", env!("AO_RELEASE"));
     println!();
     println!("USAGE:");
-    println!("    aoex [-e|--elapsed] [--ask] <plugin> [plugin-args...]");
+    println!("    aoex [-e|--elapsed] [--ask] [--query <expression>] <plugin> [plugin-args...]");
     println!("    aoex list plugins");
     println!("    aoex plugin path <n>");
+    println!("    aoex plugin verify|record [--family <f>]…   (the SHA-256 digests of the family binaries)");
     println!("    aoex gen-specs-cli --package <family>   (general: the family's spec)");
     println!("    aoex gen-man --package <family>         (general: the family's man pages)");
     println!("    aoex keygen --package <family> [args]   (general: a signing keypair)");
@@ -2370,12 +3145,17 @@ fn print_help_text(env: &Env) {
     println!("    aoex rebuild|build --family <family>    (estate: the sdlc cards `rebuild` and `build`)");
     println!("                                            (not ao itself: `scripts/aoex.sh install ao` in its checkout)");
     println!("    aoex families available [--class C] [--purpose W]   (what can be installed, by class and purpose; installed; closure <f>)");
+    println!("    aoex families search <word>… [--class C] [--output json]   (the installable families holding every word; installed or not)");
     println!("    aoex licence show|verify [<file>]|install <file>|uninstall|keys   (the edition's licence)");
     println!("    aoex translate [options]                (ao: ALL translation work — --kind messages|gui|docs|all, --lang/--set,");
     println!("                                            --estimate true|--dry-run true|--yes true, --rules true, --status true; a --yes true run is recorded)");
     println!("    aoex mcp serve [--transport stdio|http] …   (the MCP server: the families' commands as tools, by your rights;");
     println!("                                            reads by default, changes only with aoex.mcp.changes = allow, dry run first)");
     println!("    aoex mcp list tools [--output json]     (the tools you would see)");
+    println!("    aoex completion bash|zsh|fish|powershell   (the shell's tab completion script, families' commands included)");
+    println!("    aoex alias list | set <n> --command \"<family> <command> …\" | delete <n>   (the account's aliases; never a family's name)");
+    println!("    aoex context list | show [<n>] | use <n>|none | add <n> --home <dir> [--data <dir>] [--session-file <f>] | delete <n>");
+    println!("                                            (named contexts: estate, data and session under one name; --dry-run true)");
     println!("    aoex --version");
     println!();
     println!("ASK: `aoex --ask <family> <command> …` asks at the terminal for each must the line leaves out (an");
@@ -2468,6 +3248,14 @@ fn print_help_json(env: &Env) {
                         "help": "Print wall-clock elapsed time at the end."
                     },
                     {
+                        "name": "query",
+                        "long": "query",
+                        "type": "string",
+                        "takes_value": true,
+                        "required": false,
+                        "help": "A JMESPath-subset expression applied to the family command's JSON output (paths, [n], [*], [], *, [?cond], multi-select, |, functions); the result is printed as JSON."
+                    },
+                    {
                         "name": "ask",
                         "long": "ask",
                         "type": "bool",
@@ -2476,7 +3264,7 @@ fn print_help_json(env: &Env) {
                         "help": "Ask at the terminal for each must the family command's line leaves out, then run it; without a terminal, an error naming them (exit 2)."
                     }
                 ],
-                "subcommands": ["list", "plugin", "install", "uninstall", "update", "verify", "rebuild", "build"]
+                "subcommands": ["list", "plugin", "completion", "context", "alias", "install", "uninstall", "update", "verify", "rebuild", "build"]
             },
             "install": estate_json("install"),
             "uninstall": estate_json("uninstall"),
@@ -2496,11 +3284,42 @@ fn print_help_json(env: &Env) {
                 "flags": [],
                 "subcommands": []
             },
+            "alias": {
+                "path": ["alias"],
+                "description": "The account's aliases (its preferences, key aoex.aliases): list, set <name> --command \"<family> <command> …\", delete <name> (--dry-run true for a change). An alias never shadows aoex's commands or a family; it expands once, the words after it appended.",
+                "flags": ["--command", "--dry-run"],
+                "subcommands": ["list", "set", "delete"]
+            },
+            "context": {
+                "path": ["context"],
+                "description": "Named contexts: an estate (AO_HOME), its data (AO_DATA) and a session file under one name; list, show, use <name>|none, add <name> --home …, delete <name> (--dry-run true for a change). A value in the environment wins.",
+                "flags": ["--home", "--data", "--session-file", "--fleet-root", "--dry-run"],
+                "subcommands": ["list", "show", "use", "add", "delete"]
+            },
+            "completion": {
+                "path": ["completion"],
+                "description": "Write the tab completion script of a shell (bash, zsh, fish, powershell); families' commands, flags and choices come from their own command line.",
+                "flags": [],
+                "positionals": [{"name": "shell", "required": true, "possible_values": complete::SHELLS}],
+                "subcommands": []
+            },
             "plugin": {
                 "path": ["plugin"],
                 "description": "Introspect installed plugins.",
                 "flags": [],
-                "subcommands": ["path"]
+                "subcommands": ["path", "verify", "record"]
+            },
+            "plugin.verify": {
+                "path": ["plugin", "verify"],
+                "description": "Check every family binary against its recorded SHA-256 digest (ok, changed, unrecorded, missing); exit 1 when one is changed.",
+                "flags": ["--family", "--strict"],
+                "subcommands": []
+            },
+            "plugin.record": {
+                "path": ["plugin", "record"],
+                "description": "Record the SHA-256 digests of the family binaries in $AO_HOME/config/aoex/plugins.sha256.",
+                "flags": ["--family", "--dry-run"],
+                "subcommands": []
             },
             "plugin.path": {
                 "path": ["plugin", "path"],

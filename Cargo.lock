@@ -85,8 +85,10 @@ dependencies = [
  "command-spec",
  "fndn-prim",
  "libc",
+ "serde",
  "serde_json",
  "serde_yaml",
+ "sha2",
  "tempfile",
  "usrl-lib",
 ]

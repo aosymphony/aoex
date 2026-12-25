@@ -13,4 +13,12 @@ translate      single-fake   translate.sh
 policy-router  journey       policy-router.sh
 suites         journey-fake  suites.sh
 ask            single-fake   ask.sh
+completion     single-fake   completion.sh
 mcp            journey-fake  mcp.sh
+didyoumean     single-fake   didyoumean.sh
+integrity      single-fake   integrity.sh
+context        single-fake   context.sh
+alias          single-fake   alias.sh
+notice         single-fake   notice.sh
+catalogue      journey-fake  catalogue.sh
+query          single-fake   query.sh

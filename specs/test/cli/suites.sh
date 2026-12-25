@@ -105,6 +105,15 @@ old=pkmg; install "$old"   # RENAME-KEEP
 test "$(aoex "$old" show config 2>"$tmp/alias.txt")" = "$old: show config"
 if grep -q "is now" "$tmp/alias.txt"; then echo "the old name was aliased with only its own program there" >&2; exit 1; fi
 uninstall "$old"
+# the suites uars and idas are iams, Identity and Access Management (user 2026-12-23): the old names run as iams   # RENAME-KEEP
+# for one release and say the new name
+install usrm
+for was in uars idas; do   # RENAME-KEEP
+    aoex "$was" > "$tmp/iams-alias.txt" 2>"$tmp/alias.txt"
+    grep -q '^iams — Identity and access management, a suite' "$tmp/iams-alias.txt"
+    grep -q "the family $was is now iams" "$tmp/alias.txt"
+done
+uninstall usrm
 # so does ctnr, now pkct, package containers (user 2026-12-23)   # RENAME-KEEP
 old=ctnr; install "$old"   # RENAME-KEEP
 test "$(aoex "$old" show config 2>"$tmp/alias.txt")" = "$old: show config"

@@ -67,6 +67,175 @@ commands:
         positionals:
         - name: name
           required: true
+      verify:
+        about: Check every family binary against its recorded SHA-256 digest
+        about_long: |-
+          One line per plugin: name, ok | changed | unrecorded | missing,
+          path. Exit 1 when one is changed (or, with --strict true,
+          unrecorded). The digests are in $AO_HOME/config/aoex/plugins.sha256.
+        parameters:
+          family:
+            help: The family to check (repeated for more); default every resolvable and recorded one
+            type: string
+          strict:
+            help: An unrecorded binary fails the check too
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      record:
+        about: Record the SHA-256 digests of the family binaries
+        about_long: |-
+          Writes the digest of every resolvable family binary (or the ones
+          named, merged with the others already recorded) to
+          $AO_HOME/config/aoex/plugins.sha256 in the sha256sum format.
+        parameters:
+          family:
+            help: The family to record (repeated for more); default every resolvable one
+            type: string
+          dry-run:
+            help: Show the digests, write nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+  families:
+    about: 'Search the catalogue of installable families'
+    about_long: |-
+      `aoex families search` is aoex's own reading of the fleet registry
+      (REPOS.toml); the other `aoex families` words (available, installed,
+      closure) are the install module's (sdlc).
+    commands:
+      search:
+        about: The installable families holding every word, installed or not
+        positionals:
+        - name: word
+          required: false
+        parameters:
+          class:
+            help: Only this class
+            type: enum
+            possible_values: [suite, product, substrate, utility]
+          output:
+            help: text (default) or json
+            type: enum
+            possible_values: [text, json]
+  alias:
+    about: The account's aliases for longer command lines
+    about_long: |-
+      Kept in the account's preferences (cfgs, key aoex.aliases):
+      `aoex <name> [more words]` runs `aoex <command> [more words]`. An
+      alias never shadows aoex's own commands, a resolvable or well-known
+      family or a registry family (refused at set); at dispatch a
+      resolvable family wins; an alias expands once.
+    commands:
+      list:
+        about: List the account's aliases
+      set:
+        about: Set an alias
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          command:
+            help: The command line after `aoex` (quoted words keep blanks)
+            type: string
+            required: true
+          dry-run:
+            help: Say what would be set, set nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      delete:
+        about: Delete an alias
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          dry-run:
+            help: Say what would be removed, remove nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+  context:
+    about: 'Named contexts: an estate, its data and a session under one name'
+    about_long: |-
+      A context is a file <name>.env (0600) in AO_CONTEXTS_DIR, else
+      ~/.ao/contexts, with AO_HOME, AO_DATA, AO_SESSION_FILE and
+      AO_FLEET_ROOT. The current one (the file `current` there, or
+      AO_CONTEXT for one call) sets its keys at every call where the
+      environment carries none, before the estate's config/ao.env is
+      read. A value in the environment wins.
+    commands:
+      list:
+        about: List the contexts, the current one marked
+      show:
+        about: Show a context's keys (default the current one)
+        positionals:
+        - name: name
+          required: false
+      use:
+        about: Make a context the current one (none = no context)
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          dry-run:
+            help: Say what would change, change nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      add:
+        about: Add or replace a context
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          home:
+            help: The estate's AO_HOME
+            type: string
+            required: true
+          data:
+            help: The estate's AO_DATA
+            type: string
+          session-file:
+            help: The session file of this context (AO_SESSION_FILE)
+            type: string
+          fleet-root:
+            help: The fleet root of this context (AO_FLEET_ROOT)
+            type: string
+          dry-run:
+            help: Show the file, write nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+      delete:
+        about: Delete a context
+        positionals:
+        - name: name
+          required: true
+        parameters:
+          dry-run:
+            help: Say what would be removed, remove nothing
+            type: enum
+            default: 'false'
+            possible_values: ['true', 'false']
+  completion:
+    about: Write the tab completion script of a shell
+    about_long: |-
+      `aoex completion bash|zsh|fish|powershell` writes the shell's
+      completion script to stdout (bash: `source <(aoex completion bash)`).
+      The script asks the dispatcher for the candidates: aoex's own
+      commands, every family it resolves, and a family's commands, flags
+      and a flag's choices read from the family's own command line (its
+      gen-specs-cli), cached per binary version under
+      $AO_HOME/cache/completion. Completion never runs a family command.
+    positionals:
+    - name: shell
+      required: true
+      possible_values:
+      - bash
+      - zsh
+      - fish
+      - powershell
   gen-specs-cli:
     about: Generate a package's CLI surface spec (specs/run/cli/cli.yaml)
     about_long: |-

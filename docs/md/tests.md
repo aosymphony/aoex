@@ -13,23 +13,22 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 8 cases in 8 scenario files |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 15 cases in 15 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 3 |
-| CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 4 |
-| unit tests | `#[test]` in the crates' `src/` | 78 |
-| integration tests | `#[test]` in the crates' `tests/` | 44 |
+| CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 11 |
+| unit tests | `#[test]` in the crates' `src/` | 79 |
+| integration tests | `#[test]` in the crates' `tests/` | 40 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex` | 54 | 40 | 0 |
-| `aoex-mcp` | 24 | 4 | 0 |
+| `aoex` | 79 | 40 | 0 |
 
 ## 2. The commands and their tests
 
-12 commands; 12 have every test kind their class requires.
+22 commands; 22 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -37,12 +36,33 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 | command | kind | test | check | what it proves |
 |---|---|---|---|---|
+| `alias delete` | cli | `alias` | asserted | USER ALIASES: `aoex alias set` keeps a command line under a short name in the account's preferences (a dry run keeps nothing) |
+| `alias delete` | unit | `aoex` `alias_set_list_and_delete_keep_the_accounts_preference` | test | alias set list and delete keep the accounts preference |
+| `alias list` | cli | `alias` | asserted | USER ALIASES: `aoex alias set` keeps a command line under a short name in the account's preferences (a dry run keeps nothing) |
+| `alias list` | unit | `aoex` `alias_set_list_and_delete_keep_the_accounts_preference` | test | alias set list and delete keep the accounts preference |
+| `alias set` | cli | `alias` | asserted | USER ALIASES: `aoex alias set` keeps a command line under a short name in the account's preferences (a dry run keeps nothing) |
+| `alias set` | unit | `aoex` `alias_set_list_and_delete_keep_the_accounts_preference` | test | alias set list and delete keep the accounts preference |
 | `build` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `build` | unit | `aoex` `rebuild_and_build_run_sdlcs_card_of_that_name` | test | rebuild and build run sdlcs card of that name |
+| `completion` | cli | `completion` | asserted | `aoex completion <shell>` writes a script for bash, zsh, fish and PowerShell that asks the hidden `aoex __complete` |
+| `completion` | unit | `aoex` `completion_writes_a_script_per_shell_calling_the_hidden_command` | test | completion writes a script per shell calling the hidden command |
+| `context add` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
+| `context add` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context delete` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
+| `context delete` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context list` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
+| `context list` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context show` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
+| `context show` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `context use` | cli | `context` | asserted | NAMED CONTEXTS: `aoex context add` writes <name>.env (0600 |
+| `context use` | unit | `aoex` `context_add_list_show_use_and_delete_files_set_what_the_environment_does_not_carry` | test | context add list show use and delete files set what the environment does not carry |
+| `families search` | cli | `catalogue` | asserted | THE CATALOGUE SEARCH: `aoex families search <word>…` lists the installable families of the registry holding every word, installed or not, as text or JSON |
+| `families search` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
 | `install` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
+| `install` | unit | `aoex` `own_commands_complete_their_words` | test | own commands complete their words |
 | `install` | integration | `ao:fleet-verb-cards` (fleet-verb-cards) | exit | family ao's fleet verb cards are current and each builds the command line of its verb for its family subcommand. |
 | `install` | integration | `aoex` `json_help_includes_well_known_plugins_with_install_status` | test | json help includes well known plugins with install status |
 | `install` | integration | `aoex` `the_install_gate_refuses_before_the_engine_runs` | test | the install gate refuses before the engine runs |
@@ -57,29 +77,26 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list plugins` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `list plugins` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |
 | `list plugins` | integration | `aoex` `plugin_list_enumerates_binaries_across_sources` | test | plugin list enumerates binaries across sources |
-| `mcp list tools` | cli | `mcp` | asserted | `aoex mcp serve` — the MCP server of every family — driven by a scripted MCP client over stdio and over streamable HTTP (TLS, a signed-in session): the installed family's commands are its tools by the caller's rights (a… |
-| `mcp list tools` | unit | `aoex-mcp` `mcp_list_tools_prints_one_line_or_a_json_array` | test | mcp list tools prints one line or a json array |
-| `mcp serve` | cli | `mcp` | asserted | `aoex mcp serve` — the MCP server of every family — driven by a scripted MCP client over stdio and over streamable HTTP (TLS, a signed-in session): the installed family's commands are its tools by the caller's rights (a… |
-| `mcp serve` | unit | `aoex` `an_old_name_is_listed_once` | test | an old name is listed once |
-| `mcp serve` | integration | `aoex-mcp` `mcp_serve_over_stdio_lists_the_reads_and_runs_them` | test | mcp serve over stdio lists the reads and runs them |
-| `mcp serve` | integration | `aoex-mcp` `mcp_serve_runs_a_change_only_after_its_dry_run` | test | mcp serve runs a change only after its dry run |
-| `mcp serve` | integration | `aoex-mcp` `mcp_serve_answers_parallel_calls_each_with_its_own_answer` | test | mcp serve answers parallel calls each with its own answer |
-| `mcp serve` | integration | `aoex-mcp` `mcp_serve_offers_no_resource_without_a_familys_file` | test | mcp serve offers no resource without a familys file |
-| `mcp serve` | stress | `aoex-mcp` `mcp_serve_answers_parallel_calls_each_with_its_own_answer` | test | mcp serve answers parallel calls each with its own answer |
 | `plugin path` | cli | `plugins` | asserted | `aoex list plugins` names every resolvable family binary with its source and path, in both syntax orders |
 | `plugin path` | cli | `policy-router` | exit | kinds: integration tests: set policy, get policy, delete policy The router's own commands `set policy`, `get policy` and `delete policy` — the same code in every family — through the dispatcher against three real famili… |
 | `plugin path` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `plugin path` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |
+| `plugin path` | unit | `aoex` `own_commands_complete_their_words` | test | own commands complete their words |
 | `plugin path` | integration | `policy-router` | exit | kinds: integration tests: set policy, get policy, delete policy The router's own commands `set policy`, `get policy` and `delete policy` — the same code in every family — through the dispatcher against three real famili… |
 | `plugin path` | integration | `aoex` `path_fallback_finds_plugin_when_env_unset` | test | path fallback finds plugin when env unset |
 | `plugin path` | integration | `aoex` `env_dir_beats_path_when_both_have_the_plugin` | test | env dir beats path when both have the plugin |
 | `plugin path` | integration | `aoex` `plugin_path_resolves_without_execing` | test | plugin path resolves without execing |
 | `plugin path` | integration | `aoex` `plugin_path_for_missing_plugin_is_127` | test | plugin path for missing plugin is 127 |
+| `plugin record` | cli | `integrity` | asserted | PLUGIN INTEGRITY: `aoex plugin record` writes the SHA-256 digests of the family binaries (a dry run writes nothing), `aoex plugin verify` says ok, changed (exit 1), unrecorded (exit 1 only with --strict true) |
+| `plugin record` | unit | `aoex` `the_dispatch_check_refuses_only_a_changed_binary` | test | the dispatch check refuses only a changed binary |
+| `plugin verify` | cli | `integrity` | asserted | PLUGIN INTEGRITY: `aoex plugin record` writes the SHA-256 digests of the family binaries (a dry run writes nothing), `aoex plugin verify` says ok, changed (exit 1), unrecorded (exit 1 only with --strict true) |
+| `plugin verify` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |
 | `rebuild` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `rebuild` | unit | `aoex` `rebuild_and_build_run_sdlcs_card_of_that_name` | test | rebuild and build run sdlcs card of that name |
 | `translate` | cli | `translate` | asserted | `aoex translate` hands every option to the ao plane's driver (`scripts/ aoex.sh ao translate …`, AO_REPO_ROOT = the plane) and returns its exit code |
 | `translate` | cli | `ao:translate` (translate) | asserted | `aoex translate` — the estimate per kind × language × engine for a set of languages, the status, the refusals of help and of patents, and a zero-budget real run recorded by the engine with its cost line. |
 | `translate` | unit | `aoex` `translate_goes_to_the_ao_driver` | test | translate goes to the ao driver |
+| `translate` | unit | `aoex` `near_names_are_offered_nearest_first` | test | near names are offered nearest first |
 | `translate` | integration | `ao:translate` (translate) | asserted | `aoex translate` — the estimate per kind × language × engine for a set of languages, the status, the refusals of help and of patents, and a zero-budget real run recorded by the engine with its cost line. |
 | `uninstall` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `uninstall` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |

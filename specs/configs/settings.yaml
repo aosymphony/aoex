@@ -78,6 +78,55 @@ settings:
       - { value: default, gives: "automatic: fast unless a step needs the scheduler (the fleet default auto)" }
       - { value: "no", gives: "every step of aoex takes a slot and leaves a job record, as before the fast path" }
     applies: [next-command, "restart:ao-wfen.service"]
+  - key: aoex.plugins.verify
+    group: security
+    scope: estate
+    store: env-file
+    file: config/aoex/plugins.env
+    env: AO_AOEX_PLUGINS_VERIFY
+    label: verify
+    type: enum
+    values:
+      - { value: command, meaning: "only `aoex plugin verify` checks the family binaries against $AO_HOME/config/aoex/plugins.sha256" }
+      - { value: dispatch, meaning: "every dispatch checks the family binary first and refuses one whose digest differs from the recorded one (exit 126); an unrecorded binary runs" }
+    default: command
+    help: >-
+      When the dispatcher checks a family binary's SHA-256 digest against the
+      one `aoex plugin record` wrote. The default changes nothing at dispatch;
+      dispatch costs one digest of the binary per call (a few milliseconds).
+    examples:
+      - { value: dispatch, gives: "a binary replaced outside an install is refused until `aoex plugin record --family <f>`" }
+    applies: [next-command]
+  - key: aoex.notice.enabled
+    group: messages
+    scope: estate
+    store: env-file
+    file: config/aoex/notice.env
+    env: AO_AOEX_NOTICE_ENABLED
+    label: notice
+    type: enum
+    values:
+      - { value: "true", meaning: "once a day, at a terminal and never in agent mode, the dispatcher says when a newer release than its own is available" }
+      - { value: "false", meaning: "never" }
+    default: "true"
+    help: >-
+      The notice of a newer AO release. The newest release is read from the
+      file aoex.notice.source names, never from the network; the day is
+      remembered per person in ~/.ao/notice-day.
+    applies: [next-command]
+  - key: aoex.notice.source
+    group: messages
+    scope: estate
+    store: env-file
+    file: config/aoex/notice.env
+    env: AO_AOEX_NOTICE_SOURCE
+    label: notice source
+    type: string
+    default: "$AO_HOME/config/aoex/newest-release"
+    help: >-
+      The file whose first line names the newest release (`v1.1.77`) — written
+      by the estate's release rollout or a mirror.
+    applies: [next-command]
   - key: aoex.mcp.changes
     group: security
     scope: estate
