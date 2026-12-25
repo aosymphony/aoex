@@ -466,6 +466,8 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("fgui", "guip"), // RENAME-KEEP
     // user 2026-12-23: the family pkgm is pkgm; the old name runs as the new one for one release
     ("pkmg", "pkgm"), // RENAME-KEEP
+    // user 2026-12-23: the family ctnr is pkct, package containers; the old name runs as the new one for one release // RENAME-KEEP
+    ("ctnr", "pkct"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -543,6 +545,8 @@ mod renamed_tests {
         assert_eq!(aliased_family(&["guip", "--version"]), None);
         assert_eq!(aliased_family(&["pkmg", "pack", "--help"]), Some("pkgm")); // RENAME-KEEP
         assert_eq!(aliased_family(&["pkgm", "pack", "--help"]), None); // RENAME-KEEP (until the sweep the two names are one)
+        assert_eq!(aliased_family(&["ctnr", "build", "--help"]), Some("pkct")); // RENAME-KEEP
+        assert_eq!(aliased_family(&["pkct", "build", "--help"]), None); // RENAME-KEEP (until the sweep the two names are one)
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
             assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
