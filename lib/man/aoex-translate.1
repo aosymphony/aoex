@@ -7,6 +7,7 @@ aoex translate [--kind messages|gui|docs|all] [--family F] [--page STEM]
                [--lang CODE,...|--set NAME] [--engine claude|deepl]
                [--estimate true|--dry-run true|--yes true] [--budget-chars N] [--out-dir auto|checkout|overlay|DIR]
                [--rules true [--rule NAME]] [--status true] [--review true]
+               [--review-limit N] [--review-threshold X] [--review-scope machine|all]
 aoex translate --export po|xliff --lang CODE [--out FILE] | --import FILE [--lang CODE] [--import-state suggested|reviewed]
 aoex translate --import-tmx FILE [--lang CODE,...] | --import-glossary FILE --lang CODE [--dry-run true]
 aoex translate --patent <family|general> --office de|ep|us [--estimate true|--dry-run true|--yes true]
@@ -22,7 +23,8 @@ the workflow engine (the ao card `translate`) and appends its cost
 to $AO_DATA/lang/costs.jsonl. \-\-rules applies the translation
 rules of the message catalogue window; \-\-status shows per kind
 and language what is missing, machine-translated, reviewed and
-approved. \-\-export writes one language's catalogue as PO or
+approved; \-\-review scores the entries with a second model and
+proposes better texts as suggestions. \-\-export writes one language's catalogue as PO or
 XLIFF 2.0 for a translation vendor; \-\-import reads a vendor's file
 into the improvement layer. \-\-import\-tmx and \-\-import\-glossary take
 a translation memory (TMX) and a terminology (TBX, CSV) from outside. Patents only with \-\-patent, never in all.
