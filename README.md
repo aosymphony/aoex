@@ -1,11 +1,11 @@
-# ao-aoex — the AO family executor (`aoex`)
+# aoex — the AO family executor (`aoex`)
 
 **One entrypoint for the whole family: `aoex <verb> [args…]`.** `aoex`
-is a kubectl-style dispatcher — it resolves the verb to an `aoex-<verb>`
+is a kubectl-style dispatcher — it resolves the command to an `aoex-<verb>`
 plugin binary and runs it with the remaining args passed through
 verbatim — as a child that receives the SIGTERM/SIGINT/SIGHUP sent to
 `aoex` and, on Linux, dies with `aoex` (PR_SET_PDEATHSIG), so killing
-`aoex` never leaves a family command running. It carries **zero product dependencies**: the verbs (`obsv`,
+`aoex` never leaves a family command running. It carries **zero product dependencies**: the commands (`obsv`,
 `wfen`, `pkgm`, `disc`, `extr`, …) are separate binaries discovered on disk,
 so the executor never has to know about, or compile against, any product.
 This is the spine of the AO family — `ao` is the family, `aoex` is how
@@ -16,18 +16,18 @@ you drive it.
 ## Surfaces
 
 - **CLI** — the `aoex` binary: `aoex <verb> …` dispatches; `aoex list
-  plugins` shows discovered + well-known verbs; `aoex plugin path <verb>`
+  plugins` shows discovered + well-known commands; `aoex plugin path <verb>`
   prints the resolved binary. Agent mode (JSON help/output) is
   auto-detected via the shared `base-cli-common` conventions. The
   provider form (D17): `aoex <family> prvd …` is
   rewritten to `aoex-prvd <family> …` before dispatch — the family's
   providers, one implementation (`aoex-prvd`); a family named like a
-  prvd verb (`list`, `check`, …) is refused.
+  prvd command (`list`, `check`, …) is refused.
 - **Renamed families** — a renamed family is refused by its old name
   (exit 2, "renamed to <new>"), with the new command; nothing runs. The
   old names:
   - `dvop` (now `sdlc`)
-- **Estate verbs** — `aoex install --family <family>
+- **Estate commands** — `aoex install --family <family>
   [--category <category>]`, and `uninstall`, `update`, `verify`, `rebuild`, `build` the same way:
   `aoex install --family prot` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
@@ -42,9 +42,9 @@ you drive it.
   the fleet registry (`REPOS.toml`; retired and embedded families are
   not installable). **`aoex install --family ao` is refused** (exit 2): the
   platform family is installed from its checkout, with the driver's
-  verb-first form `scripts/aoex.sh install ao` — which takes every
-  family, ao included. No family may be named like an estate verb (a
-  test gates it, as it gates the prvd verbs).
+  action-first form `scripts/aoex.sh install ao` — which takes every
+  family, ao included. No family may be named like an estate command (a
+  test gates it, as it gates the prvd commands).
   **Several families in one call**: `aoex install --family pkgm --family prot --family wfen [--category <category>]` — or
   `aoex install --all true`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
@@ -52,13 +52,13 @@ you drive it.
   run). Each family still brings its own closure (the driver's
   `--install-deps`, default true).
   **The former form** — the family and the category as positional words, a switch
-  without its value — runs as before with a warning that names today's
-  form, and is refused from v1.1.71 on (`specs/run/cli/former.yaml`).
+  without its value — is refused with a message that names today's
+  form (`specs/run/cli/former.yaml`).
 - **The install module's words** — `aoex families …` and `aoex licence …`
   run `aoex-sdlc families|licence …` (the sdlc family), and so do the
   install gate of `aoex install` and the on-demand install of a family
   that is not installed (`aoex-sdlc check admission | install on-demand`).
-- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (ao-clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run --benchmark <name> --family <family>`, `aoex bnch list`.
+- **The router's words of every family** — `aoex <family> list | show | open | delete results` and `set | get policy` are answered by the family binary's shared router (clap `command_spec`), so `aoex` passes them on like any call. The benchmarks are the family bnch's: `aoex bnch run --benchmark <name> --family <family>`, `aoex bnch list`.
 - **The MCP server** — `aoex mcp serve [--transport stdio|http]` runs `ao-mcp`
   (crate `mcp/`, installed beside `aoex`): one MCP server for every family, the
   installed families' commands as tools by the caller's rights; read commands
@@ -84,7 +84,7 @@ you drive it.
 
 ## Suites
 
-A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task (user 2026-12-04):
+A suite's commands are the union of its members' commands — its products, substrates and tools — grouped by task:
 
 - The members: the families whose `suite` in `REPOS.toml` names the suite, the substrates that are operations of those, the suite itself when it has a command of its own (vift, acds), and the members `op/ao/specs/catalogs/suites.yaml` lists with the reason each belongs.
 - `aoex <suite>` (also `help`, `--help`) shows the members — installed or not, with `aoex install --family <member>` for one that is not — then every group (the task: for mobs watch, investigate, alert, report, configure) with each member's commands in it.
