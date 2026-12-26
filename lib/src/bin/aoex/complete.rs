@@ -187,14 +187,23 @@ pub fn cache_file(home: Option<&Path>, family: &str, bin: &Path) -> Option<PathB
     Some(home?.join("cache").join("completion").join(format!("{family}-{}-{mtime}.yaml", m.len())))
 }
 
+/// the spec a cache file holds
+fn cached(file: &Path) -> Option<Value> {
+    std::fs::read_to_string(file).ok().and_then(|t| serde_yaml::from_str(&t).ok())
+}
+
+/// the family's spec, from the cache or the binary, NOTHING WRITTEN: for a
+/// call that asks for help (`--help` changes nothing in the estate)
+pub fn spec_unwritten(home: Option<&Path>, family: &str, bin: &Path, read: &dyn Fn(&Path) -> Option<Value>) -> Option<Value> {
+    cache_file(home, family, bin).as_deref().and_then(cached).or_else(|| read(bin))
+}
+
 /// the family's spec, from the cache or the binary (written to the cache,
 /// older versions of the same family removed)
 pub fn spec_cached(home: Option<&Path>, family: &str, bin: &Path, read: &dyn Fn(&Path) -> Option<Value>) -> Option<Value> {
     let file = cache_file(home, family, bin);
-    if let Some(f) = &file {
-        if let Some(v) = std::fs::read_to_string(f).ok().and_then(|t| serde_yaml::from_str(&t).ok()) {
-            return Some(v);
-        }
+    if let Some(v) = file.as_deref().and_then(cached) {
+        return Some(v);
     }
     let spec = read(bin)?;
     if let Some(f) = &file {
@@ -285,9 +294,14 @@ mod tests {
             reads.set(reads.get() + 1);
             Some(spec())
         };
+        assert!(spec_unwritten(Some(d.path()), "demo", &bin, &read).is_some());
+        assert!(!d.path().join("cache").exists(), "a call for help writes no cache");
+        reads.set(0);
         assert!(spec_cached(Some(d.path()), "demo", &bin, &read).is_some());
         assert!(spec_cached(Some(d.path()), "demo", &bin, &read).is_some());
         assert_eq!(reads.get(), 1, "the second call reads the cache");
+        assert!(spec_unwritten(Some(d.path()), "demo", &bin, &read).is_some());
+        assert_eq!(reads.get(), 1, "a call for help reads the cache too");
         std::fs::write(&bin, "version two").unwrap(); // another size: another version
         assert!(spec_cached(Some(d.path()), "demo", &bin, &read).is_some());
         assert_eq!(reads.get(), 2);

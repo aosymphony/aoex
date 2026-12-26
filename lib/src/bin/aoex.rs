@@ -950,7 +950,15 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
     // has a command word the family's command tree does not know
     if code == EXIT_USAGE && !json_errors() {
         let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok());
-        if let Some(spec) = complete::spec_cached(home.as_deref(), plugin_name, &resolved.path, &|b| ask::spec_of(b)) {
+        // a call that asks for help changes nothing, a mistyped one too: the
+        // cached spec is read, none is written
+        let read = |b: &std::path::Path| ask::spec_of(b);
+        let spec = if asks_help(&asked) {
+            complete::spec_unwritten(home.as_deref(), plugin_name, &resolved.path, &read)
+        } else {
+            complete::spec_cached(home.as_deref(), plugin_name, &resolved.path, &read)
+        };
+        if let Some(spec) = spec {
             let words: Vec<&str> = asked.iter().map(String::as_str).collect();
             if let Some((path, typed, names)) = suggest::unknown_word(&spec, &words) {
                 let prefix = format!("aoex {plugin_name} {}", path.iter().map(|w| format!("{w} ")).collect::<String>());
@@ -971,6 +979,11 @@ fn run(args: &[&str], elapsed: bool, started: Instant) -> u8 {
 fn json_errors() -> bool {
     let mode = base_cli_common::agent_mode::AgentMode::detect_from(&base_cli_common::agent_mode::EnvProbe::real());
     matches!(mode.errors, base_cli_common::agent_mode::ErrorFormat::Json)
+}
+
+/// does the call ask for help (`-h`, `--help` before a `--`)?
+fn asks_help(argv: &[String]) -> bool {
+    argv.iter().take_while(|a| *a != "--").any(|a| a == "-h" || a == "--help")
 }
 
 /// the names a mistyped first word is compared with: the families and aoex's own commands
