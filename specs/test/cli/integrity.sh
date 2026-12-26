@@ -34,7 +34,7 @@ mkdir -p "$AO_HOME/config/aoex"; echo 'AO_AOEX_PLUGINS_VERIFY=dispatch' > "$AO_H
 rc=0; aoex prot list 2> /dev/null || rc=$?
 test "$rc" = 126
 test "$(aoex moni list)" = "moni list"                   # recorded and unchanged
-plugin pkmg
-test "$(aoex pkmg list)" = "pkmg list"                   # unrecorded runs
+plugin pkgm
+test "$(aoex pkgm list)" = "pkgm list"                   # unrecorded runs
 aoex plugin record --family prot > /dev/null
 test "$(aoex prot list)" = tampered

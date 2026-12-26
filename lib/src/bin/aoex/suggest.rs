@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn near_names_are_offered_nearest_first() {
-        let known = s(&["prot", "pkmg", "moni", "mobs", "wfen", "wlen", "translate"]);
+        let known = s(&["prot", "pkgm", "moni", "mobs", "wfen", "wlen", "translate"]);
         assert_eq!(near("prto", &known), ["prot"]);
         assert_eq!(near("wfem", &known), ["wfen", "wlen"]);
         assert_eq!(near("trans", &known), ["translate"], "a prefix of three letters or more");

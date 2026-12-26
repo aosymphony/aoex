@@ -10,7 +10,7 @@ auf und führt es aus, wobei die übrigen Argumente unverändert
 durchgereicht werden — als Kindprozess, der SIGTERM/SIGINT/SIGHUP erhält, die an
 `aoex` gesendet werden, und unter Linux mit `aoex` stirbt (PR_SET_PDEATHSIG). Das Beenden von
 `aoex` lässt also nie ein Kommando einer Familie weiterlaufen. Er trägt **keine Produktabhängigkeiten**: Die Kommandos (`obsv`,
-`wfen`, `pkmg`, `disc`, `extr`, …) sind eigene Binaries, die auf der Platte gefunden werden,
+`wfen`, `pkgm`, `disc`, `extr`, …) sind eigene Binaries, die auf der Platte gefunden werden,
 daher muss der Executor nie von einem Produkt wissen oder gegen eines kompiliert werden.
 Das ist das Rückgrat der AO-Familie — `ao` ist die Familie, `aoex` ist das, womit
 Sie sie steuern.
@@ -49,7 +49,7 @@ Sie sie steuern.
   mit der Aktion zuerst, `scripts/aoex.sh install ao` — die jede
   Familie annimmt, ao eingeschlossen. Keine Familie darf wie ein Bestandskommando heißen (ein
   Test prüft es, wie er die prvd-Kommandos prüft).
-  **Mehrere Familien in einem Aufruf**: `aoex install --family pkmg --family prot --family wfen [--category <category>]` — oder
+  **Mehrere Familien in einem Aufruf**: `aoex install --family pkgm --family prot --family wfen [--category <category>]` — oder
   `aoex install --all true`; eine Karte pro Familie in Abhängigkeitsreihenfolge
   (`family-deps.yaml`, umgekehrt für `uninstall`), Halt beim ersten
   Fehler, außer bei `--keep-going true`, mit einer Zusammenfassungszeile (ok / failed / not
