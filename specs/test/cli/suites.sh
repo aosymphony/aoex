@@ -98,18 +98,9 @@ for pair in icas:asim icsv:icsm ifas:asfm ifsv:icsf iclc:iclm pasm:aspm uasm:asu
     grep -q "the family $was is now $now — \`aoex $now show config\`" "$tmp/alias.txt"
     uninstall "$now"
 done
-# the suites uars and idas are iams, Identity and Access Management (user 2026-12-23): the old names run as iams   # RENAME-KEEP
-# for one release and say the new name
-install usrm
-for was in uars idas; do   # RENAME-KEEP
-    aoex "$was" > "$tmp/iams-alias.txt" 2>"$tmp/alias.txt"
-    grep -q '^iams — Identity and access management, a suite' "$tmp/iams-alias.txt"
-    grep -q "the family $was is now iams" "$tmp/alias.txt"
-done
-uninstall usrm
 # REFUSED BY THEIR OLD NAMES, each naming the new one — their one release as an alias is over: the GUI family fgui   # RENAME-KEEP
-# (guip now), pkmg (pkgm) and ctnr (pkct), user 2026-12-22 and 2026-12-23. As a command, as --family and as   # RENAME-KEEP
-# --package; and also while only the old program is there
+# (guip now), pkmg (pkgm) and ctnr (pkct), the suites uars and idas (iams), user 2026-12-22 and 2026-12-23. As a   # RENAME-KEEP
+# command and as --package; and also while only the old program is there
 refused() { # $1 = the old name, $2 = the new one
     local rc p
     for p in "$2" "$1"; do
@@ -128,6 +119,8 @@ refused() { # $1 = the old name, $2 = the new one
 refused fgui guip   # RENAME-KEEP
 refused pkmg pkgm   # RENAME-KEEP
 refused ctnr pkct   # RENAME-KEEP
+refused uars iams   # RENAME-KEEP
+refused idas iams   # RENAME-KEEP
 # the family user (usrm now, user management — user 2026-12-08) is refused by its old name, naming the new command
 install usrm
 old=user   # in a variable: the fleet's command scanners read literal words, and user is no family any more

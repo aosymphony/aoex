@@ -1016,6 +1016,9 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
     ("fgui", "guip"), // RENAME-KEEP
     ("pkmg", "pkgm"), // RENAME-KEEP
     ("ctnr", "pkct"), // RENAME-KEEP
+    // user 2026-12-23: the suites uars and idas are iams, Identity and Access Management; their one release as an alias is over
+    ("uars", "iams"), // RENAME-KEEP
+    ("idas", "iams"), // RENAME-KEEP
 ];
 
 /// FAMILIES RENAMED WITH AN ALIAS for one release: `aoex <old> …` runs as
@@ -1023,12 +1026,8 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
 /// 2026-12-05: "keeps working as an alias for one release").
 const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("obss", "mobs"),
-    // the suite idau was uars (user 2026-12-13), and uars and idas are iams, the
-    // Identity and Access Management suite (user 2026-12-23): the old names run as
-    // iams for one release, with the notice — then they move to RENAMED_FAMILIES
+    // the suite idau was uars (user 2026-12-13), and is iams with it (user 2026-12-23)
     ("idau", "iams"),
-    ("uars", "iams"), // RENAME-KEEP
-    ("idas", "iams"), // RENAME-KEEP
     // user 2026-12-05: idnt is idpr (the identity provider interface), iris is idra (identity provider Rauthy)
     ("idnt", "idpr"),
     ("iris", "idra"),
@@ -1097,7 +1096,7 @@ mod renamed_tests {
         let u = renamed_family(&["user", "list", "local-accounts"]).unwrap(); // the split family
         assert!(u.contains("renamed to usrm") && u.contains("`aoex usrm list local-accounts`"), "{u}");
         assert!(aliased_family(&["user", "list", "local-accounts"]).is_none(), "user is no alias any more");
-        for (old, new) in [("fgui", "guip"), ("pkmg", "pkgm"), ("ctnr", "pkct")] { // RENAME-KEEP
+        for (old, new) in [("fgui", "guip"), ("pkmg", "pkgm"), ("ctnr", "pkct"), ("uars", "iams"), ("idas", "iams")] { // RENAME-KEEP
             let m = renamed_family(&[old, "show", "config"]).unwrap();
             assert!(m.contains(&format!("the family {old} was renamed to {new} — `aoex {new} show config`")), "{m}");
             assert!(aliased_family(&[old, "show", "config"]).is_none(), "{old} is no alias any more");
@@ -1118,8 +1117,6 @@ mod renamed_tests {
         assert_eq!(aliased_family(&["obss", "check"]), Some("mobs"));
         assert_eq!(aliased_family(&["mobs", "check"]), None);
         assert_eq!(aliased_family(&["idau", "list", "accounts"]), Some("iams"));
-        assert_eq!(aliased_family(&["uars", "list", "roles"]), Some("iams")); // RENAME-KEEP
-        assert_eq!(aliased_family(&["idas", "show", "identity-provider"]), Some("iams")); // RENAME-KEEP
         assert_eq!(aliased_family(&["iams"]), None);
         assert_eq!(aliased_family(&["idnt", "show", "config"]), Some("idpr"));
         assert_eq!(aliased_family(&["iris", "show", "baseline"]), Some("idra"));
@@ -2177,8 +2174,8 @@ mod estate_tests {
     #[test]
     fn a_refused_family_name_selects_nothing_and_names_the_new_family() {
         let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let known = v(&["guip", "pkct", "pkgm", "prot"]);
-        for (old, new) in [("fgui", "guip"), ("pkmg", "pkgm"), ("ctnr", "pkct")] { // RENAME-KEEP
+        let known = v(&["guip", "iams", "pkct", "pkgm", "prot"]);
+        for (old, new) in [("fgui", "guip"), ("pkmg", "pkgm"), ("ctnr", "pkct"), ("uars", "iams"), ("idas", "iams")] { // RENAME-KEEP
             for args in [&["--family", old][..], &[&format!("--family=ao-{old}")], &[old, "host"], &["--family", "prot", "--family", old]] {
                 let e = select_families("update", args, &known).unwrap_err();
                 assert!(e.contains(&format!("the family {old} was renamed to {new} — `aoex update --family {new}`")), "{args:?}: {e}");
