@@ -36,7 +36,10 @@ aoex mobs > "$tmp/mobs.txt"
 grep -q '^mobs — Monitoring and Observability, a suite' "$tmp/mobs.txt"
 grep -qE '^  moni +product +installed ' "$tmp/mobs.txt"
 grep -qE '^  obsv +product +not installed .*install: `aoex install --family obsv`' "$tmp/mobs.txt"
-grep -qE '^  prbl +substrate +installed .*no commands of its own' "$tmp/mobs.txt"
+grep -qE '^  prbl +substrate +not installed .*install: `aoex install --family prbl`' "$tmp/mobs.txt"
+# a library member (usrl of iams) is compiled into the others: always there, no commands
+aoex iams > "$tmp/iams.txt"
+grep -qE '^  usrl +substrate +installed .*no commands of its own' "$tmp/iams.txt"
 for t in 'Watch: ' 'Investigate: ' 'Alert: ' 'Report: ' 'Configure: '; do grep -q "^$t" "$tmp/mobs.txt"; done
 grep -qE '^  moni +.*check run' "$tmp/mobs.txt"
 grep -q '^  obsv   (not installed — `aoex install --family obsv`)' "$tmp/mobs.txt"
