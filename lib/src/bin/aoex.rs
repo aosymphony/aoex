@@ -1011,6 +1011,11 @@ const RENAMED_FAMILIES: &[(&str, &str)] = &[
     // no commands) and usrm (user management, every command of user's); its
     // one release as an alias is over
     ("user", "usrm"),
+    // user 2026-12-22 and 2026-12-23: the GUI family is guip (the gui product), the family of
+    // packages is pkgm, the one of package containers is pkct; their one release as an alias is over
+    ("fgui", "guip"), // RENAME-KEEP
+    ("pkmg", "pkgm"), // RENAME-KEEP
+    ("ctnr", "pkct"), // RENAME-KEEP
 ];
 
 /// FAMILIES RENAMED WITH AN ALIAS for one release: `aoex <old> …` runs as
@@ -1040,12 +1045,6 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("icaf", "asfm"), // RENAME-KEEP
     ("sprm", "asrm"), // RENAME-KEEP
     ("invt", "estm"), // RENAME-KEEP
-    // user 2026-12-22: the GUI family is guip, the gui product; the old name runs as the new one for one release
-    ("fgui", "guip"), // RENAME-KEEP
-    // user 2026-12-23: the family pkgm is pkgm; the old name runs as the new one for one release
-    ("pkmg", "pkgm"), // RENAME-KEEP
-    // user 2026-12-23: the family ctnr is pkct, package containers; the old name runs as the new one for one release // RENAME-KEEP
-    ("ctnr", "pkct"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -1072,10 +1071,16 @@ fn aliased_known(word: &str, known: &[String]) -> Option<&'static str> {
     known.iter().any(|k| k == new).then_some(new)
 }
 
+/// The new name of a refused old family name, or None.
+fn renamed_to(word: &str) -> Option<&'static str> {
+    RENAMED_FAMILIES.iter().find(|(o, _)| *o == word).map(|(_, n)| *n)
+}
+
 /// The refusal of a renamed family's old name: the new command, or None for
 /// a name that is not an old one.
 fn renamed_family(args: &[&str]) -> Option<String> {
-    let (old, new) = RENAMED_FAMILIES.iter().find(|(o, _)| Some(o) == args.first())?;
+    let old = args.first()?;
+    let new = renamed_to(old)?;
     Some(format!("aoex {old}: the family {old} was renamed to {new} — `aoex {new} {}`", args[1..].join(" ")))
 }
 
@@ -1092,6 +1097,11 @@ mod renamed_tests {
         let u = renamed_family(&["user", "list", "local-accounts"]).unwrap(); // the split family
         assert!(u.contains("renamed to usrm") && u.contains("`aoex usrm list local-accounts`"), "{u}");
         assert!(aliased_family(&["user", "list", "local-accounts"]).is_none(), "user is no alias any more");
+        for (old, new) in [("fgui", "guip"), ("pkmg", "pkgm"), ("ctnr", "pkct")] { // RENAME-KEEP
+            let m = renamed_family(&[old, "show", "config"]).unwrap();
+            assert!(m.contains(&format!("the family {old} was renamed to {new} — `aoex {new} show config`")), "{m}");
+            assert!(aliased_family(&[old, "show", "config"]).is_none(), "{old} is no alias any more");
+        }
     }
 
     /// No table may send a live name anywhere (a loop, or a refusal of the
@@ -1121,12 +1131,6 @@ mod renamed_tests {
             assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
             assert_eq!(aliased_family(&[new, "list", "assets"]), None);
         }
-        assert_eq!(aliased_family(&["fgui", "--version"]), Some("guip")); // RENAME-KEEP
-        assert_eq!(aliased_family(&["guip", "--version"]), None);
-        assert_eq!(aliased_family(&["pkmg", "pack", "--help"]), Some("pkgm")); // RENAME-KEEP
-        assert_eq!(aliased_family(&["pkgm", "pack", "--help"]), None); // RENAME-KEEP (until the sweep the two names are one)
-        assert_eq!(aliased_family(&["ctnr", "build", "--help"]), Some("pkct")); // RENAME-KEEP
-        assert_eq!(aliased_family(&["pkct", "build", "--help"]), None); // RENAME-KEEP (until the sweep the two names are one)
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
             assert!(!RENAMED_FAMILIES.iter().any(|(o, _)| o == old), "{old} is refused and aliased");
@@ -1644,6 +1648,10 @@ fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Select
             return Err(ao_refusal(verb));
         }
         if !known.iter().any(|k| k == f) {
+            // a renamed family's old name, its one release over: refused, with the new one
+            if let Some(new) = renamed_to(f).filter(|_| named || sel.families.is_empty()) {
+                return Err(format!("the family {f} was renamed to {new} — `aoex {verb} --family {new}`"));
+            }
             return if named { Err(format!("`{word}` is not a family of this fleet; the families: {}", known.join(", "))) } else { Ok(false) };
         }
         if !sel.families.iter().any(|x| x == f) {
@@ -2155,13 +2163,27 @@ mod estate_tests {
     #[test]
     fn an_aliased_family_name_selects_the_new_family() {
         let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let after = v(&["guip", "prot"]);
-        for args in [&["--family", "fgui"][..], &["--family=ao-fgui"], &["fgui", "host"]] { // RENAME-KEEP
-            assert_eq!(select_families("update", args, &after).unwrap().families, v(&["guip"]), "{args:?}");
+        let after = v(&["estm", "prot"]);
+        for args in [&["--family", "invt"][..], &["--family=ao-invt"], &["invt", "host"]] { // RENAME-KEEP
+            assert_eq!(select_families("update", args, &after).unwrap().families, v(&["estm"]), "{args:?}");
         }
-        let before = v(&["fgui", "prot"]); // RENAME-KEEP
-        assert_eq!(select_families("update", &["--family", "fgui"], &before).unwrap().families, before[..1].to_vec()); // RENAME-KEEP
-        assert!(select_families("update", &["--family", "fgui"], &v(&["prot"])).unwrap_err().contains("not a family")); // RENAME-KEEP
+        let before = v(&["invt", "prot"]); // RENAME-KEEP
+        assert_eq!(select_families("update", &["--family", "invt"], &before).unwrap().families, before[..1].to_vec()); // RENAME-KEEP
+        assert!(select_families("update", &["--family", "invt"], &v(&["prot"])).unwrap_err().contains("not a family")); // RENAME-KEEP
+    }
+
+    /// A REFUSED OLD NAME selects nothing, in every form, and the refusal
+    /// names the new family.
+    #[test]
+    fn a_refused_family_name_selects_nothing_and_names_the_new_family() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let known = v(&["guip", "pkct", "pkgm", "prot"]);
+        for (old, new) in [("fgui", "guip"), ("pkmg", "pkgm"), ("ctnr", "pkct")] { // RENAME-KEEP
+            for args in [&["--family", old][..], &[&format!("--family=ao-{old}")], &[old, "host"], &["--family", "prot", "--family", old]] {
+                let e = select_families("update", args, &known).unwrap_err();
+                assert!(e.contains(&format!("the family {old} was renamed to {new} — `aoex update --family {new}`")), "{args:?}: {e}");
+            }
+        }
     }
 
     /// TODAY'S FORM of each of the six estate commands: the family, the
@@ -2580,6 +2602,11 @@ fn general_command(verb: &str, args: &[&str], elapsed: bool, started: Instant) -
     if let Some(new) = aliased_family(&[family]).filter(|new| !old_program_only(family, new)) {
         eprintln!("aoex {verb}: the family {family} is now {new} — `--package {new}` (the old name goes after one release)");
         family = new;
+    }
+    // its one release over: refused, with the new one
+    if let Some(new) = renamed_to(family) {
+        eprintln!("aoex {verb}: the family {family} was renamed to {new} — `--package {new}`");
+        return EXIT_USAGE;
     }
 
     let env = Env::from_process();
