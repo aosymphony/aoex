@@ -6,7 +6,7 @@
 # alias's name wins over it; `delete` removes it.
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 plugin prot
-prefs="$AO_DATA/ao/fgui-prefs"
+prefs="$AO_DATA/ao/guip-prefs"
 
 out=$(aoex alias set pl --command "prot list jobs --state 'not done'" --dry-run true); grep -q 'DRY RUN' <<<"$out"
 test ! -d "$prefs"

@@ -93,7 +93,7 @@ Die Kommandos einer Suite sind die Vereinigung der Kommandos ihrer Mitglieder �
 - Die beiden Satzstellungen (`aoex vift vm start …`) und der andere Numerus des Objekts gehen an das Produkt, dessen Spezifikation das Kommando hat.
 - Einer Suite in der Suite wird bis zu ihren Produkten nach unten gefolgt.
 - Kommandos eines Mitglieds, die keine Gruppe aufnimmt, werden unter „Other“ gezeigt: Nichts geht verloren; die Prüfung check-suites hält diese Liste leer.
-- `aoex <suite> list products` (oder `products list`) ist das Router-Kommando jeder Suite: die Mitgliedsprodukte der Suite — mit ihrem Kurztext, ihrer Edition, ihrer Klasse, installiert oder nicht und der Version, ihren Daemons, ihrer Dashboard-Gesundheit und ihrem GUI-Port; `--json` für ein Programm. Der GUI-Daemon beantwortet es (`aoex fgui list products --suite <suite>`).
+- `aoex <suite> list products` (oder `products list`) ist das Router-Kommando jeder Suite: die Mitgliedsprodukte der Suite — mit ihrem Kurztext, ihrer Edition, ihrer Klasse, installiert oder nicht und der Version, ihren Daemons, ihrer Dashboard-Gesundheit und ihrem GUI-Port; `--json` für ein Programm. Der GUI-Daemon beantwortet es (`aoex guip list products --suite <suite>`).
 - Eine Suite hat keine Benchmark-Kommandos: Die Benchmarks gehören der Familie bnch (`aoex bnch run | list --family <product>`).
 - Die Gruppierung wird von `fndn_prim::suites` berechnet, ein Leser für aoex, die GUI und die Prüfung.
 

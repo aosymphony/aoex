@@ -118,7 +118,7 @@ you drive it.
 ## User aliases
 
 - `aoex alias set <name> --command "<family> <command> …"` keeps a command line under a short name for the account; `aoex <name> [more words]` runs `aoex <command> [more words]`.
-- The aliases are the account's preferences (cfgs: `$AO_DATA/ao/fgui-prefs/<account>.json`, key `aoex.aliases`, mode 0600); the account is the session's, or the operating-system user on an estate without accounts.
+- The aliases are the account's preferences (cfgs: `$AO_DATA/ao/guip-prefs/<account>.json`, key `aoex.aliases`, mode 0600); the account is the session's, or the operating-system user on an estate without accounts.
 - An alias never shadows: `set` refuses aoex's own commands, a family the dispatcher resolves or knows by name, and every family of the registry; at dispatch a resolvable family wins over an alias of the same name.
 - An alias expands once: an alias in an alias is not followed.
 - `aoex alias list`, `aoex alias delete <name>`; every change takes `--dry-run true`.

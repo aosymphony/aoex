@@ -2,7 +2,7 @@
 //! line — `aoex alias set pl --command "prot list jobs --state running"`,
 //! then `aoex pl --limit 5` runs `aoex prot list jobs --state running --limit 5`.
 //!
-//! * The aliases are the account's preferences (cfgs, `$AO_DATA/ao/fgui-prefs/
+//! * The aliases are the account's preferences (cfgs, `$AO_DATA/ao/guip-prefs/
 //!   <account>.json`, the key `aoex.aliases`: name → command line), so they
 //!   follow the account in the GUI's Configuration window too.
 //! * An alias never shadows: its name may not be one of aoex's own commands,
