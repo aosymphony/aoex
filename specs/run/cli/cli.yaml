@@ -33,7 +33,9 @@ about_long: |-
   refused. The ESTATE verbs (user-ruled 2026-10-20): `aoex
   install|uninstall|update|verify|rebuild|build --family <family>
   [--category <category>]` run the family's estate card of that name
-  through the workflow engine with FAMILY=<family>; `aoex install
+  through the workflow engine with FAMILY=<family>; for one family
+  `aoex <family> install`, `aoex install <family>` and `aoex install
+  --family <family>` are one call (uninstall the same); `aoex install
   --family ao` is refused — the platform family
   is installed from its checkout (`scripts/aoex.sh install ao`); no
   family may be named like an estate verb.
@@ -309,9 +311,15 @@ commands:
       $AO_HOME/ao/REPOS.toml). `aoex install --family ao` is refused: the platform
       family is installed from its checkout — `scripts/aoex.sh install ao`.
       The driver's own options (--release <tag>, --engine-restart idle …)
-      come last and are handed on. The former form `aoex install <family>…
-      [category…]` and a switch without its value are taken with a
-      warning until v1.1.71.
+      come last and are handed on. A category, a component and a second
+      family always have their parameter, a switch always has its value.
+      One family: `aoex <family> install`; `aoex install <family>` and
+      `aoex install --family <family>` are the same call (sdlc and prvd
+      by --family only: they have commands of these names themselves).
+      Several families: --family repeated; every family: --all true.
+    positionals:
+    - name: family
+      required: false
     parameters:
       family:
         help: |-
@@ -378,9 +386,15 @@ commands:
       $AO_HOME/ao/REPOS.toml). `aoex uninstall --family ao` is refused: the platform
       family is installed from its checkout — `scripts/aoex.sh uninstall ao`.
       The driver's own options (--release <tag>, --engine-restart idle …)
-      come last and are handed on. The former form `aoex uninstall <family>…
-      [category…]` and a switch without its value are taken with a
-      warning until v1.1.71.
+      come last and are handed on. A category, a component and a second
+      family always have their parameter, a switch always has its value.
+      One family: `aoex <family> uninstall`; `aoex uninstall <family>` and
+      `aoex uninstall --family <family>` are the same call (sdlc and prvd
+      by --family only: they have commands of these names themselves).
+      Several families: --family repeated; every family: --all true.
+    positionals:
+    - name: family
+      required: false
     parameters:
       family:
         help: |-
@@ -465,9 +479,9 @@ commands:
       $AO_HOME/ao/REPOS.toml). `aoex update --family ao` is refused: the platform
       family is installed from its checkout — `scripts/aoex.sh update ao`.
       The driver's own options (--release <tag>, --engine-restart idle …)
-      come last and are handed on. The former form `aoex update <family>…
-      [category…]` and a switch without its value are taken with a
-      warning until v1.1.71.
+      come last and are handed on. The family, a category and a component
+      always have their parameter, a switch always has its value:
+      `aoex <family> update` may be a command of the family itself.
     parameters:
       family:
         help: |-
@@ -534,9 +548,9 @@ commands:
       $AO_HOME/ao/REPOS.toml). `aoex verify --family ao` is refused: the platform
       family is installed from its checkout — `scripts/aoex.sh verify ao`.
       The driver's own options (--release <tag>, --engine-restart idle …)
-      come last and are handed on. The former form `aoex verify <family>…
-      [category…]` and a switch without its value are taken with a
-      warning until v1.1.71.
+      come last and are handed on. The family, a category and a component
+      always have their parameter, a switch always has its value:
+      `aoex <family> verify` may be a command of the family itself.
     parameters:
       family:
         help: |-
@@ -602,9 +616,9 @@ commands:
       (REPOS.toml). `aoex rebuild --family ao` is refused: the platform family is built
       from its checkout — `scripts/aoex.sh rebuild ao`.
       The driver's own options (--release <tag>, --engine-restart idle …)
-      come last and are handed on. The former form `aoex rebuild <family>…
-      [category…]` and a switch without its value are taken with a
-      warning until v1.1.71.
+      come last and are handed on. The family, a category and a component
+      always have their parameter, a switch always has its value:
+      `aoex <family> rebuild` may be a command of the family itself.
     parameters:
       family:
         help: |-
@@ -670,9 +684,9 @@ commands:
       (REPOS.toml). `aoex build --family ao` is refused: the platform family is built
       from its checkout — `scripts/aoex.sh build ao`.
       The driver's own options (--release <tag>, --engine-restart idle …)
-      come last and are handed on. The former form `aoex build <family>…
-      [category…]` and a switch without its value are taken with a
-      warning until v1.1.71.
+      come last and are handed on. The family, a category and a component
+      always have their parameter, a switch always has its value:
+      `aoex <family> build` may be a command of the family itself.
     parameters:
       family:
         help: |-

@@ -1,5 +1,5 @@
 ---
-translated_from: {source: ../README.md, sha256: 2bf63a8d720dfb0411aaca3761aaa4e0797ff92e1284a82f650654735e3ccd55, lang: de}
+translated_from: {source: ../README.md, sha256: 31efb2908d715eb6eaf07a56fb69f28d423683f39a525b0553a4501330e17886, lang: de}
 ---
 
 # aoex — der Executor der AO-Familie (`aoex`)
@@ -32,9 +32,9 @@ Sie sie steuern.
   alten Namen:
   - `dvop` (jetzt `sdlc`), `user` (jetzt `usrm`), `fgui` (jetzt `guip`), `pkmg` (jetzt `pkgm`), `ctnr` (jetzt `pkct`), `uars` und `idas` (jetzt `iams`)
   - eine zuletzt umbenannte Familie läuft noch unter ihrem alten Namen, mit einem Hinweis, der den neuen nennt
-- **Bestandskommandos** — `aoex install --family <family>
-  [--category <category>]`, und `uninstall`, `update`, `verify`, `rebuild`, `build` auf dieselbe Weise:
-  `aoex install --family prot` führt die Karte `install` der Familie sdlc aus
+- **Bestandskommandos** — `aoex <family> install [--category <category>]` und
+  `aoex <family> uninstall`; `aoex update --family <family>`, und `verify`, `rebuild`, `build` auf dieselbe Weise:
+  `aoex prot install` führt die Karte `install` der Familie sdlc aus
   (`specs/run/wf/base/install.yaml`, gefunden unter `$AO_HOME/sdlc`, sonst
   `$AO_FLEET_ROOT/sdlc`),
   und zwar über die Workflow-Engine — `aoex wfen
@@ -50,13 +50,20 @@ Sie sie steuern.
   mit der Aktion zuerst, `scripts/aoex.sh install ao` — die jede
   Familie annimmt, ao eingeschlossen. Keine Familie darf wie ein Bestandskommando heißen (ein
   Test prüft es, wie er die prvd-Kommandos prüft).
+  **Eine Familie, drei gleiche Formen**: `aoex prot install` = `aoex install prot` =
+  `aoex install --family prot`, und ebenso für `uninstall`. Sie sind ein Aufruf, mit
+  denselben Optionen: Das Recht, die Freigabe und der festgehaltene Lauf sind dieselben.
+  Für eine Familie die erste Form, für mehrere `--family` wiederholt, für alle Familien `--all true`.
+  Die Familien `sdlc` und `prvd` haben selbst Kommandos mit diesen Namen und werden daher nur mit `--family` genannt.
+  `update`, `verify`, `rebuild` und `build` nehmen immer `--family`: `aoex <family> verify` kann
+  ein Kommando der Familie selbst sein.
   **Mehrere Familien in einem Aufruf**: `aoex install --family pkgm --family prot --family wfen [--category <category>]` — oder
   `aoex install --all true`; eine Karte pro Familie in Abhängigkeitsreihenfolge
   (`family-deps.yaml`, umgekehrt für `uninstall`), Halt beim ersten
   Fehler, außer bei `--keep-going true`, mit einer Zusammenfassungszeile (ok / failed / not
   run). Jede Familie bringt weiterhin ihre eigene Hülle mit (`--install-deps`
   des Treibers, Vorgabe true).
-  **Die frühere Form** — die Familie und die Kategorie als Positionswörter, ein Schalter
+  **Die frühere Form** — mehrere Familien oder die Kategorie als Positionswörter, ein Schalter
   ohne seinen Wert — wird mit einer Meldung abgelehnt, die die heutige
   Form nennt (`specs/run/cli/former.yaml`).
 - **Die Kommandos des Installationsmoduls** — `aoex families …` und `aoex licence …`
@@ -93,7 +100,7 @@ Sie sie steuern.
 - PowerShell: `aoex completion powershell | Out-String | Invoke-Expression`, oder die Ausgabe in `$PROFILE`.
 - Das Skript übergibt die getippten Wörter an das verborgene `aoex __complete <words…>`, das einen Kandidaten pro Zeile ausgibt.
 - Das erste Wort: die eigenen Kommandos von aoex und jede Familie, die der Dispatcher auflöst (und die mitgelieferten bekannten Namen).
-- Die eigenen Kommandos von aoex vervollständigen ihre Wörter: `list plugins`, `plugin list|path <family>`, `completion <shell>`, die Flags der Bestandskommandos, einen Wert von `--family`, einen Wert von `--category`.
+- Die eigenen Kommandos von aoex vervollständigen ihre Wörter: `list plugins`, `plugin list|path <family>`, `completion <shell>`, die Flags der Bestandskommandos, die Familie nach `install` und `uninstall`, einen Wert von `--family`, einen Wert von `--category`.
 - Eine Familie vervollständigt aus ihrer eigenen Kommandozeile, gelesen aus dem verborgenen `gen-specs-cli` des Binarys (dieselbe Stelle, die `--ask` liest): ihre Kommandowörter, dann ihre Flags, nach einem Flag dessen Aufzählung.
 - Die Kommandozeile der Familie wird je Version des Binarys (Größe und Änderungszeit) in `$AO_HOME/cache/completion/<family>-<size>-<mtime>.yaml` zwischengespeichert; ein neues Binary ersetzt die alte Datei.
 - Die Vervollständigung führt nie ein Kommando einer Familie aus; eine Familie, die sich nicht selbst beschreibt, vervollständigt nichts, und die Shell weicht auf Dateinamen aus.
@@ -117,7 +124,7 @@ Sie sie steuern.
 
 - `aoex families search <word>… [--class suite|product|substrate|utility] [--output json]` listet die installierbaren Familien des Flottenregisters (`REPOS.toml`, ohne ausgemusterte, eingebettete und Werkzeuge der Flotte), deren Name, Kurzname, Beschreibung, Suite, Klasse, Edition oder Art jedes Wort enthält, ohne Rücksicht auf Groß- und Kleinschreibung.
 - Eine Zeile pro Familie: Name, Klasse, Edition, Suite, `installed` oder `-`, Beschreibung; `--output json` (oder der Agentenmodus) gibt dasselbe als JSON-Liste.
-- `aoex install --family <family>` installiert einen Treffer; die übrigen Kommandos von `aoex families` bleiben die des Installationsmoduls (sdlc).
+- `aoex <family> install` installiert einen Treffer; die übrigen Kommandos von `aoex families` bleiben die des Installationsmoduls (sdlc).
 
 ## Aliasse des Benutzers
 

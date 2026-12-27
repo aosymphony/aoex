@@ -3,9 +3,16 @@
 aoex\-uninstall \- uninstall (aoex estate verb)
 .SH SYNOPSIS
 .nf
+aoex <family> uninstall [\-\-category <category>] [\-\-component <component>]... [\-\-dry\-run true] [\-\-purge true]
+aoex uninstall <family> [\-\-category <category>] [\-\-component <component>]... [\-\-dry\-run true] [\-\-purge true]
 aoex uninstall \-\-family <family>... | \-\-all true [\-\-category <category>] [\-\-component <component>]... [\-\-keep\-going true] [\-\-dry\-run true] [\-\-purge true]
 .fi
 .SH DESCRIPTION
+One family: `aoex <family> <verb>`; `aoex <verb> <family>` and
+`aoex <verb> \-\-family <family>` are the same call, with the same options.
+Several families: \-\-family repeated. Every family: \-\-all true. The
+families sdlc and prvd are named by \-\-family only, because they
+have commands of these names themselves.
 Estate verb: run the sdlc family's card of this name
 (specs/run/wf/base/<verb>.yaml) through the workflow engine
 (aoex wfen workflow run \-\-file <card>) with FAMILY=<family>;
@@ -20,7 +27,7 @@ Several families (\-\-family repeated) or \-\-all true
 run one card each, in dependency order (family\-deps.yaml;
 reversed for uninstall), stopping at the first failure unless
 \-\-keep\-going true; each family still brings its own closure.
-The former form, aoex <verb> <family>... [category...], and a switch
-without its value are taken with a warning until v1.1.71.
+A category, a component and a second family always have their
+parameter, a switch always has its value.
 .SH SEE ALSO
 aoex(1).

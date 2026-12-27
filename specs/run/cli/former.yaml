@@ -3,6 +3,9 @@ family: aoex
 until: v1.1.71
 commands: []
 flags: []
+# ONE family as a word alone is no former form of install and uninstall: aoex install prot = aoex prot install = aoex install --family prot
+# (cli.yaml declares the word). A second family, the category and a component as words are one, for all six commands; a family word is
+# one for update, verify, rebuild and build, and for the families sdlc and prvd (they have an install or uninstall of their own).
 positionals:       # the family and the category as positional words: aoex install prot host all -> aoex install --family prot --category host --component all
   - {command: install, flags: [--family, --category, --component], repeat: true}
   - {command: uninstall, flags: [--family, --category, --component], repeat: true}

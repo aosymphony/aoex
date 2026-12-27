@@ -11,6 +11,8 @@ aoex gen\-specs\-cli \-\-package <family>
 aoex gen\-man \-\-package <family> [\-\-out <dir>]
 aoex keygen \-\-package <family> [args]
 aoex <family> prvd [args...]
+aoex <family> install|uninstall [\-\-category <category>]
+aoex install|uninstall <family> [\-\-category <category>]
 aoex install|uninstall|update|verify|rebuild|build \-\-family <family>... | \-\-all true [\-\-category <category>]
 aoex mcp serve [\-\-transport stdio|http] [\-\-listen ADDR] [\-\-tls\-cert FILE] [\-\-tls\-key FILE]
 aoex mcp list tools [\-\-output text|json]
@@ -26,9 +28,11 @@ hidden verb of the same name; `\-\-package aoex` names the
 dispatcher itself. `aoex <family> prvd ...` is the same
 command as `aoex prvd <family> ...` \(em the family's
 providers \(em and a family named like a prvd verb is refused.
-The ESTATE verbs install, uninstall, update and verify run the
-sdlc family's card of that name through the workflow engine with
-FAMILY=<family>; `aoex install \-\-family ao` is refused \(em the platform
+The ESTATE verbs install, uninstall, update, verify, rebuild and
+build run the sdlc family's card of that name through the workflow
+engine with FAMILY=<family>; `aoex <family> install`, `aoex install
+<family>` and `aoex install \-\-family <family>` are one call
+(uninstall the same); `aoex install \-\-family ao` is refused \(em the platform
 family is installed from its checkout: `scripts/aoex.sh install ao`.
 .SH ASK
 \-\-ask (before the family) asks at the terminal for each must

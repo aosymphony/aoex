@@ -17,14 +17,14 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 1 |
 | CLI scenarios, tier journey-fake | `specs/test/cli/scenarios.tab` | 4 |
 | CLI scenarios, tier single-fake | `specs/test/cli/scenarios.tab` | 11 |
-| unit tests | `#[test]` in the crates' `src/` | 108 |
-| integration tests | `#[test]` in the crates' `tests/` | 44 |
+| unit tests | `#[test]` in the crates' `src/` | 112 |
+| integration tests | `#[test]` in the crates' `tests/` | 47 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex` | 84 | 40 | 0 |
+| `aoex` | 88 | 43 | 0 |
 | `aoex-mcp` | 24 | 4 | 0 |
 
 ## 2. The commands and their tests
@@ -61,6 +61,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `families search` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) |
 | `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
+| `install` | unit | `aoex` `no_family_has_an_install_of_its_own_unknown_to_the_router` | test | no family has an install of its own unknown to the router |
 | `install` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
 | `install` | unit | `aoex` `own_commands_complete_their_words` | test | own commands complete their words |

@@ -28,9 +28,9 @@ you drive it.
   old names:
   - `dvop` (now `sdlc`), `user` (now `usrm`), `fgui` (now `guip`), `pkmg` (now `pkgm`), `ctnr` (now `pkct`), `uars` and `idas` (now `iams`)
   - a family renamed most recently still runs under its old name, with a notice that names the new one
-- **Estate commands** — `aoex install --family <family>
-  [--category <category>]`, and `uninstall`, `update`, `verify`, `rebuild`, `build` the same way:
-  `aoex install --family prot` runs the sdlc family's `install` card
+- **Estate commands** — `aoex <family> install [--category <category>]` and
+  `aoex <family> uninstall`; `aoex update --family <family>`, and `verify`, `rebuild`, `build` the same way:
+  `aoex prot install` runs the sdlc family's `install` card
   (`specs/run/wf/base/install.yaml`, found under `$AO_HOME/sdlc`, else
   `$AO_FLEET_ROOT/sdlc`)
   through the workflow engine — `aoex wfen
@@ -46,13 +46,20 @@ you drive it.
   action-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate command (a
   test gates it, as it gates the prvd commands).
+  **One family, three equal forms**: `aoex prot install` = `aoex install prot` =
+  `aoex install --family prot`, and the same for `uninstall`. They are one call, with the
+  same options: the right, the approval and the recorded run are the same.
+  Use the first one for one family, `--family` repeated for several, `--all true` for every family.
+  The families `sdlc` and `prvd` have commands of these names themselves, so they are named by `--family` only.
+  `update`, `verify`, `rebuild` and `build` always take `--family`: `aoex <family> verify` may be
+  a command of the family itself.
   **Several families in one call**: `aoex install --family pkgm --family prot --family wfen [--category <category>]` — or
   `aoex install --all true`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
   failure unless `--keep-going true`, with a summary line (ok / failed / not
   run). Each family still brings its own closure (the driver's
   `--install-deps`, default true).
-  **The former form** — the family and the category as positional words, a switch
+  **The former form** — several families or the category as positional words, a switch
   without its value — is refused with a message that names today's
   form (`specs/run/cli/former.yaml`).
 - **The install module's words** — `aoex families …` and `aoex licence …`
@@ -89,7 +96,7 @@ you drive it.
 - PowerShell: `aoex completion powershell | Out-String | Invoke-Expression`, or the output in `$PROFILE`.
 - The script hands the typed words to the hidden `aoex __complete <words…>`, which prints one candidate per line.
 - The first word: aoex's own commands and every family the dispatcher resolves (and the shipped well-known names).
-- aoex's own commands complete their words: `list plugins`, `plugin list|path <family>`, `completion <shell>`, the estate commands' flags, a `--family` value, a `--category` value.
+- aoex's own commands complete their words: `list plugins`, `plugin list|path <family>`, `completion <shell>`, the estate commands' flags, the family after `install` and `uninstall`, a `--family` value, a `--category` value.
 - A family completes from its own command line, read from the binary's hidden `gen-specs-cli` (the seam `--ask` reads): its command words, then its flags, after a flag its enumeration.
 - The family's command line is cached per binary version (size and modification time) in `$AO_HOME/cache/completion/<family>-<size>-<mtime>.yaml`; a new binary replaces the old cache file.
 - Completion never runs a family command; a family that does not describe itself completes nothing and the shell falls back to file names.
@@ -113,7 +120,7 @@ you drive it.
 
 - `aoex families search <word>… [--class suite|product|substrate|utility] [--output json]` lists the installable families of the fleet registry (`REPOS.toml`, retired, embedded and fleet tooling left out) whose name, short name, description, suite, class, edition or kind holds every word, case ignored.
 - One line per family: name, class, edition, suite, `installed` or `-`, description; `--output json` (or agent mode) gives the same as a JSON list.
-- `aoex install --family <family>` installs a hit; the other `aoex families` words stay the install module's (sdlc).
+- `aoex <family> install` installs a hit; the other `aoex families` words stay the install module's (sdlc).
 
 ## User aliases
 
