@@ -112,7 +112,7 @@ you drive it.
 ## Plugin integrity
 
 - `aoex plugin record [--family <family>]… [--dry-run true]` writes the SHA-256 digest of every resolvable family binary — or of the ones named, merged with the others already recorded — to `$AO_HOME/config/aoex/plugins.sha256`, one `<hex>  aoex-<family>` line each (the `sha256sum` format).
-- `aoex plugin verify [--family <family>]… [--strict true]` prints one line per plugin: name, `ok` · `changed` · `unrecorded` · `missing`, path; exit 1 when one is changed, or unrecorded with `--strict true`.
+- `aoex plugin verify [--family <family>]… [--strict true]` prints one line per plugin: name, `ok` · `changed` · `unrecorded` · `missing`, path; exit 1 when one is changed, or unrecorded with `--strict true`. A line on stderr counts them (`84 plugin(s): 84 ok, 0 changed, 0 unrecorded, 0 missing`). When no binary was compared with a recorded digest — nothing is recorded — it says `NOTHING IS VERIFIED` and exits 1: a check that checked nothing is no success; `aoex plugin record` records the digests.
 - The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
 - With the default nothing is checked at dispatch.
 

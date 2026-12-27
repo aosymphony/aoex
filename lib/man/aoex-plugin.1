@@ -13,7 +13,9 @@ family resolves to. Plugin integrity: `record` writes the SHA\-256
 digest of every resolvable family binary (or the ones named, merged
 with the others) to $AO_HOME/config/aoex/plugins.sha256 (sha256sum
 format); `verify` compares: ok, changed (exit 1), unrecorded (exit 1
-with \-\-strict true), missing. The setting aoex.plugins.verify
+with \-\-strict true), missing, and counts them in a line on stderr;
+when no binary was compared with a digest it says NOTHING IS
+VERIFIED and exits 1. The setting aoex.plugins.verify
 (AO_AOEX_PLUGINS_VERIFY): command (default, only these commands
 check) or dispatch (every dispatch refuses a changed binary, exit 126).
 .SH SEE ALSO

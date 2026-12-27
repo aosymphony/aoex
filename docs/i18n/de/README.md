@@ -1,5 +1,5 @@
 ---
-translated_from: {source: ../README.md, sha256: 31efb2908d715eb6eaf07a56fb69f28d423683f39a525b0553a4501330e17886, lang: de}
+translated_from: {source: ../README.md, sha256: af329ab8b954e781f5164f414f81e575bc17fc0b472efd1cc6557a99ef9d7d56, lang: de}
 ---
 
 # aoex — der Executor der AO-Familie (`aoex`)
@@ -116,7 +116,7 @@ Sie sie steuern.
 ## Unversehrtheit der Plugins
 
 - `aoex plugin record [--family <family>]… [--dry-run true]` schreibt den SHA-256-Digest jedes auflösbaren Familien-Binarys — oder der genannten, zusammengeführt mit den schon festgehaltenen — nach `$AO_HOME/config/aoex/plugins.sha256`, je eine Zeile `<hex>  aoex-<family>` (das Format von `sha256sum`).
-- `aoex plugin verify [--family <family>]… [--strict true]` gibt eine Zeile pro Plugin aus: Name, `ok` · `changed` · `unrecorded` · `missing`, Pfad; Exit 1, wenn eines geändert ist, oder mit `--strict true` nicht festgehalten.
+- `aoex plugin verify [--family <family>]… [--strict true]` gibt eine Zeile pro Plugin aus: Name, `ok` · `changed` · `unrecorded` · `missing`, Pfad; Exit 1, wenn eines geändert ist, oder mit `--strict true` nicht festgehalten. Eine Zeile auf stderr zählt sie (`84 plugin(s): 84 ok, 0 changed, 0 unrecorded, 0 missing`). Wurde kein Programm mit einem festgehaltenen Digest verglichen — es ist nichts festgehalten —, sagt es `NOTHING IS VERIFIED` und endet mit Exit 1: eine Prüfung, die nichts geprüft hat, ist kein Erfolg; `aoex plugin record` hält die Digests fest.
 - Die Einstellung `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, oder `$AO_HOME/config/aoex/plugins.env`): `command` (Vorgabe — nur `aoex plugin verify` prüft) oder `dispatch` (jeder Aufruf prüft zuerst das Binary der Familie; ein geändertes wird abgelehnt, Exit 126; ein nicht festgehaltenes läuft).
 - Mit der Vorgabe wird beim Aufruf nichts geprüft.
 
