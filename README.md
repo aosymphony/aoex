@@ -1,9 +1,9 @@
 # aoex — the AO family executor (`aoex`)
 
-**One entrypoint for the whole family: `aoex <verb> [args…]`.** `aoex`
-is a kubectl-style dispatcher — it resolves the command to an `aoex-<verb>`
+**One entrypoint for the whole family: `aoex <family> [args…]`.** `aoex`
+is a kubectl-style dispatcher — it resolves the family to its `aoex-<family>`
 plugin binary and runs it with the remaining args passed through
-verbatim — as a child that receives the SIGTERM/SIGINT/SIGHUP sent to
+verbatim, as a child that receives the SIGTERM/SIGINT/SIGHUP sent to
 `aoex` and, on Linux, dies with `aoex` (PR_SET_PDEATHSIG), so killing
 `aoex` never leaves a family command running. It carries **zero product dependencies**: the commands (`obsv`,
 `wfen`, `pkgm`, `disc`, `extr`, …) are separate binaries discovered on disk,
@@ -15,8 +15,8 @@ you drive it.
 
 ## Surfaces
 
-- **CLI** — the `aoex` binary: `aoex <verb> …` dispatches; `aoex list
-  plugins` shows discovered + well-known commands; `aoex plugin path <verb>`
+- **CLI** — the `aoex` binary: `aoex <family> …` dispatches; `aoex list
+  plugins` shows discovered + well-known commands; `aoex plugin path <family>`
   prints the resolved binary. Agent mode (JSON help/output) is
   auto-detected via the shared `base-cli-common` conventions. The
   provider form (D17): `aoex <family> prvd …` is
@@ -26,7 +26,8 @@ you drive it.
 - **Renamed families** — a renamed family is refused by its old name
   (exit 2, "renamed to <new>"), with the new command; nothing runs. The
   old names:
-  - `dvop` (now `sdlc`)
+  - `dvop` (now `sdlc`), `user` (now `usrm`), `fgui` (now `guip`), `pkmg` (now `pkgm`), `ctnr` (now `pkct`), `uars` and `idas` (now `iams`)
+  - a family renamed most recently still runs under its old name, with a notice that names the new one
 - **Estate commands** — `aoex install --family <family>
   [--category <category>]`, and `uninstall`, `update`, `verify`, `rebuild`, `build` the same way:
   `aoex install --family prot` runs the sdlc family's `install` card
@@ -68,8 +69,7 @@ you drive it.
   ([`docs/md/mcp.md`](docs/md/mcp.md)).
 - **Library** — the `aoex` crate exposes the resolution API
   (`resolve`, `Env`, `Source`, `list_plugins`, `WELL_KNOWN_PLUGINS`) so a
-  product can build a **nested** dispatcher of its own (e.g. `ao-disc`'s
-  `aoex-disc-dispatch`).
+  product can build a **nested** dispatcher of its own.
 
 ## Query
 
@@ -89,7 +89,7 @@ you drive it.
 - PowerShell: `aoex completion powershell | Out-String | Invoke-Expression`, or the output in `$PROFILE`.
 - The script hands the typed words to the hidden `aoex __complete <words…>`, which prints one candidate per line.
 - The first word: aoex's own commands and every family the dispatcher resolves (and the shipped well-known names).
-- aoex's own commands complete their words: `list plugins`, `plugin list|path <family>`, `completion <shell>`, the estate verbs' flags, a `--family` value, a `--category` value.
+- aoex's own commands complete their words: `list plugins`, `plugin list|path <family>`, `completion <shell>`, the estate commands' flags, a `--family` value, a `--category` value.
 - A family completes from its own command line, read from the binary's hidden `gen-specs-cli` (the seam `--ask` reads): its command words, then its flags, after a flag its enumeration.
 - The family's command line is cached per binary version (size and modification time) in `$AO_HOME/cache/completion/<family>-<size>-<mtime>.yaml`; a new binary replaces the old cache file.
 - Completion never runs a family command; a family that does not describe itself completes nothing and the shell falls back to file names.
@@ -107,7 +107,7 @@ you drive it.
 - `aoex plugin record [--family <family>]… [--dry-run true]` writes the SHA-256 digest of every resolvable family binary — or of the ones named, merged with the others already recorded — to `$AO_HOME/config/aoex/plugins.sha256`, one `<hex>  aoex-<family>` line each (the `sha256sum` format).
 - `aoex plugin verify [--family <family>]… [--strict true]` prints one line per plugin: name, `ok` · `changed` · `unrecorded` · `missing`, path; exit 1 when one is changed, or unrecorded with `--strict true`.
 - The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or `$AO_HOME/config/aoex/plugins.env`): `command` (default — only `aoex plugin verify` checks) or `dispatch` (every dispatch checks the family binary first; a changed one is refused, exit 126; an unrecorded one runs).
-- Whether the check runs at every dispatch or at install only is open for a ruling; the default changes nothing at dispatch.
+- With the default nothing is checked at dispatch.
 
 ## Catalogue search
 
@@ -141,11 +141,11 @@ you drive it.
 
 ## Resolution order
 
-`aoex <verb>` looks for `aoex-<verb>` (`.exe` on Windows), first match wins:
+`aoex <family>` looks for `aoex-<family>` (`.exe` on Windows), first match wins:
 
-1. **`$AO_PLUGIN_DIR/aoex-<verb>`** — env override (dev/test).
-2. **Platform install dir** — `/opt/ao/bin` (Linux/macOS) /
-   `%ProgramFiles%\AOmation\AO\bin` (Windows).
+1. **`$AO_PLUGIN_DIR/aoex-<family>`** — env override (dev/test).
+2. **The install dir** — `$AO_HOME/bin`; without `AO_HOME`, `/opt/ao/bin`
+   (Linux/macOS) or `%ProgramFiles%\AOmation\AO\bin` (Windows).
 3. **The running `aoex`'s own directory** — kubectl-style "look next to
    me" (so `./target/debug/aoex wfen` finds `./target/debug/aoex-wfen`).
 4. **`$PATH`.**
@@ -173,7 +173,7 @@ A suite's commands are the union of its members' commands — its products, subs
 ## Platforms
 
 - The dispatcher resolves Windows paths and `.exe` names; the child's death with the dispatcher (PR_SET_PDEATHSIG) is Linux only; the fleet runs on RHEL 10.
-- The recorded run on Windows and macOS is the CI job `platforms` (`.github/workflows/ci.yml`, started by hand: workflow_dispatch): build and `cargo test -p aoex` on `macos-latest` and `windows-latest`, the bash scenarios on macOS, the log kept as the run's artifact `platform-run-<os>`.
+- No run on Windows or macOS is recorded yet; it is prepared as the CI job `platforms` (`.github/workflows/ci.yml`, started by hand: workflow_dispatch): build and `cargo test -p aoex` on `macos-latest` and `windows-latest`, the bash scenarios on macOS, the log kept as the run's artifact `platform-run-<os>`.
 - The integration tests `lib/tests/dispatch.rs` and `lib/tests/signals.rs` are Unix only; a Windows run builds and runs the unit tests.
 - A Windows build needs the dependencies to build there: `cfgs-lib` sets Unix file modes without a `cfg(unix)` guard (`stores.rs`, `save_prefs`) — the first Windows run names every such place.
 
@@ -181,24 +181,20 @@ A suite's commands are the union of its members' commands — its products, subs
 
 Layout follows [`../ao/LAYOUT-conventions.md`](../ao/LAYOUT-conventions.md).
 Kind: **Executor** — so it carries only a minimal `specs/deploy/docker/` image
-(the dispatcher binary) and no committed `man/`: the dispatcher parses argv
-by hand (kubectl-style), so there is no clap command tree for `clap_mangen`
-to render.
+(the dispatcher binary). The dispatcher parses argv by hand (kubectl-style),
+so its man pages (`lib/man/`) do not come from a clap command tree.
 
 ```
 ao-aoex/
 ├── Cargo.toml         workspace: lib/ (the dispatcher) and mcp/ (the MCP server ao-mcp)
 ├── Makefile           build / test / install / fmt / clippy / examples
-├── src/lib.rs         resolution API (resolve / Env / Source / list_plugins)
-├── src/bin/aoex.rs   the aoex dispatcher binary
-├── tests/dispatch.rs  integration tests (temp plugin binaries)
-├── deploy/
-│   └── docker/Dockerfile  minimal dispatcher-binary image
-├── scripts/
-│   ├── install.sh     install the aoex binary → $PREFIX/bin
-│   └── install-bin.sh install a prebuilt aoex binary → $PREFIX/bin
-└── specs/example/
-    └── 01-dispatch-introspect.sh   standalone dispatcher commands (smoke test)
+├── lib/src/lib.rs     resolution API (resolve / Env / Source / list_plugins)
+├── lib/src/bin/aoex.rs  the dispatcher; its parts in lib/src/bin/aoex/
+├── lib/man/           the man pages
+├── lib/tests/         integration tests (temp plugin binaries, signals)
+├── mcp/               the MCP server
+├── scripts/aoex.sh    the driver: build, test, install, verify
+└── specs/             settings, command line, deploy, examples, tests
 ```
 
 ## Dependencies / Dependents
@@ -211,14 +207,13 @@ dependencies are in-neighbours and dependents out-neighbours.
 **The Rust graph** — repos (families) importing each other's crates by
 git tag:
 
-- **rust-dependencies:** `ao-base` only — `base-cli-common` (shared
-  agent-mode / JSON-help CLI conventions). No product or domain
+- **rust-dependencies:** `base` (`base-cli-common`: agent mode, JSON help),
+  `clap` (`command-spec`), `cfgs` (the layers of a setting), `fndn`
+  (`fndn-prim`, `fndn-tls`) and `usrl` (the session file). No product
   dependencies.
-- **rust-dependents:** `ao-disc` (the `disc` family — its plugin
-  crates reuse the resolution API to build a nested per-product
-  dispatcher).
+- **rust-dependents:** none.
 
-Not part of the workflow graph as a node — every `aoex <verb> …` edge
+Not part of the workflow graph as a node — every `aoex <family> …` edge
 in that graph runs *through* this dispatcher; the repo itself
 integrates through the Rust graph only.
 
@@ -232,10 +227,10 @@ cargo test  --workspace
 ## Polyrepo integration
 
 HOW the Rust graph above is wired mechanically: `ao-aoex` resolves
-`base-cli-common` from `ao-base` by git tag; a gitignored
-`.cargo/config.toml` `[patch]` redirects it at the working
-`../base` checkout for co-development (standalone clones fetch the
-tag). The executor is its own repo rather than a binary buried in a
+its dependencies by git tag; a gitignored
+`.cargo/config.toml` `[patch]` redirects them at the working
+sibling checkouts for co-development (standalone clones fetch the
+tags). The executor is its own repo rather than a binary buried in a
 Library.
 
 ## Diagrams
