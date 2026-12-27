@@ -2976,14 +2976,20 @@ fn plugin_integrity(word: &str, args: &[&str], env: &Env) -> u8 {
         println!("recorded {n} digest(s) in {}", manifest.display());
         return 0;
     }
-    let mut bad = false;
+    let mut count = integrity::Count::default();
     for (fam, path) in &found {
         let actual = path.as_ref().and_then(|p| integrity::digest(p).ok());
         let st = integrity::state_of(recorded.get(fam), actual.as_deref());
-        bad |= st == integrity::State::Changed || (strict && st == integrity::State::Unrecorded);
         println!("{fam}\t{}\t{}", st.word(), path.as_ref().map(|p| p.display().to_string()).unwrap_or_default());
+        count.add(&st);
     }
-    u8::from(bad)
+    // the result in one line (stderr: stdout stays one line per plugin), and
+    // said plainly when no binary was compared with a digest
+    eprintln!("aoex plugin verify: {}", count.summary());
+    if count.nothing_verified() {
+        eprintln!("aoex plugin verify: NOTHING IS VERIFIED — no binary of {} was compared with a recorded digest ({}); `aoex plugin record` records the digests", if families.is_empty() { "any plugin" } else { "the plugins named" }, manifest.display());
+    }
+    u8::from(count.failed(strict))
 }
 
 fn print_help() {
@@ -3128,7 +3134,9 @@ fn gen_own_man(args: &[&str]) -> u8 {
              digest of every resolvable family binary (or the ones named, merged\n\
              with the others) to $AO_HOME/config/aoex/plugins.sha256 (sha256sum\n\
              format); `verify` compares: ok, changed (exit 1), unrecorded (exit 1\n\
-             with \\-\\-strict true), missing. The setting aoex.plugins.verify\n\
+             with \\-\\-strict true), missing, and counts them in a line on stderr;\n\
+             when no binary was compared with a digest it says NOTHING IS\n\
+             VERIFIED and exits 1. The setting aoex.plugins.verify\n\
              (AO_AOEX_PLUGINS_VERIFY): command (default, only these commands\n\
              check) or dispatch (every dispatch refuses a changed binary, exit 126).",
         ),
@@ -3519,7 +3527,7 @@ fn print_help_json(env: &Env) {
             },
             "plugin.verify": {
                 "path": ["plugin", "verify"],
-                "description": "Check every family binary against its recorded SHA-256 digest (ok, changed, unrecorded, missing); exit 1 when one is changed.",
+                "description": "Check every family binary against its recorded SHA-256 digest (ok, changed, unrecorded, missing); exit 1 when one is changed, and when no binary was compared with a digest (nothing recorded: nothing is verified).",
                 "flags": ["--family", "--strict"],
                 "subcommands": []
             },

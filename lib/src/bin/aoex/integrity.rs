@@ -7,7 +7,10 @@
 //!   `sha256sum` format, one `<hex>  aoex-<family>` line per binary.
 //! * `aoex plugin verify [--family <f>]… [--strict true]` compares: `ok`,
 //!   `changed` (exit 1), `unrecorded` (exit 1 with `--strict true`, else
-//!   only said), `missing` (recorded, no longer resolvable; said).
+//!   only said), `missing` (recorded, no longer resolvable; said). A line on
+//!   stderr counts them. When no binary was compared with a digest (nothing
+//!   recorded) it says NOTHING IS VERIFIED and exits 1: a check that
+//!   checked nothing is no success.
 //! * The setting `aoex.plugins.verify` (`AO_AOEX_PLUGINS_VERIFY`, or the
 //!   line in `$AO_HOME/config/aoex/plugins.env`): `command` (the default —
 //!   only the two commands above check) or `dispatch` (every dispatch checks
@@ -93,6 +96,49 @@ pub fn state_of(recorded: Option<&String>, actual: Option<&str>) -> State {
     }
 }
 
+/// THE RESULT of a `verify` over its plugins.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Count {
+    pub ok: usize,
+    pub changed: usize,
+    pub unrecorded: usize,
+    pub missing: usize,
+}
+
+impl Count {
+    pub fn add(&mut self, s: &State) {
+        match s {
+            State::Ok => self.ok += 1,
+            State::Changed => self.changed += 1,
+            State::Unrecorded => self.unrecorded += 1,
+            State::Missing => self.missing += 1,
+        }
+    }
+
+    /// plugins looked at
+    pub fn total(&self) -> usize {
+        self.ok + self.changed + self.unrecorded + self.missing
+    }
+
+    /// Plugins were looked at and NOT ONE binary was compared with a digest:
+    /// the check has verified nothing (no manifest, or none of them in it).
+    pub fn nothing_verified(&self) -> bool {
+        self.total() > 0 && self.ok + self.changed == 0
+    }
+
+    /// Does the check fail (exit 1)? A changed binary; an unrecorded one
+    /// with `--strict true`; and a check that verified nothing — it is no
+    /// success.
+    pub fn failed(&self, strict: bool) -> bool {
+        self.changed > 0 || (strict && self.unrecorded > 0) || self.nothing_verified()
+    }
+
+    /// the one line after the plugins' lines
+    pub fn summary(&self) -> String {
+        format!("{} plugin(s): {} ok, {} changed, {} unrecorded, {} missing", self.total(), self.ok, self.changed, self.unrecorded, self.missing)
+    }
+}
+
 /// is the setting `dispatch` (every dispatch checks)
 pub fn at_dispatch(home: Option<&Path>) -> bool {
     let v = std::env::var("AO_AOEX_PLUGINS_VERIFY").ok().filter(|v| !v.trim().is_empty()).or_else(|| {
@@ -150,6 +196,30 @@ mod tests {
         assert_eq!(state_of(Some(&r), Some("b")), State::Changed);
         assert_eq!(state_of(None, Some("b")), State::Unrecorded);
         assert_eq!(state_of(Some(&r), None), State::Missing);
+    }
+
+    #[test]
+    fn a_check_that_compared_nothing_is_no_success() {
+        let count = |states: &[State]| {
+            let mut c = Count::default();
+            states.iter().for_each(|s| c.add(s));
+            c
+        };
+        // nothing recorded: every plugin unrecorded — nothing verified, exit 1 without --strict too
+        let none = count(&[State::Unrecorded, State::Unrecorded, State::Unrecorded]);
+        assert!(none.nothing_verified() && none.failed(false) && none.failed(true));
+        assert_eq!(none.summary(), "3 plugin(s): 0 ok, 0 changed, 3 unrecorded, 0 missing");
+        // one compared: an unrecorded neighbour is only said, as before (exit 1 with --strict true)
+        let some = count(&[State::Ok, State::Unrecorded]);
+        assert!(!some.nothing_verified() && !some.failed(false) && some.failed(true));
+        // a changed one fails, and it was compared
+        let changed = count(&[State::Changed, State::Unrecorded]);
+        assert!(!changed.nothing_verified() && changed.failed(false));
+        // recorded binaries that are all gone: nothing was compared either
+        assert!(count(&[State::Missing]).nothing_verified());
+        // negative: no plugin at all is no failure, all ok is none
+        assert!(!count(&[]).nothing_verified() && !count(&[]).failed(true));
+        assert!(!count(&[State::Ok, State::Ok]).failed(true));
     }
 
     #[test]

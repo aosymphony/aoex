@@ -74,7 +74,10 @@ commands:
         about_long: |-
           One line per plugin: name, ok | changed | unrecorded | missing,
           path. Exit 1 when one is changed (or, with --strict true,
-          unrecorded). The digests are in $AO_HOME/config/aoex/plugins.sha256.
+          unrecorded). A line on stderr counts them. When no binary was
+          compared with a digest (nothing recorded) it says NOTHING IS
+          VERIFIED and exits 1. The digests are in
+          $AO_HOME/config/aoex/plugins.sha256.
         parameters:
           family:
             help: The family to check (repeated for more); default every resolvable and recorded one
