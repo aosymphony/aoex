@@ -45,9 +45,11 @@ plugin() {
     chmod +x "$AO_PLUGIN_DIR/aoex-$1"
 }
 
-# estate_plane: the installed plane an estate verb needs — sdlc's cards, ao's
-# registry, a stand-in engine and a stand-in install module that admits
+# estate_plane [family…]: the installed plane an estate verb needs — sdlc's cards, ao's
+# registry, a stand-in engine and a stand-in install module that admits; a family named
+# here is one more utility of the registry (called again without it, it is gone)
 estate_plane() {
+    local more
     mkdir -p "$AO_HOME/sdlc/specs/run/wf/base" "$AO_HOME/ao/specs/deploy"
     for v in install uninstall update verify rebuild build; do printf 'name: %s\n' "$v" > "$AO_HOME/sdlc/specs/run/wf/base/$v.yaml"; done
     cat > "$AO_HOME/ao/REPOS.toml" <<'TOML'
@@ -62,6 +64,7 @@ position = ["embedded"]
 [repo.ao-gone]
 retired = true
 TOML
+    for more in "$@"; do printf '[repo.ao-%s]\noffering = "utility"\n' "$more" >> "$AO_HOME/ao/REPOS.toml"; done
     printf 'families:\n- family: prot\n  require-all: [ao, pkgm, prot]\n- family: pkgm\n  require-all: [ao, pkgm]\n' > "$AO_HOME/ao/specs/deploy/family-deps.yaml"
     # the engine stand-in says what it was called with, and whether as a dry run
     printf '#!/bin/sh\necho "wfen${AO_DRY_RUN:+ dry} $*"\n' > "$AO_PLUGIN_DIR/aoex-wfen"

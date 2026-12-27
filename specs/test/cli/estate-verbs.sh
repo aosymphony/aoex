@@ -69,7 +69,7 @@ refused() {   # refused <text of the message> <words of the call…>
     test "$rc" = 2; test ! -s "$tmp/ref.txt"
     grep -qF -- "$say" "$tmp/ref.err"
 }
-printf '[repo.ao-sdlc]\noffering = "utility"\n' >> "$AO_HOME/ao/REPOS.toml"
+estate_plane sdlc   # the registry with sdlc as one more family
 for v in install uninstall; do
     refused "write aoex $v --family prot --category host --component bench" "$v" prot host bench       # former-form: keep
     refused "write aoex $v --family prot --family pkgm" "$v" prot pkgm                                  # former-form: keep
@@ -81,7 +81,7 @@ for v in install uninstall; do
     refused "\`scripts/aoex.sh $v ao\`" "$v" ao
     refused "write aoex $v --family sdlc" "$v" sdlc                                                     # former-form: keep
 done
-sed -i '/^\[repo.ao-sdlc\]$/,$d' "$AO_HOME/ao/REPOS.toml"
+estate_plane        # the registry as before
 # update, verify, rebuild and build: `aoex <family> <command>` may be the family's own command, so the word alone stays refused
 plugin prot
 for v in update verify rebuild build; do
