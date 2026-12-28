@@ -2150,8 +2150,8 @@ fn ao_plane(verb: &str) -> Result<AoPlane, String> {
 
 /// THE FLEET'S FAMILIES, from the fleet registry (ao-ao/REPOS.toml, which
 /// the ao install ships as `$AO_HOME/ao/REPOS.toml`): every `[repo.<id>]` (or older `[repo.ao-<id>]`)
-/// that is neither retired nor embedded (an embedded substrate is compiled
-/// into others and never installed) nor fleet tooling (`fleet-tooling =
+/// that is neither retired nor embedded (commons, compiled
+/// into others, is never installed) nor fleet tooling (`fleet-tooling =
 /// true`, 2026-10-31: ghub-mirr, the GitHub mirror — outside the classes, no
 /// family), and not ao itself (the platform family, installed from its
 /// checkout).
@@ -2557,7 +2557,7 @@ mod estate_tests {
 
     #[test]
     fn the_registry_names_the_installable_families() {
-        let t = "# head\n[repo.ao-base]\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
+        let t = "# head\n[repo.ao-base]\noffering = \"commons\"\nposition = [\"embedded\"]\n\n[repo.ao-gone]\nretired = true\n\
                  [repo.ao-ao]\noffering = \"product\"\n[repo.ao-prot]\noffering = \"product\" # x\n\
                  [repo.ao-pkgm]\nposition = [\"product\"]\n[other]\nretired = true\n\
                  [repo.ao-ghub-mirr]\nfleet-tooling = true\n[repo.ao-parq]\noffering = \"utility\"\n\

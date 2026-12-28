@@ -1,5 +1,5 @@
 ---
-translated_from: {source: ../README.md, sha256: af329ab8b954e781f5164f414f81e575bc17fc0b472efd1cc6557a99ef9d7d56, lang: de}
+translated_from: {source: ../README.md, sha256: 0eaf6e895dfa959222827dda6b8fcd208a65d7d11a90894585e725d36b60fe0b, lang: de}
 ---
 
 # aoex — der Executor der AO-Familie (`aoex`)
@@ -122,7 +122,7 @@ Sie sie steuern.
 
 ## Suche im Katalog
 
-- `aoex families search <word>… [--class suite|product|substrate|utility] [--output json]` listet die installierbaren Familien des Flottenregisters (`REPOS.toml`, ohne ausgemusterte, eingebettete und Werkzeuge der Flotte), deren Name, Kurzname, Beschreibung, Suite, Klasse, Edition oder Art jedes Wort enthält, ohne Rücksicht auf Groß- und Kleinschreibung.
+- `aoex families search <word>… [--class suite|product|substrate|commons|utility] [--output json]` listet die installierbaren Familien des Flottenregisters (`REPOS.toml`, ohne ausgemusterte, eingebettete und Werkzeuge der Flotte), deren Name, Kurzname, Beschreibung, Suite, Klasse, Edition oder Art jedes Wort enthält, ohne Rücksicht auf Groß- und Kleinschreibung.
 - Eine Zeile pro Familie: Name, Klasse, Edition, Suite, `installed` oder `-`, Beschreibung; `--output json` (oder der Agentenmodus) gibt dasselbe als JSON-Liste.
 - `aoex <family> install` installiert einen Treffer; die übrigen Kommandos von `aoex families` bleiben die des Installationsmoduls (sdlc).
 

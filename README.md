@@ -118,7 +118,7 @@ you drive it.
 
 ## Catalogue search
 
-- `aoex families search <word>… [--class suite|product|substrate|utility] [--output json]` lists the installable families of the fleet registry (`REPOS.toml`, retired, embedded and fleet tooling left out) whose name, short name, description, suite, class, edition or kind holds every word, case ignored.
+- `aoex families search <word>… [--class suite|product|substrate|commons|utility] [--output json]` lists the installable families of the fleet registry (`REPOS.toml`, retired, embedded and fleet tooling left out) whose name, short name, description, suite, class, edition or kind holds every word, case ignored.
 - One line per family: name, class, edition, suite, `installed` or `-`, description; `--output json` (or agent mode) gives the same as a JSON list.
 - `aoex <family> install` installs a hit; the other `aoex families` words stay the install module's (sdlc).
 
