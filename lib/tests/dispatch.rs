@@ -496,7 +496,10 @@ fn sibling_bin(name: &str) -> Option<PathBuf> {
     let me = aoex_bin();
     let parent = me.parent()?;
     let candidate = parent.join(name);
-    if candidate.exists() { Some(candidate) } else { None }
+    if candidate.exists() { return Some(candidate); }
+    // a target that holds this repository alone: the gate's program folder
+    let named = PathBuf::from(std::env::var_os("AO_PLUGIN_DIR")?).join(name);
+    if named.exists() { Some(named) } else { None }
 }
 
 #[test]
