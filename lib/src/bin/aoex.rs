@@ -54,6 +54,7 @@ fn main() -> ExitCode {
     apply_context();
     load_estate_config();
     load_session();
+    check_suite_mark();
 
     // argv[0] is our own name; drop it.
     let args: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
@@ -536,13 +537,36 @@ fn layered_env(family: &str) -> Vec<(String, String)> {
         return Vec::new();
     };
     let data = std::path::PathBuf::from(data);
-    let caller = cfgs_lib::layers::run_caller();
-    let set = cfgs_lib::envlayers::project(&home, &data, family, caller.as_deref(), &|| account(&home, &data), &env);
+    let (caller, suite) = (cfgs_lib::layers::run_caller(), fndn_prim::suite::marked(&env));
+    let run = cfgs_lib::layers::Run { suite: suite.as_deref(), caller: caller.as_deref() };
+    let set = cfgs_lib::envlayers::project(&home, &data, family, run, &|| account(&home, &data), &env);
     if set.is_empty() {
         return Vec::new();
     }
     let mark = serde_json::to_string(&set).unwrap_or_default();
     set.into_iter().chain([(cfgs_lib::envlayers::MARK.to_string(), mark)]).collect()
+}
+
+/// THE SUITE A CALL WAS STARTED THROUGH ([`fndn_prim::suite::RUN_ENV`]): its settings are the defaults of
+/// everything that runs under it. The outermost suite stays; one that is not installed here gives none.
+fn mark_suite(suite: &str) {
+    let env = |k: &str| std::env::var(k).ok();
+    if fndn_prim::suite::marked(&env).is_none() && fndn_prim::place::home_given(&env).is_some_and(|h| h.join(suite).is_dir()) {
+        std::env::set_var(fndn_prim::suite::RUN_ENV, suite);
+    }
+}
+
+/// A mark that names no suite, or none installed here, is left out for the whole call, and said.
+fn check_suite_mark() {
+    let env = |k: &str| std::env::var(k).ok();
+    if fndn_prim::suite::marked(&env).is_none() {
+        return;
+    }
+    let home = fndn_prim::place::home_given(&env).unwrap_or_default();
+    if let Err(why) = cfgs_lib::layers::run_suite(&home, &cfgs_lib::layers::Deps::installed(&home)) {
+        eprintln!("aoex: warning: {why}");
+        std::env::remove_var(fndn_prim::suite::RUN_ENV);
+    }
 }
 
 /// The account of this call: the session's, or the operating-system user on
@@ -4043,6 +4067,7 @@ fn suite_dispatch(env: &Env, args: &[&str]) -> Result<Option<Vec<String>>, u8> {
         print_suite(name, entry, &all, &cmds, &installed, &objects, json);
         return Err(0);
     }
+    mark_suite(name);
     let first = first.unwrap_or("");
     // the products: the router's words of every suite (the GUI daemon
     // answers) — unless the first word names a member or a nested suite

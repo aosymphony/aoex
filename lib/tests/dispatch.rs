@@ -1123,6 +1123,22 @@ fn a_family_gets_its_own_value_of_an_environment_setting() {
     put(data.join("pkgm/cfgs/env.json"), r#"{"values": {"demo.runs.limit": 2}}"#);
     assert_eq!(call(&["prot", "x"], &[("AO_RUN_FAMILY", "prot")]), ["prot 9 06:00 mark=yes", "pkgm 2 06:00 mark=yes"]);
     assert_eq!(call(&["pkgm"], &[("AO_DEMO_RUNS_LIMIT", "7")]), ["pkgm 7 none mark="], "given to the call");
+    // THROUGH A SUITE its values are the defaults of the product and of the substrate the product runs
+    put(home.join("ao/REPOS.toml"), "[repo.ictm]\noffering = \"suite\"\n[repo.vift]\noffering = \"suite\"\n[repo.prot]\noffering = \"product\"\nsuite = \"ictm\"\n[repo.pkgm]\noffering = \"substrate\"\nsuite = \"vift\"\n");
+    put(data.join("ictm/cfgs/env.json"), r#"{"values": {"demo.runs.start": "05:00", "demo.runs.limit": 3}}"#);
+    put(data.join("vift/cfgs/env.json"), r#"{"values": {"demo.runs.start": "04:00"}}"#);
+    fs::remove_file(data.join("prot/cfgs/env.json")).unwrap();
+    assert_eq!(call(&["ictm", "prot", "x"], &[]), ["prot 4 none mark=", "pkgm 2 none mark=yes"], "a suite that is not installed here gives nothing");
+    for s in ["ictm", "vift"] {
+        fs::create_dir_all(home.join(s)).unwrap();
+    }
+    assert_eq!(call(&["ictm", "prot", "x"], &[]), ["prot 3 05:00 mark=yes", "pkgm 2 05:00 mark=yes"], "pkgm's own value of the limit stays");
+    assert_eq!(call(&["prot", "x"], &[]), ["prot 4 none mark=", "pkgm 2 none mark=yes"], "without a suite nothing changes");
+    assert_eq!(call(&["vift", "pkgm"], &[("AO_RUN_SUITE", "ictm")]), ["pkgm 2 05:00 mark=yes"], "the outermost suite counts");
+    // a mark that is no suite is said and left out
+    let o = Command::new(aoex_bin()).args(["pkgm"]).env_clear().env("AO_HOME", &home).env("AO_DATA", &data).env("AO_PLUGIN_DIR", &bin).env("PATH", "/usr/bin:/bin").env("USER", "anna").env("AO_RUN_SUITE", "prot").output().unwrap();
+    assert!(o.status.success() && String::from_utf8_lossy(&o.stdout).contains("pkgm 2 none"), "{}", String::from_utf8_lossy(&o.stdout));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("warning: AO_RUN_SUITE=\"prot\" is ignored: not a suite"), "{}", String::from_utf8_lossy(&o.stderr));
     put(data.join("ao/cfgs/layer.json"), r#"{"values": {}, "forced": ["demo.runs.limit"]}"#);
     assert_eq!(call(&["pkgm"], &[]), ["pkgm 4 none mark="], "forced: the host's value");
 }
