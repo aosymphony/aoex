@@ -119,6 +119,14 @@ fn mcp_serve_over_stdio_lists_the_reads_and_runs_them() {
     assert!(text(&r).contains("missing --trace"), "{r}");
     let r = s.ask(4, "tools/call", json!({"name": "obsv_show_trace", "arguments": {"trace": "t", "nosuch": 1}}));
     assert!(text(&r).contains("unknown parameter(s): nosuch"), "{r}");
+    // an approval is an id: nothing of the caller's becomes a flag
+    for (i, bad) in ["--dry-run", "--trace=t2"].into_iter().enumerate() {
+        let r = s.ask(6 + i as u64, "tools/call", json!({"name": "obsv_show_trace", "arguments": {"trace": "t1", "approval": bad}}));
+        assert_eq!(r["result"]["isError"], json!(true), "{r}");
+        assert!(text(&r).contains("approval") && !text(&r).contains("latch="), "it ran: {r}");
+    }
+    let r = s.ask(8, "tools/call", json!({"name": "obsv_show_trace", "arguments": {"trace": "t1", "approval": "ap-1"}}));
+    assert_eq!(text(&r).trim(), "obsv show trace --trace t1 --approval=ap-1 latch=0");
     let r = s.ask(5, "tools/call", json!({"name": "obsv_delete_rule", "arguments": {"rule": "r"}}));
     assert!(text(&r).contains("aoex.mcp.changes is deny"), "{r}");
 }
