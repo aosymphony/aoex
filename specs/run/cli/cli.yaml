@@ -411,13 +411,13 @@ commands:
         help: |-
           The certificate authority of the repository's https (PEM); not
           given = the system's
-        type: string
+        type: path
         value: REPOSITORY_CA_FILE
       public-key:
         help: |-
           The public release key as a file; not given = the installation's,
           else the one of the first package aoex
-        type: string
+        type: path
         value: RELEASE_PUBLIC_KEY
       key-sha256:
         help: |-
@@ -445,12 +445,12 @@ commands:
       home:
         help: |-
           The installation; not given = $AO_HOME, else /appl/ao
-        type: string
+        type: path
         value: DEPLOY_HOME
       data:
         help: |-
           Its data directory; named at the first installation
-        type: string
+        type: path
         value: DEPLOY_DATA
       owner:
         help: |-
@@ -468,7 +468,7 @@ commands:
       licence:
         help: |-
           The licence file the closed parts need
-        type: string
+        type: path
         value: LICENCE_FILE
       dry-run:
         help: |-
@@ -678,13 +678,13 @@ commands:
         help: |-
           The certificate authority of the repository's https (PEM); not
           given = the system's
-        type: string
+        type: path
         value: REPOSITORY_CA_FILE
       public-key:
         help: |-
           The public release key as a file; not given = the installation's,
           else the one of the first package aoex
-        type: string
+        type: path
         value: RELEASE_PUBLIC_KEY
       key-sha256:
         help: |-
@@ -712,12 +712,12 @@ commands:
       home:
         help: |-
           The installation; not given = $AO_HOME, else /appl/ao
-        type: string
+        type: path
         value: DEPLOY_HOME
       data:
         help: |-
           Its data directory; named at the first installation
-        type: string
+        type: path
         value: DEPLOY_DATA
       upgrade-backup:
         help: |-
