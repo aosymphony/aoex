@@ -27,6 +27,8 @@ mod notice;
 mod catalogue;
 #[path = "aoex/query.rs"]
 mod query;
+#[path = "aoex/packages.rs"]
+mod packages;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -1429,10 +1431,20 @@ fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bo
         print_estate_help(verb);
         return 0;
     }
+    // AO FROM PACKAGES: a first installation, and everything after it, is packages.py's
+    if let Some(code) = packages::estate_call(verb, args, &registry_bases()) {
+        if elapsed {
+            eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+        }
+        return code;
+    }
     let ao = match ao_plane(verb) {
         Ok(a) => a,
         Err(m) => {
             eprintln!("aoex {verb}: {m}");
+            if verb == "install" {
+                eprintln!("aoex install: from finished packages: `aoex install --install-from package --repository <address> --release <tag>`");
+            }
             return EXIT_USAGE;
         }
     };
@@ -2224,6 +2236,21 @@ fn print_estate_help(verb: &str) {
     println!("  reversed for uninstall), and stop at the first failure unless --keep-going true.");
     println!("  Each family still brings its own closure (the driver's --install-deps, default true).");
     println!();
+    if verb == "update" {
+        println!("  An installation from packages: `aoex update --all true --release <tag>` fetches and checks every package, makes one");
+        println!("  backup, then brings the platform and every installed family; --family <family>: that family alone. The same call goes");
+        println!("  on after a stop. Without --release it names the releases the repository holds.");
+        println!();
+    }
+    if verb == "install" {
+        println!("  From finished packages, without git and without a compiler (also on a server without AO):");
+        println!("    aoex install --install-from package --repository <address> --release <tag> [--token-file <file>] [--data <dir>]");
+        println!("    [--family <family>]… | --all true   none named: the platform, with prot for the backups");
+        println!("  --token-file: the access key by reference: a file (mode 600), file:/path, env:NAME, or - for standard input.");
+        println!("  --key-sha256: the SHA-256 of the release key, when the first package aoex did not bring the key.");
+        println!("  The address, the key's file and the way are kept: later installs and updates need none of them.");
+        println!();
+    }
     if verb == "uninstall" {
         println!("  --purge true: also the family's data, configuration and account. It names what it would");
         println!("  delete; --dry-run false deletes it for good (four eyes on a production estate).");
