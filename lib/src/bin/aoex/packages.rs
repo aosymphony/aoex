@@ -40,7 +40,8 @@ fn home_of(args: &[&str], bases: &[(PathBuf, bool)]) -> PathBuf {
     if let Some(h) = value(args, "--home") {
         return PathBuf::from(h);
     }
-    bases.iter().find(|(b, fleet)| !fleet && b.join("ao/.install-stamp").is_file()).or(bases.first().filter(|_| std::env::var_os("AO_HOME").is_some_and(|h| !h.is_empty()))).map(|(b, _)| b.clone()).unwrap_or_else(|| "/appl/ao".into())
+    let found = bases.iter().find(|(b, fleet)| !fleet && b.join("ao/.install-stamp").is_file()).map(|(b, _)| b.clone());
+    found.unwrap_or_else(|| fndn_prim::place::ao_home(&|k| std::env::var(k).ok()))
 }
 
 /// Is this call one of packages? `stamp`: [`came_as_packages`] of its installation.
