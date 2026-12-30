@@ -760,38 +760,51 @@ fn the_estate_verb_runs_the_sdlc_card_through_the_engine() {
     assert!(String::from_utf8_lossy(&c.stdout).contains("update.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host --release v1.1.65"));
 }
 
-/// AN INSTALLATION FROM PACKAGES moves as a whole: `aoex update --all true --release <tag>` is ONE run of its own
-/// card, the platform included. An installation from git, a single family and the way back to git stay with the estate card.
+/// AN INSTALLATION FROM PACKAGES: `install` and `update` are one call of the platform's packages.py, no engine between;
+/// an installation from git stays with the estate card. On a server without AO the program is beside the binary.
 #[test]
-fn an_installation_from_packages_is_updated_by_one_card() {
+fn an_installation_from_packages_calls_the_package_program() {
     let tmp = TempDir::new().unwrap();
     let (plugins, home) = estate_plane(tmp.path());
-    let base = home.join("sdlc/specs/run/wf/base");
-    let all = ["update", "--all", "true", "--release", "v1.1.91"];
+    let program = "import sys; print('packages', *sys.argv[1:]); sys.exit(7 if 'v7' in sys.argv else 0)\n";
     let out = |a: &std::process::Output| String::from_utf8_lossy(&a.stdout).trim().to_string();
     let err = |a: &std::process::Output| String::from_utf8_lossy(&a.stderr).to_string();
-    let old = "update.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=--release v1.1.91";
-    // from git: as before
+    let all = ["update", "--all", "true", "--release", "v1.1.91"];
+    let h = home.display();
+    fs::create_dir_all(home.join("ao/deploy/host")).unwrap();
+    fs::write(home.join("ao/deploy/host/packages.py"), program).unwrap();
+    // from git: the card, as before
     fs::write(home.join("ao/.install-stamp"), "commit=abc\nrelease=v1.1.90\n").unwrap();
-    let git = run_estate(&all, &plugins, &home);
-    assert!(out(&git).contains(old), "{}", out(&git));
-    // from packages, the card not there: named, nothing runs
+    assert!(out(&run_estate(&all, &plugins, &home)).contains("update.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=--release v1.1.91"));
+    assert!(out(&run_estate(&["install", "--family", "prot"], &plugins, &home)).contains("install.yaml --param FAMILY=prot"));
+    // from git, and the call that changes the way
+    let way = run_estate(&["update", "--all", "true", "--release", "v1.1.91", "--install-from", "package", "--repository", "/disk"], &plugins, &home);
+    assert_eq!(out(&way), format!("packages update --home {h} --release v1.1.91 --repository /disk"));
+    // from packages
     fs::write(home.join("ao/.install-stamp"), "commit=abc\nrelease=v1.1.90\nfrom=package\n").unwrap();
-    let none = run_estate(&all, &plugins, &home);
-    assert!(none.status.code() == Some(2) && none.stdout.is_empty() && err(&none).contains("update.installation.yaml"), "{}", err(&none));
-    fs::write(base.join("update.installation.yaml"), "name: update.installation\n").unwrap();
-    let one = run_estate(&all, &plugins, &home);
-    assert_eq!(out(&one), format!("wfen workflow run --file {} --param RELEASE=v1.1.91 --param OPTIONS=", base.join("update.installation.yaml").display()));
-    // a family alone, and the way back to git: the estate card
-    let prot = run_estate(&["update", "--family", "prot", "--release", "v1.1.91"], &plugins, &home);
-    assert!(out(&prot).contains(old), "{}", out(&prot));
+    assert_eq!(out(&run_estate(&all, &plugins, &home)), format!("packages update --home {h} --release v1.1.91"));
+    assert_eq!(out(&run_estate(&["update", "--family", "prot", "--release", "v1.1.91"], &plugins, &home)), format!("packages update --home {h} --family prot --release v1.1.91"));
+    for form in [&["install", "--family", "prot"][..], &["prot", "install"], &["install", "prot"]] {
+        assert_eq!(out(&run_estate(form, &plugins, &home)), format!("packages install --home {h} --family prot"), "{form:?}");
+    }
+    assert_eq!(run_estate(&["update", "--all", "true", "--release", "v7"], &plugins, &home).status.code(), Some(7), "its exit code is the call's");
     let back = run_estate(&["update", "--all", "true", "--release", "v1.1.91", "--install-from", "github"], &plugins, &home);
     assert!(out(&back).contains("update.yaml --param FAMILY=prot"), "{}", out(&back));
-    // the platform by its name: said how, nothing runs; no release: the same
-    for call in [&["update", "--family", "ao", "--release", "v1.1.91"][..], &["update", "--all", "true"]] {
-        let a = run_estate(call, &plugins, &home);
-        assert!(a.status.code() == Some(2) && a.stdout.is_empty() && err(&a).contains("--release <tag>"), "{call:?}: {}", err(&a));
-    }
+    let none = run_estate(&["update", "--release", "v1.1.91"], &plugins, &home);
+    assert!(none.status.code() == Some(2) && none.stdout.is_empty() && err(&none).contains("which family?"), "{}", err(&none));
+    // an empty server: the first package has the program beside the binary
+    let lone = lone_aoex(tmp.path());
+    fs::write(lone.with_file_name("packages.py"), program).unwrap();
+    let empty = tmp.path().join("empty");
+    let first = |more: &[&str]| {
+        let mut c = Command::new(&lone);
+        c.args(["install"]).args(more).env_clear().env("AO_DATA", scratch_data()).env("AO_MODE", "human").env("AO_ON_DEMAND_ACTIVE", "test").env("AO_HOME", &empty).env("PATH", "/usr/bin:/bin");
+        run(&mut c)
+    };
+    let one = first(&["--install-from", "package", "--repository", "/disk", "--release", "v1", "--data", "/d", "--no-start"]);
+    assert_eq!(out(&one), format!("packages install --home {} --repository /disk --release v1 --data /d -- --no-start", empty.display()), "{}", err(&one));
+    let bare = first(&["--family", "prot"]);
+    assert!(bare.status.code() == Some(2) && err(&bare).contains("--install-from package"), "{}", err(&bare));
 }
 
 /// THE FLAG FORM AND THE FORMER FORM OF EACH OF THE SIX ESTATE COMMANDS: today's

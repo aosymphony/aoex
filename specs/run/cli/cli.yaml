@@ -320,6 +320,11 @@ commands:
       `aoex install --family <family>` are the same call (sdlc and prvd
       by --family only: they have commands of these names themselves).
       Several families: --family repeated; every family: --all true.
+      From an artifact repository, also on an empty server: `aoex install
+      --install-from package --repository <address> --release <tag>`; the
+      signature is checked first, then the platform and the families named
+      are put down. The way and the repository are kept: a later install or
+      update names neither. No engine carries it, because there is none yet.
     positionals:
     - name: family
       required: false
@@ -365,6 +370,106 @@ commands:
         possible_values:
         - 'true'
         - 'false'
+      release:
+        help: |-
+          The release, a tag. An installation from packages: not given on
+          the first one = the refusal names those the repository holds
+        type: string
+        value: DEPLOY_RELEASE
+      install-from:
+        help: |-
+          The way the release comes: github = its repositories, compiled
+          here; package = finished programs from an artifact repository;
+          not given = the way of the installation
+        type: enum
+        value: DEPLOY_INSTALL_FROM
+        possible_values:
+        - 'github'
+        - 'package'
+      repository:
+        help: |-
+          The artifact repository, once; the installation keeps it:
+          https://<host>/rpm/<repository> (arti),
+          https://<host>/artifactory/<repository> (JFrog Artifactory), or a
+          directory
+        type: string
+        value: DEPLOY_REPOSITORY
+      token-file:
+        help: |-
+          The access key by reference, once: a file only its owner reads
+          (/path or file:/path), env:NAME, or - for standard input; never
+          the key itself
+        type: string
+        value: REPOSITORY_KEY_REF
+      repository-user:
+        help: |-
+          The user name the repository wants beside the key (JFrog
+          Artifactory); not given = token
+        type: string
+        value: REPOSITORY_USER
+      ca-file:
+        help: |-
+          The certificate authority of the repository's https (PEM); not
+          given = the system's
+        type: string
+        value: REPOSITORY_CA_FILE
+      public-key:
+        help: |-
+          The public release key as a file; not given = the installation's,
+          else the one of the first package aoex
+        type: string
+        value: RELEASE_PUBLIC_KEY
+      key-sha256:
+        help: |-
+          The SHA-256 of the public release key, as it was given to you by
+          another way than the repository
+        type: string
+        value: RELEASE_KEY_SHA256
+      format:
+        help: |-
+          The packages' format: rpm, deb or pack; not given = the one of
+          this system
+        type: string
+        value: PACKAGE_FORMAT
+      by:
+        help: |-
+          Who puts the packages down: system = the package manager (root),
+          self = AO below its data directory
+        type: enum
+        value: PACKAGE_PLACED_BY
+        default: 'auto'
+        possible_values:
+        - 'auto'
+        - 'system'
+        - 'self'
+      home:
+        help: |-
+          The installation; not given = $AO_HOME, else /appl/ao
+        type: string
+        value: DEPLOY_HOME
+      data:
+        help: |-
+          Its data directory; named at the first installation
+        type: string
+        value: DEPLOY_DATA
+      owner:
+        help: |-
+          The account AO belongs to and runs as, where root installs from
+          packages; made when it is not there
+        type: string
+        value: DEPLOY_OWNER
+        default: 'aoadm'
+      edition:
+        help: |-
+          The edition: community, standard, professional or enterprise; the
+          first installation from packages
+        type: string
+        value: EDITION
+      licence:
+        help: |-
+          The licence file the closed parts need
+        type: string
+        value: LICENCE_FILE
       dry-run:
         help: |-
           true = a DRY RUN: the families in their order (the closure the
@@ -486,10 +591,10 @@ commands:
       always have their parameter, a switch always has its value:
       `aoex <family> update` may be a command of the family itself.
       An installation from packages (the platform's install stamp says
-      from=package) goes to a release as a whole: `aoex update --all true
-      --release <tag>` runs the card update.installation.yaml once: every
-      package fetched and checked, one backup, then the platform and every
-      installed family. The same call goes on after a stop.
+      from=package): `aoex update --all true --release <tag>` brings the
+      platform and every installed family to a release — every package
+      fetched and checked, one backup, then the programs; `--family
+      <family>` one family. The same call goes on after a stop.
     parameters:
       family:
         help: |-
@@ -529,6 +634,98 @@ commands:
         type: enum
         value: KEEP_GOING
         default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
+      release:
+        help: |-
+          The release, a tag. An installation from packages: not given on
+          the first one = the refusal names those the repository holds
+        type: string
+        value: DEPLOY_RELEASE
+      install-from:
+        help: |-
+          The way the release comes: github = its repositories, compiled
+          here; package = finished programs from an artifact repository;
+          not given = the way of the installation
+        type: enum
+        value: DEPLOY_INSTALL_FROM
+        possible_values:
+        - 'github'
+        - 'package'
+      repository:
+        help: |-
+          The artifact repository, once; the installation keeps it:
+          https://<host>/rpm/<repository> (arti),
+          https://<host>/artifactory/<repository> (JFrog Artifactory), or a
+          directory
+        type: string
+        value: DEPLOY_REPOSITORY
+      token-file:
+        help: |-
+          The access key by reference, once: a file only its owner reads
+          (/path or file:/path), env:NAME, or - for standard input; never
+          the key itself
+        type: string
+        value: REPOSITORY_KEY_REF
+      repository-user:
+        help: |-
+          The user name the repository wants beside the key (JFrog
+          Artifactory); not given = token
+        type: string
+        value: REPOSITORY_USER
+      ca-file:
+        help: |-
+          The certificate authority of the repository's https (PEM); not
+          given = the system's
+        type: string
+        value: REPOSITORY_CA_FILE
+      public-key:
+        help: |-
+          The public release key as a file; not given = the installation's,
+          else the one of the first package aoex
+        type: string
+        value: RELEASE_PUBLIC_KEY
+      key-sha256:
+        help: |-
+          The SHA-256 of the public release key, as it was given to you by
+          another way than the repository
+        type: string
+        value: RELEASE_KEY_SHA256
+      format:
+        help: |-
+          The packages' format: rpm, deb or pack; not given = the one of
+          this system
+        type: string
+        value: PACKAGE_FORMAT
+      by:
+        help: |-
+          Who puts the packages down: system = the package manager (root),
+          self = AO below its data directory
+        type: enum
+        value: PACKAGE_PLACED_BY
+        default: 'auto'
+        possible_values:
+        - 'auto'
+        - 'system'
+        - 'self'
+      home:
+        help: |-
+          The installation; not given = $AO_HOME, else /appl/ao
+        type: string
+        value: DEPLOY_HOME
+      data:
+        help: |-
+          Its data directory; named at the first installation
+        type: string
+        value: DEPLOY_DATA
+      upgrade-backup:
+        help: |-
+          false = no backup before an update from packages: said and
+          recorded in the audit
+        type: enum
+        value: DEPLOY_UPGRADE_BACKUP
+        default: 'true'
         possible_values:
         - 'true'
         - 'false'

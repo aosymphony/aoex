@@ -27,6 +27,8 @@ mod notice;
 mod catalogue;
 #[path = "aoex/query.rs"]
 mod query;
+#[path = "aoex/packages.rs"]
+mod packages;
 
 /// `--ask` (a leading global flag): a family command's missing musts are
 /// asked for at the terminal before it runs (`ask.rs`)
@@ -1429,19 +1431,24 @@ fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bo
         print_estate_help(verb);
         return 0;
     }
+    // AO FROM PACKAGES: a first installation, and everything after it, is packages.py's
+    if let Some(code) = packages::estate_call(verb, args, &registry_bases()) {
+        if elapsed {
+            eprintln!("aoex: elapsed {:.3?}", started.elapsed());
+        }
+        return code;
+    }
     let ao = match ao_plane(verb) {
         Ok(a) => a,
         Err(m) => {
             eprintln!("aoex {verb}: {m}");
+            if verb == "install" {
+                eprintln!("aoex install: from finished packages: `aoex install --install-from package --repository <address> --release <tag>`");
+            }
             return EXIT_USAGE;
         }
     };
     let known = known_families(&ao.repos);
-    let packaged = verb == "update" && from_packages(&ao.repos);
-    if packaged && names_platform(args) {
-        eprintln!("aoex update: this installation came from packages: the platform and every family go to a release together — `aoex update --all true --release <tag>`");
-        return EXIT_USAGE;
-    }
     // the call as it was typed, for the note on a former form
     let typed = match family_form {
         Some(f) => format!("aoex {f} {verb} {}", args.get(2..).unwrap_or_default().join(" ")),
@@ -1479,18 +1486,6 @@ fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bo
         eprintln!("error: {m}");
         return EXIT_USAGE;
     }
-    // AN INSTALLATION FROM PACKAGES moves as a whole: the platform too, one backup before it
-    let whole = if packaged && sel.all && !other_way(&sel.driver) {
-        match installation_call(&sel) {
-            Ok(c) => Some(c),
-            Err(m) => {
-                eprintln!("aoex update: {m}");
-                return EXIT_USAGE;
-            }
-        }
-    } else {
-        None
-    };
     let deps = std::fs::read_to_string(ao.family_deps()).map(|t| parse_require_all(&t)).unwrap_or_default();
     let families = dependency_order(&sel.families, &deps, verb == "uninstall");
     // THE INSTALL GATE (2026-10-31): an install goes ahead only for what the
@@ -1512,30 +1507,6 @@ fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bo
         );
         return EXIT_PLUGIN_NOT_FOUND;
     };
-    if let Some((release, options)) = whole {
-        let card = ao.card.with_file_name(INSTALLATION_CARD);
-        if !card.is_file() {
-            eprintln!("aoex update: the card {} is not installed — the platform family is incomplete", card.display());
-            return EXIT_USAGE;
-        }
-        let mut engine = Command::new(&wfen.path);
-        if sel.dry_run {
-            println!("DRY RUN — aoex update: the whole installation to {release}, from packages");
-            engine.env("AO_DRY_RUN", "1");
-        }
-        engine.args(["workflow", "run", "--file"]).arg(&card).args(["--param", &format!("RELEASE={release}"), "--param", &format!("OPTIONS={options}")]);
-        let code = match child::status(&mut engine) {
-            Ok(s) => s.code().unwrap_or(1) as u8,
-            Err(e) => {
-                eprintln!("aoex update: failed to exec {}: {e}", wfen.path.display());
-                1
-            }
-        };
-        if elapsed {
-            eprintln!("aoex: elapsed {:.3?}", started.elapsed());
-        }
-        return code;
-    }
     let category = if sel.category.is_empty() { "host".to_string() } else { sel.category.join(" ") };
     // A DRY RUN: the families in their order (the closure the call makes),
     // then each family's card previewed by the engine — nothing installed
@@ -2148,79 +2119,6 @@ fn ao_refusal(verb: &str) -> String {
     )
 }
 
-/// The card of `aoex update --all true` on an installation from packages, beside the estate cards.
-const INSTALLATION_CARD: &str = "update.installation.yaml";
-
-/// The options of `deploy/host/packages.py update` itself; every other driver option goes to
-/// the installer it calls, behind `--`.
-const PACKAGES_OPTIONS: &[&str] = &["--upgrade-backup", "--repository", "--repository-user", "--token-file", "--ca-file", "--key-sha256", "--trust", "--by"];
-
-/// Did AO come from packages here? The stamp of the platform family beside its registry says so (`from=package`).
-fn from_packages(repos: &std::path::Path) -> bool {
-    std::fs::read_to_string(repos.with_file_name(".install-stamp")).is_ok_and(|t| t.lines().any(|l| l == "from=package"))
-}
-
-/// Does the call name the platform family?
-fn names_platform(args: &[&str]) -> bool {
-    let ao = |w: &str| matches!(w, "ao" | "ao-ao");
-    args.first().is_some_and(|a| ao(a)) || args.windows(2).any(|w| w[0] == "--family" && ao(w[1])) || args.iter().any(|a| a.strip_prefix("--family=").is_some_and(ao))
-}
-
-/// The driver's options as (name, value) pairs; a word without a value stands alone.
-fn option_pairs(driver: &[String]) -> Vec<(String, Option<String>)> {
-    let mut out: Vec<(String, Option<String>)> = Vec::new();
-    for w in driver {
-        match w.split_once('=') {
-            Some((f, v)) if f.starts_with("--") => out.push((f.to_string(), Some(v.to_string()))),
-            _ if w.starts_with("--") => out.push((w.clone(), None)),
-            _ => match out.last_mut() {
-                Some((_, v @ None)) => *v = Some(w.clone()),
-                _ => out.push((w.clone(), None)),
-            },
-        }
-    }
-    out
-}
-
-/// `--install-from github`: the call leaves the packages, so the driver of each family has it.
-fn other_way(driver: &[String]) -> bool {
-    option_pairs(driver).iter().any(|(f, v)| f == "--install-from" && v.as_deref() != Some("package"))
-}
-
-/// The release and the options of `aoex update --all true --release <tag>` for the card: the options of
-/// packages.py first, those of the installer behind `--`. The card's command line is read by a shell, so a
-/// word it would read as more than a word is refused.
-fn installation_call(sel: &Selection) -> Result<(String, String), String> {
-    if sel.cat.as_deref().is_some_and(|c| c != "host") || !sel.components.is_empty() {
-        return Err("an installation from packages is updated as a whole: no --category but host, no --component".into());
-    }
-    if sel.keep_going {
-        return Err("an installation from packages stops at the first failure, and the same call goes on from there: no --keep-going".into());
-    }
-    let (mut release, mut own, mut rest) = (None, Vec::new(), Vec::new());
-    for (f, v) in option_pairs(&sel.driver) {
-        let plain = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_alphanumeric() || "._/:@,+=-".contains(c));
-        if !plain(&f) || v.as_deref().is_some_and(|v| !plain(v)) {
-            return Err(format!("`{f}{}` holds a character that is not taken here (letters, digits and . _ / : @ , + = -)", v.map(|v| format!(" {v}")).unwrap_or_default()));
-        }
-        match f.as_str() {
-            "--release" => release = Some(v.ok_or("--release needs a release, for example v1.1.90")?),
-            "--install-from" => {}
-            _ => {
-                let to = if PACKAGES_OPTIONS.contains(&f.as_str()) { &mut own } else { &mut rest };
-                to.push(f);
-                to.extend(v);
-            }
-        }
-    }
-    let release = release.ok_or("this installation came from packages: --release <tag> names the release to go to")?;
-    if !rest.is_empty() {
-        own.push("--".into());
-        own.extend(rest);
-    }
-    Ok((release, own.join(" ")))
-}
-
 /// The engine's command line for an estate card.
 fn estate_engine_args(card: &std::path::Path, family: &str, category: &str) -> Vec<String> {
     vec![
@@ -2339,8 +2237,18 @@ fn print_estate_help(verb: &str) {
     println!("  Each family still brings its own closure (the driver's --install-deps, default true).");
     println!();
     if verb == "update" {
-        println!("  An installation from packages goes to a release as a whole: `aoex update --all true --release <tag>` fetches and checks");
-        println!("  every package, makes one backup, then brings the platform and every installed family; the same call goes on after a stop.");
+        println!("  An installation from packages: `aoex update --all true --release <tag>` fetches and checks every package, makes one");
+        println!("  backup, then brings the platform and every installed family; --family <family>: that family alone. The same call goes");
+        println!("  on after a stop. Without --release it names the releases the repository holds.");
+        println!();
+    }
+    if verb == "install" {
+        println!("  From finished packages, without git and without a compiler (also on a server without AO):");
+        println!("    aoex install --install-from package --repository <address> --release <tag> [--token-file <file>] [--data <dir>]");
+        println!("    [--family <family>]… | --all true   none named: the platform, with prot for the backups");
+        println!("  --token-file: the access key by reference: a file (mode 600), file:/path, env:NAME, or - for standard input.");
+        println!("  --key-sha256: the SHA-256 of the release key, when the first package aoex did not bring the key.");
+        println!("  The address, the key's file and the way are kept: later installs and updates need none of them.");
         println!();
     }
     if verb == "uninstall" {
@@ -2361,7 +2269,7 @@ fn print_estate_help(verb: &str) {
 
 #[cfg(test)]
 mod estate_tests {
-    use super::{dependency_order, estate_engine_args, former_lines, installation_call, other_way, parse_families, parse_require_all, purge_call, select_families, todays_form, ESTATE_VERBS, INSTALL_WORDS};
+    use super::{dependency_order, estate_engine_args, former_lines, parse_families, parse_require_all, purge_call, select_families, todays_form, ESTATE_VERBS, INSTALL_WORDS};
 
     fn v(x: &[&str]) -> Vec<String> {
         x.iter().map(|s| s.to_string()).collect()
@@ -2415,29 +2323,6 @@ mod estate_tests {
                 assert!(e.contains(&format!("the family {old} was renamed to {new} — `aoex update --family {new}`")), "{args:?}: {e}");
             }
         }
-    }
-
-    #[test]
-    fn an_installation_from_packages_is_one_call() {
-        let known: Vec<String> = vec!["prot".into(), "wfen".into()];
-        let call = |a: &[&str]| installation_call(&select_families("update", a, &known).unwrap());
-        assert_eq!(call(&["--all", "true", "--release", "v1.1.91"]).unwrap(), ("v1.1.91".into(), String::new()));
-        assert_eq!(
-            call(&["--all", "true", "--release=v1.1.91", "--no-start", "--upgrade-backup", "false", "--engine-restart=idle"]).unwrap(),
-            ("v1.1.91".into(), "--upgrade-backup false -- --no-start --engine-restart idle".into())
-        );
-        for (bad, says) in [
-            (&["--all", "true"][..], "--release <tag>"),
-            (&["--all", "true", "--release"], "needs a release"),
-            (&["--all", "true", "--category", "podman", "--release", "v1"], "as a whole"),
-            (&["--all", "true", "--keep-going", "true", "--release", "v1"], "no --keep-going"),
-            (&["--all", "true", "--release", "v1;id"], "not taken here"),
-            (&["--all", "true", "--release", "v1", "--token-file", "$(id)"], "not taken here"),
-        ] {
-            assert!(call(bad).unwrap_err().contains(says), "{bad:?}: {:?}", call(bad));
-        }
-        let w = |a: &[&str]| other_way(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        assert!(w(&["--release", "v1", "--install-from", "github"]) && !w(&["--install-from=package"]) && !w(&["--release", "v1"]));
     }
 
     /// TODAY'S FORM of each of the six estate commands: the family, the
