@@ -65,6 +65,17 @@ pub fn argv(family: &str, call: &[String], dry_run: bool) -> Vec<String> {
     a
 }
 
+/// The processes of a run, ended when this goes.
+struct Group(Option<u32>);
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        if let Some(p) = self.0 {
+            fndn_prim::call::end_group(p);
+        }
+    }
+}
+
 /// RUN IT.
 pub async fn run(family: &str, call: &[String], dry_run: bool, session: &Session, timeout: Duration) -> Outcome {
     let mut c = tokio::process::Command::new(aoex_bin());
@@ -83,11 +94,20 @@ pub async fn run(family: &str, call: &[String], dry_run: bool, session: &Session
             c.env_remove(k);
         }
     }
+    // a group of its own: the limit, and a caller that goes, end the command with
+    // all it started, not the dispatcher alone
+    c.process_group(0);
     let child = match c.spawn() {
         Ok(ch) => ch,
         Err(e) => return Outcome { code: 127, stdout: String::new(), stderr: format!("{}: {e}", aoex_bin().display()), timed_out: false },
     };
-    match tokio::time::timeout(timeout, child.wait_with_output()).await {
+    let mut group = Group(child.id());
+    let came = tokio::time::timeout(timeout, child.wait_with_output()).await;
+    if matches!(came, Ok(Ok(_))) {
+        // it ended by itself: its number may be another's by now
+        group.0 = None;
+    }
+    match came {
         Ok(Ok(o)) => Outcome {
             code: o.status.code().unwrap_or(1),
             stdout: cut(String::from_utf8_lossy(&o.stdout).into_owned()),
@@ -95,7 +115,7 @@ pub async fn run(family: &str, call: &[String], dry_run: bool, session: &Session
             timed_out: false,
         },
         Ok(Err(e)) => Outcome { code: 1, stdout: String::new(), stderr: e.to_string(), timed_out: false },
-        // the child is killed with its future (kill_on_drop)
+        // its group is ended with `group`
         Err(_) => Outcome { code: 124, stdout: String::new(), stderr: format!("stopped after {} s (aoex.mcp.timeout)", timeout.as_secs()), timed_out: true },
     }
 }
@@ -113,6 +133,27 @@ mod tests {
         assert_eq!(argv("obsv", &s(&["delete", "rule", "--rule", "r"]), false), s(&["obsv", "delete", "rule", "--rule", "r"]));
         assert_eq!(argv("obsv", &s(&["delete", "rule", "--rule", "r"]), true), s(&["obsv", "delete", "rule", "--rule", "r", "--dry-run", "true"]));
         assert_eq!(argv("obsv", &s(&["apply", "rule", "--dry-run", "false"]), true), s(&["obsv", "apply", "rule", "--dry-run", "true"]));
+    }
+
+    #[test]
+    fn the_limit_ends_what_the_command_started() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let (bin, pid) = (d.path().join("aoex"), d.path().join("pid"));
+        std::fs::write(&bin, format!("#!/bin/sh\nsleep 60 &\necho $! > {}\nwait\n", pid.display())).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::env::set_var("AO_AOEX_BIN", &bin);
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let o = rt.block_on(run("demo", &s(&["show"]), false, &Session::Inherit, Duration::from_secs(1)));
+        std::env::remove_var("AO_AOEX_BIN");
+        assert!(o.timed_out);
+        let p = std::fs::read_to_string(&pid).unwrap();
+        let start = std::time::Instant::now();
+        let ended = || std::fs::read_to_string(format!("/proc/{}/stat", p.trim())).map_or(true, |t| t.contains(") Z"));
+        while !ended() && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(ended(), "the sleep outlived the call that was \"stopped\"");
     }
 
     #[test]
