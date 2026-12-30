@@ -1070,6 +1070,9 @@ const ALIASED_FAMILIES: &[(&str, &str)] = &[
     ("icaf", "asfm"), // RENAME-KEEP
     ("sprm", "asrm"), // RENAME-KEEP
     ("invt", "estm"), // RENAME-KEEP
+    // user 2026-12-29: the document families have new names; the old ones run as the new ones for one release
+    ("dmsp", "docp"), // RENAME-KEEP
+    ("docs", "docu"), // RENAME-KEEP
 ];
 
 /// The new name of an aliased old family name, or None.
@@ -1153,6 +1156,10 @@ mod renamed_tests {
         for (old, new) in [("pasm", "aspm"), ("uasm", "asum"), ("icam", "asim"), ("icaf", "asfm"), ("sprm", "asrm"), ("invt", "estm")] { // RENAME-KEEP
             assert_eq!(aliased_family(&[old, "list", "assets"]), Some(new));
             assert_eq!(aliased_family(&[new, "list", "assets"]), None);
+        }
+        for (old, new) in [("dmsp", "docp"), ("docs", "docu")] { // RENAME-KEEP
+            assert_eq!(aliased_family(&[old, "list", "documents"]), Some(new));
+            assert_eq!(aliased_family(&[new, "list", "documents"]), None);
         }
         for (old, new) in ALIASED_FAMILIES {
             assert!(aliased_family(&[new]).is_none(), "{new} is an alias of itself");
@@ -1308,7 +1315,7 @@ const ESTATE_VERBS: &[&str] = &["install", "uninstall", "update", "verify", "reb
 /// an `install` or `uninstall` of its own but the install module's owner
 /// (`aoex sdlc install on-demand|licence`) and prvd's removal of a provider
 /// (`aoex prvd uninstall`). `update`, `verify`, `rebuild` and `build` stay
-/// the families' own verbs (prot verify, vvft update, dmsp rebuild, vcft build …).
+/// the families' own verbs (prot verify, vvft update, docp rebuild, vcft build …).
 ///
 /// BOTH ORDERS: for these commands `aoex <verb> <family>` is `aoex <family>
 /// <verb>` ([`both_orders`]), a full form like `--family <family>`.
