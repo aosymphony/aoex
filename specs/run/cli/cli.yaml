@@ -485,6 +485,11 @@ commands:
       come last and are handed on. The family, a category and a component
       always have their parameter, a switch always has its value:
       `aoex <family> update` may be a command of the family itself.
+      An installation from packages (the platform's install stamp says
+      from=package) goes to a release as a whole: `aoex update --all true
+      --release <tag>` runs the card update.installation.yaml once: every
+      package fetched and checked, one backup, then the platform and every
+      installed family. The same call goes on after a stop.
     parameters:
       family:
         help: |-

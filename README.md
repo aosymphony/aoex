@@ -53,6 +53,8 @@ you drive it.
   The families `sdlc` and `prvd` have commands of these names themselves, so they are named by `--family` only.
   `update`, `verify`, `rebuild` and `build` always take `--family`: `aoex <family> verify` may be
   a command of the family itself.
+  **An installation from packages** goes to a release as a whole: `aoex update --all true --release <tag>`
+  is one run of sdlc's card `update.installation`, the platform included.
   **Several families in one call**: `aoex install --family pkgm --family prot --family wfen [--category <category>]` — or
   `aoex install --all true`; one card per family in dependency order
   (`family-deps.yaml`, reversed for `uninstall`), stopping at the first
