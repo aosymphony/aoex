@@ -88,7 +88,7 @@ you drive it.
 - Conditions: `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `( )`; literals `'text'`, `` `json` ``, numbers.
 - Functions: `length`, `keys`, `values`, `sort`, `join`, `contains`, `starts_with`, `max`, `min`, `sum`, `to_string`.
 - An expression that does not parse is exit 2 before anything runs; a failed command's output is printed unchanged with its exit code; output that is no JSON is exit 1.
-- Example: `aoex --query "jobs[?state=='running'].id" prot list jobs`.
+- Example: `aoex --query "changes[?kind=='node'].name" estm list changes`.
 
 ## Shell completion
 
