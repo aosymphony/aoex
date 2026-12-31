@@ -1482,7 +1482,10 @@ fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bo
     }
     // `--purge false` is no purge: the call without it
     let plain: Vec<&str> = if purge_asked(args) { without_purge(args) } else { args.to_vec() };
-    let sel = match select_families(verb, &plain, &known) {
+    let env = Env::from_process();
+    let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok());
+    let here = |f: &str| resolve(&env, f).is_some() || home.as_ref().is_some_and(|h| h.join(f).is_dir());
+    let sel = match select_families(verb, &plain, &known).and_then(|s| if verb == "update" { only_installed(s, &here) } else { Ok(s) }) {
         Ok(s) => s,
         Err(m) => {
             eprintln!("aoex {verb}: {m}");
@@ -1504,7 +1507,6 @@ fn estate_verb(verb: &str, args: &[&str], family_form: Option<&str>, elapsed: bo
             return code;
         }
     }
-    let env = Env::from_process();
     let Some(wfen) = resolve(&env, "wfen") else {
         eprintln!(
             "aoex {verb}: the workflow engine is not installed (aoex-wfen) — the {verb} card runs on it\n\
@@ -1890,6 +1892,19 @@ fn select_families(verb: &str, args: &[&str], known: &[String]) -> Result<Select
     Ok(sel)
 }
 
+/// AN UPDATE OF ALL IS OF WHAT IS INSTALLED: a family that is not here has no
+/// installation to update, and the first of them had ended the whole call. A
+/// family that is named is asked for by name: it stays, installed or not.
+fn only_installed(mut sel: Selection, here: &dyn Fn(&str) -> bool) -> Result<Selection, String> {
+    if sel.all {
+        sel.families.retain(|f| here(f));
+        if sel.families.is_empty() {
+            return Err("--all true: no family is installed here — `aoex install --family <family>` installs one".into());
+        }
+    }
+    Ok(sel)
+}
+
 /// A word that names no family: the families there are, and the nearest ones.
 fn no_family(verb: &str, word: &str, known: &[String]) -> String {
     let near = suggest::near(word.strip_prefix("ao-").unwrap_or(word), known);
@@ -2227,7 +2242,7 @@ fn print_estate_help(verb: &str) {
         println!();
     }
     println!("  --family <family>: the family (repeated for more)");
-    println!("  --all true: every installable family");
+    println!("  --all true: every {} family", if verb == "update" { "installed" } else { "installable" });
     println!("  --category <category>: the deploy category (host, docker, podman, k8s, helm, operator, systemd); default host");
     println!("  --component <component>: a component of the category (repeated for more); none = the family's own set");
     println!("  --keep-going true: go on with the next family after a failure");
@@ -2547,6 +2562,11 @@ mod estate_tests {
         assert_eq!((s.families, s.category, s.dry_run), (v(&["prot", "pkgm"]), v(&["host", "all"]), false));
         let s = select_families("update", &["--all", "--dry-run", "true"], &known).unwrap();
         assert_eq!((s.families, s.dry_run), (known.clone(), true));
+        // all of what is installed; a named one stays; nothing installed is said
+        let of = |args: &[&str], here: &[&str]| super::only_installed(select_families("update", args, &v(&["disc", "pkgm", "prot", "sapi"])).unwrap(), &|f| here.contains(&f)).map(|s| s.families);
+        assert_eq!(of(&["--all", "true"], &["prot", "disc", "wfen"]).unwrap(), v(&["disc", "prot"]));
+        assert_eq!(of(&["--family", "sapi"], &["prot"]).unwrap(), v(&["sapi"]));
+        assert!(of(&["--all", "true"], &[]).unwrap_err().contains("no family is installed here"));
         assert_eq!(select_families("update", &["ao"], &known).unwrap_err(), super::ao_refusal("update"));
         assert!(super::ao_refusal("update").contains("`scripts/aoex.sh update ao`"));
         assert_eq!(super::card_owners("update"), ["sdlc"], "the update card is sdlc's");
