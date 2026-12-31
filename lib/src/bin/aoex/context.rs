@@ -87,19 +87,22 @@ pub fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
             let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700));
         }
     }
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
-    }
-    std::fs::rename(&tmp, path)
+    fndn_prim::durable::atomic_write(path, text.as_bytes(), 0o600)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_kept_is_on_the_disk_before_it_has_its_name() {
+        let d = std::env::temp_dir().join(format!("ao-aoex-context-durable-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let before = fndn_prim::durable::written_here();
+        write_private(&d.join("f"), "x").unwrap();
+        assert!(fndn_prim::durable::written_here() > before, "not written through fndn_prim::durable");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     fn env_of(pairs: Vec<(&'static str, String)>) -> impl Fn(&str) -> Option<String> {
         move |k: &str| pairs.iter().find(|(x, _)| *x == k).map(|(_, v)| v.clone())
