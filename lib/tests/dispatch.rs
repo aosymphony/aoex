@@ -784,7 +784,7 @@ fn an_installation_from_packages_calls_the_package_program() {
     fs::write(home.join("ao/.install-stamp"), "commit=abc\nrelease=v1.1.90\nfrom=package\n").unwrap();
     assert_eq!(out(&run_estate(&all, &plugins, &home)), format!("packages update --home {h} --release v1.1.91"));
     assert_eq!(out(&run_estate(&["update", "--family", "prot", "--release", "v1.1.91"], &plugins, &home)), format!("packages update --home {h} --family prot --release v1.1.91"));
-    for form in [&["install", "--family", "prot"][..], &["prot", "install"], &["install", "prot"]] {
+    for form in [&["install", "--family", "prot"][..], &["prot", "install"]] {
         assert_eq!(out(&run_estate(form, &plugins, &home)), format!("packages install --home {h} --family prot"), "{form:?}");
     }
     assert_eq!(run_estate(&["update", "--all", "true", "--release", "v7"], &plugins, &home).status.code(), Some(7), "its exit code is the call's");
@@ -809,7 +809,7 @@ fn an_installation_from_packages_calls_the_package_program() {
 
 /// THE FLAG FORM AND THE FORMER FORM OF EACH OF THE SIX ESTATE COMMANDS: today's
 /// (`--family`, `--category`) and the former one (the category as a positional
-/// word, and the family too but for install and uninstall) reach the engine with the same words; the former one
+/// word, and the family too) reach the engine with the same words; the former one
 /// is named on stderr with today's, and refused from v1.1.71 on.
 #[test]
 fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
@@ -837,10 +837,7 @@ fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
         );
         let bare = run_estate(&[v, "prot"], &plugins, &home);
         assert_eq!(text(&bare.stdout).trim(), engine, "{v}");
-        // one family alone is a full form of install and uninstall
-        let full = matches!(v, "install" | "uninstall");
-        assert_eq!(text(&bare.stderr).contains(&format!("warning: aoex {v} prot is an old form — write aoex {v} --family prot (the old one")), !full, "{v}: {}", text(&bare.stderr));
-        assert_eq!(text(&bare.stderr).contains("old form"), !full, "{v}: {}", text(&bare.stderr));
+        assert_eq!(text(&bare.stderr).contains(&format!("warning: aoex {v} prot is an old form — write aoex {v} --family prot (the old one")), true, "{v}: {}", text(&bare.stderr));
         // a component and a driver option, as the scripts of the fleet write them
         let old = run_estate(&[v, "ao-prot", "host", "all", "--release", "v1.1.65"], &plugins, &home);
         let new = run_estate(&[v, "--family", "prot", "--category", "host", "--component", "all", "--release", "v1.1.65"], &plugins, &home);
@@ -856,9 +853,6 @@ fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
         assert!(!text(&new.stderr).contains("old form"), "{v}");
         // from the release that refuses the former forms on: nothing runs
         for former in [&[v, "prot", "host"][..], &[v, "prot"], &[v, "prot", "--dry-run"], &[v, "--all"], &[v, "--family", "prot", "--dry-run"]] {
-            if full && former == [v, "prot"] {
-                continue;
-            }
             let over = run_estate_as_of(former, &plugins, &home, Some("1.1.71"));
             assert_eq!(over.status.code(), Some(2), "{former:?}");
             assert!(over.stdout.is_empty(), "{former:?}: the engine is not called");
@@ -880,8 +874,8 @@ fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
 
 /// THE THREE FORMS OF ONE CALL for one family: before the command, after it,
 /// and by `--family` — with the options after them.
-fn three_forms<'a>(verb: &'a str, family: &'a str, rest: &[&'a str]) -> [Vec<&'a str>; 3] {
-    [vec![family, verb], vec![verb, family], vec![verb, "--family", family]].map(|mut c| {
+fn two_forms<'a>(verb: &'a str, family: &'a str, rest: &[&'a str]) -> [Vec<&'a str>; 2] {
+    [vec![family, verb], vec![verb, "--family", family]].map(|mut c| {
         c.extend_from_slice(rest);
         c
     })
@@ -895,7 +889,7 @@ fn recorder(path: &Path, file: &Path, then: &str) {
 
 /// ONE CANONICAL CALL: the install gate, the engine (which checks the right,
 /// asks for the approval and records the run) and the purge are handed the same
-/// words and the same environment in all three forms.
+/// words and the same environment in both forms.
 #[test]
 fn every_form_hands_on_the_same_call() {
     let tmp = TempDir::new().unwrap();
@@ -915,7 +909,7 @@ fn every_form_hands_on_the_same_call() {
             if v == "install" && rest.contains(&"--purge") {
                 continue;
             }
-            let handed = three_forms(v, "prot", rest).map(|call| {
+            let handed = two_forms(v, "prot", rest).map(|call| {
                 let _ = fs::remove_file(&seen);
                 let a = run_estate_as_of(&call, &plugins, &home, Some("9.9.9"));
                 assert!(a.status.success(), "{call:?}: {}", String::from_utf8_lossy(&a.stderr));
@@ -924,7 +918,6 @@ fn every_form_hands_on_the_same_call() {
             });
             assert!(handed[0].contains("prot"), "{}", handed[0]);
             assert_eq!(handed[0], handed[1], "{v} {rest:?}");
-            assert_eq!(handed[0], handed[2], "{v} {rest:?}");
         }
     }
 }
@@ -948,16 +941,16 @@ fn an_approval_asked_for_in_one_form_binds_the_others() {
     }
     for (v, rest) in [("install", &["--category", "host"][..]), ("uninstall", &["--category", "host"]), ("uninstall", &["--purge", "true", "--dry-run", "false"])] {
         let with: Vec<&str> = rest.iter().copied().chain(["--approval", "ap-1"]).collect();
-        for ask in three_forms(v, "prot", rest) {
+        for ask in two_forms(v, "prot", rest) {
             let _ = fs::remove_file(&asked);
             let a = run_estate_as_of(&ask, &plugins, &home, Some("9.9.9"));
             assert_eq!(a.status.code(), Some(3), "{ask:?}: {}", String::from_utf8_lossy(&a.stderr));
-            for run in three_forms(v, "prot", &with) {
+            for run in two_forms(v, "prot", &with) {
                 let b = run_estate_as_of(&run, &plugins, &home, Some("9.9.9"));
                 assert!(b.status.success(), "asked {ask:?}, run {run:?}: {:?} {}", b.status.code(), String::from_utf8_lossy(&b.stderr));
                 assert!(String::from_utf8_lossy(&b.stdout).starts_with("ran "));
             }
-            for other in three_forms(v, "pkgm", &with) {
+            for other in two_forms(v, "pkgm", &with) {
                 assert_eq!(run_estate_as_of(&other, &plugins, &home, Some("9.9.9")).status.code(), Some(4), "asked {ask:?}, run {other:?}: another family");
             }
         }
@@ -974,23 +967,23 @@ fn a_refused_right_is_refused_in_every_form() {
     write_script(&plugins.join("aoex-wfen"), engine);
     write_script(&plugins.join("aoex-ao"), "#!/bin/sh\necho 'refused: no right to purge' >&2\nexit 3\n");
     for (v, rest) in [("install", &[][..]), ("uninstall", &[]), ("uninstall", &["--purge", "true"])] {
-        let said = three_forms(v, "prot", rest).map(|call| {
+        let said = two_forms(v, "prot", rest).map(|call| {
             let a = run_estate_as_of(&call, &plugins, &home, Some("9.9.9"));
             assert_eq!(a.status.code(), Some(3), "{call:?}");
             assert!(a.stdout.is_empty(), "{call:?}: nothing runs");
             String::from_utf8_lossy(&a.stderr).to_string()
         });
-        assert!(said[0].contains("refused: no right") && said[0] == said[1] && said[0] == said[2], "{said:?}");
+        assert!(said[0].contains("refused: no right") && said[0] == said[1], "{said:?}");
     }
     // the install gate: refused before the engine is asked
     write_script(&plugins.join("aoex-wfen"), "#!/bin/sh\necho ran\n");
     write_script(&plugins.join("aoex-sdlc"), "#!/bin/sh\necho \"refused by the edition: $*\" >&2\nexit 3\n");
-    let said = three_forms("install", "prot", &[]).map(|call| {
+    let said = two_forms("install", "prot", &[]).map(|call| {
         let a = run_estate_as_of(&call, &plugins, &home, Some("9.9.9"));
         assert_eq!((a.status.code(), a.stdout.is_empty()), (Some(3), true), "{call:?}");
         String::from_utf8_lossy(&a.stderr).to_string()
     });
-    assert!(said[0].contains("--family prot") && said[0] == said[1] && said[0] == said[2], "{said:?}");
+    assert!(said[0].contains("--family prot") && said[0] == said[1], "{said:?}");
 }
 
 #[test]
@@ -1051,9 +1044,9 @@ fn the_estate_verb_refuses_ao_and_unknown_families() {
     let c = run_estate(&["install"], &plugins, &home);
     assert_eq!(c.status.code(), Some(2));
     let h = run_estate(&["install", "--help"], &plugins, &home);
-    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex <family> install   |   aoex install <family>   |   aoex install --family <family>"));
+    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex <family> install   |   aoex install --family <family>"));
     let h = run_estate(&["install", "--family", "prot", "--help"], &plugins, &home);
-    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex <family> install   |   aoex install <family>   |   aoex install --family <family>"));
+    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("usage: aoex <family> install   |   aoex install --family <family>"));
     // listed in the help
     let top = run_estate(&["--help"], &plugins, &home);
     assert!(String::from_utf8_lossy(&top.stdout).contains("aoex <family> install") && String::from_utf8_lossy(&top.stdout).contains("aoex install --family <family>"));

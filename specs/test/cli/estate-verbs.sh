@@ -3,7 +3,7 @@
 # that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in
 # dependency order (uninstall reversed); `ao`, an unknown, an embedded and a
 # retired family are refused (2); a dry run reaches the engine as a dry run; the family form
-# `aoex <family> install|uninstall …` and `aoex install|uninstall <family> …` are the same call
+# `aoex <family> install|uninstall …` is the same call
 # as `--family <family>`: the install gate, the engine and the purge are handed the same words and
 # the same environment, so a right, an approval and the recorded run are those of one call. The
 # category is --category, its components --component; the former form (several families or the
@@ -100,10 +100,7 @@ for v in install uninstall update verify rebuild build; do
     grep -qx "warning: aoex $v prot host all is an old form — write aoex $v --family prot --category host --component all (the old one is refused from v1.1.71)" "$tmp/old.err"
     aoex "$v" prot > "$tmp/old1.txt" 2> "$tmp/old1.err"             # former-form: keep
     grep -qx "wfen workflow run --file $base/$v.yaml --param FAMILY=prot --param DEPLOY_CATEGORY=host" "$tmp/old1.txt"
-    case "$v" in
-    install|uninstall) test ! -s "$tmp/old1.err" ;;   # one family by its word: a full form
-    *) grep -qx "warning: aoex $v prot is an old form — write aoex $v --family prot (the old one is refused from v1.1.71)" "$tmp/old1.err" ;;
-    esac
+    grep -qx "warning: aoex $v prot is an old form — write aoex $v --family prot (the old one is refused from v1.1.71)" "$tmp/old1.err"
     aoex "$v" --family prot --dry-run > "$tmp/bare.txt" 2> "$tmp/bare.err"   # former-form: keep
     grep -q "^DRY RUN — aoex $v: 1 family" "$tmp/bare.txt"
     grep -qx 'warning: --dry-run without a value is an old form — write --dry-run true (the old one is refused from v1.1.71)' "$tmp/bare.err"
