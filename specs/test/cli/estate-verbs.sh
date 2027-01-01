@@ -27,16 +27,16 @@ aoex install --family prot --dry-run true > "$tmp/i3.txt"
 grep -q '^DRY RUN — aoex install: 1 family in dependency order: prot (category host)' "$tmp/i3.txt"
 grep -q '^wfen dry workflow run --file .*install.yaml --param FAMILY=prot' "$tmp/i3.txt"
 
-# BOTH ORDERS (install, uninstall): the three forms for one family are one call, judged as a release after the refusal.
+# THE FAMILY FIRST OR BY --family (install, uninstall): one call, judged as a release after the refusal.
 # The stand-ins write down the words and the environment they are handed.
 mkdir "$tmp/asis"; cp -p "$AO_PLUGIN_DIR/aoex-wfen" "$AO_PLUGIN_DIR/aoex-sdlc" "$tmp/asis/"
 for m in wfen sdlc ao; do
     printf '#!/bin/sh\n{ echo "%s"; printf "%%s\\n" "$@"; echo ---; env | sort; } >> "%s/handed.txt"\n' "$m" "$tmp" > "$AO_PLUGIN_DIR/aoex-$m"
     chmod +x "$AO_PLUGIN_DIR/aoex-$m"
 done
-same_call() {   # same_call <verb> [option…]: aoex prot <verb> … = aoex <verb> prot … = aoex <verb> --family prot …
+same_call() {   # same_call <verb> [option…]: aoex prot <verb> … = aoex <verb> --family prot …
     local v="$1" n=0 form; shift
-    for form in "prot $v" "$v prot" "$v --family prot" "$v ao-prot"; do
+    for form in "prot $v" "$v --family prot" "ao-prot $v" "$v --family ao-prot"; do
         n=$((n + 1)); rm -f "$tmp/handed.txt"
         # shellcheck disable=SC2086  # the form is words
         AO_FORMER_AS_OF=9.9.9 aoex $form "$@" > "$tmp/form.txt" 2> "$tmp/form.err"
@@ -71,11 +71,13 @@ refused() {   # refused <text of the message> <words of the call…>
 }
 estate_plane sdlc   # the registry with sdlc as one more family
 for v in install uninstall; do
+    refused "write aoex $v --family prot" "$v" prot                                                      # former-form: keep
+    refused "write aoex $v --family prot" "$v" ao-prot                                                   # former-form: keep
     refused "write aoex $v --family prot --category host --component bench" "$v" prot host bench       # former-form: keep
     refused "write aoex $v --family prot --family pkgm" "$v" prot pkgm                                  # former-form: keep
     refused "write aoex $v --family prot --family pkgm" prot "$v" pkgm                                  # former-form: keep
     refused "write aoex $v --family prot --family pkgm" "$v" prot --family pkgm                         # former-form: keep
-    refused 'write --dry-run true' "$v" prot --dry-run                                                  # former-form: keep
+    refused "write aoex $v --family prot --dry-run true" "$v" prot --dry-run                                                  # former-form: keep
     refused "did you mean \`aoex $v --family prot\`?" "$v" prto
     refused "did you mean \`aoex $v --family prot\`?" "$v" --family prto
     refused "\`scripts/aoex.sh $v ao\`" "$v" ao
