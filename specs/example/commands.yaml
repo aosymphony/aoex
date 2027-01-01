@@ -8,6 +8,7 @@ commands:
   - title: 'List the resolvable family plugins with source and maturity'
     call: 'aoex list plugins'
     shows: 'the shortest call'
+    result: 'One line per family: name, where it was found, and its path'
     proof: run
     scenario: plugins
   plugin path:
@@ -15,7 +16,8 @@ commands:
     call: 'aoex plugin path demo'
     shows: 'the shortest call'
     result: 'Resolve one family exactly as dispatch would and print the winning binary path — the quick answer to "which aoex-<fam> would actually run?"'
-    proof: parsed
+    proof: run
+    scenario: policy-router
   plugin verify:
   - title: 'Check every family binary against its recorded SHA-256 digest'
     call: 'aoex plugin verify'
@@ -23,7 +25,7 @@ commands:
     result: 'Exit 1 when one is changed (or, with --strict true, unrecorded)'
     proof: run
     scenario: integrity
-  - title: 'An unrecorded binary fails the check too'
+  - title: 'With an unrecorded binary fails the check too'
     call: 'aoex plugin verify --strict true'
     shows: '`--strict true`'
     proof: run
@@ -35,7 +37,7 @@ commands:
     result: 'Writes the digest of every resolvable family binary (or the ones named, merged with the others already recorded) to $AO_HOME/config/aoex/plugins.sha256 in the sha256sum format'
     proof: run
     scenario: integrity
-  - title: 'Only one family'
+  - title: 'With the family to record'
     call: 'aoex plugin record --family prot'
     shows: '`--family`'
     proof: run
@@ -47,11 +49,12 @@ commands:
     proof: run
     scenario: integrity
   families search:
-  - title: 'The installable families holding every word, installed or not'
+  - title: 'Find a family by what it does'
     call: 'aoex families search backup'
     shows: 'the shortest call'
-    proof: run
-    scenario: catalogue
+    result: 'One line per family that holds every word: name, kind, whether it is installed'
+    proof: parsed
+    by: hand
   - title: 'The answer as JSON, for a script'
     call: 'aoex families search backup --output json'
     shows: '`--output json`'
@@ -66,12 +69,14 @@ commands:
   - title: 'List the account''s aliases'
     call: 'aoex alias list'
     shows: 'the shortest call'
+    result: 'One line per alias: the name and what it stands for'
     proof: run
     scenario: alias
   alias set:
   - title: 'Set an alias'
     call: 'aoex alias set pl --command ''prot list jobs --state ''\''''not done''\'''''''
     shows: 'the shortest call'
+    result: 'The alias is stored for the account'
     proof: run
     scenario: alias
   - title: 'See what would happen, and change nothing'
@@ -82,10 +87,6 @@ commands:
     scenario: alias
   alias delete:
   - title: 'Delete an alias'
-    call: 'aoex alias delete demo'
-    shows: 'the shortest call'
-    proof: parsed
-  - title: 'See what would happen, and change nothing'
     call: 'aoex alias delete pl --dry-run true'
     shows: '`--dry-run true`'
     result: 'What it would do; nothing is changed'
@@ -95,20 +96,23 @@ commands:
   - title: 'List the contexts, the current one marked'
     call: 'aoex context list'
     shows: 'the shortest call'
+    result: 'One line per context, the current one marked'
     proof: run
     scenario: context
   context show:
   - title: 'Show a context''s keys'
     call: 'aoex context show'
     shows: 'the shortest call'
+    result: 'The keys of the context with their values'
     proof: run
     scenario: context
   context use:
-  - title: 'Make a context the current one'
-    call: 'aoex context use lab'
+  - title: 'Work in the context prod from now on'
+    call: 'aoex context use prod'
     shows: 'the shortest call'
-    proof: run
-    scenario: context
+    result: 'The context is the current one; `context list` marks it'
+    proof: parsed
+    by: hand
   - title: 'See what would happen, and change nothing'
     call: 'aoex context use lab --dry-run true'
     shows: '`--dry-run true`'
@@ -117,27 +121,29 @@ commands:
     scenario: context
   context add:
   - title: 'Add or replace a context'
-    call: 'aoex context add prod --home /srv/demo/home'
+    call: 'aoex context add prod --home /srv/demo/ao-home'
     shows: 'the shortest call'
+    result: 'The context is stored; `context use` makes it the current one'
     proof: run
     scenario: context
   - title: 'See what would happen, and change nothing'
-    call: 'aoex context add lab --home /srv/demo/home --data /srv/demo/data --dry-run true'
+    call: 'aoex context add lab --home /srv/demo/ao-home --data /srv/demo/data --dry-run true'
     shows: '`--data`, `--dry-run true`'
     result: 'What it would do; nothing is changed'
     proof: run
     scenario: context
-  - title: 'The session file of this context'
-    call: 'aoex context add lab --home /srv/demo/home --data /srv/demo/data --session-file /srv/demo/session'
+  - title: 'With the session file of this context'
+    call: 'aoex context add lab --home /srv/demo/ao-home --data /srv/demo/data --session-file /srv/demo/session'
     shows: '`--session-file`'
     proof: run
     scenario: context
   context remove:
-  - title: 'Remove a context'
-    call: 'aoex context remove lab'
+  - title: 'Remove a context you no longer need'
+    call: 'aoex context remove prod'
     shows: 'the shortest call'
-    proof: run
-    scenario: context
+    result: 'The context is gone from the list'
+    proof: parsed
+    by: hand
   - title: 'See what would happen, and change nothing'
     call: 'aoex context remove lab --dry-run true'
     shows: '`--dry-run true`'
@@ -148,12 +154,14 @@ commands:
   - title: 'Write the tab completion script of a shell'
     call: 'aoex completion bash'
     shows: 'the shortest call'
+    result: 'The script on standard output: `source <(aoex completion bash)` switches it on'
     proof: run
     scenario: completion
   keygen:
   - title: 'Generate a signing keypair for a package'
     call: 'aoex keygen --package demo'
     shows: 'the shortest call'
+    result: 'The public key; the private key is written to the file'
     proof: parsed
   install:
   - title: 'Install a family on this host''s AO estate'
@@ -162,7 +170,7 @@ commands:
     result: 'The text `old form`'
     proof: run
     scenario: estate-verbs
-  - title: 'The deploy category'
+  - title: 'With the deploy category'
     call: 'aoex install --family prot --family pkgm --category host'
     shows: '`--category`'
     result: 'The text `2 families — ok: pkgm prot` and `old form`'
@@ -195,7 +203,7 @@ commands:
     result: 'The text `DRY RUN: nothing changed`'
     proof: run
     scenario: sdlc:module-and-estate-verbs
-  - title: 'The deploy category'
+  - title: 'With the deploy category'
     call: 'aoex uninstall --category host'
     shows: '`--category`'
     proof: parsed
@@ -206,7 +214,7 @@ commands:
     result: 'The text `stub: update`'
     proof: run
     scenario: sdlc:module-and-estate-verbs
-  - title: 'The deploy category'
+  - title: 'With the deploy category'
     call: 'aoex update --family ao-prot --category host'
     shows: '`--category`'
     proof: run
@@ -228,9 +236,10 @@ commands:
   - title: 'Verify a family on this host''s AO estate'
     call: 'aoex verify --family parq'
     shows: '`--family`'
+    result: 'The files and programs of the estate that are not as installed'
     proof: run
     scenario: sdlc:module-and-estate-verbs
-  - title: 'The deploy category; A component of the category'
+  - title: 'With the deploy category; with a component of the category'
     call: 'aoex verify --family prot --category host --component all'
     shows: '`--category`, `--component`'
     proof: run
@@ -247,7 +256,7 @@ commands:
     result: 'The text `stub: rebuild`'
     proof: run
     scenario: sdlc:module-and-estate-verbs
-  - title: 'The deploy category'
+  - title: 'With the deploy category'
     call: 'aoex rebuild --family prot --family pkgm --category host'
     shows: '`--category`'
     result: 'The text `2 families — ok: pkgm prot`'
@@ -272,7 +281,7 @@ commands:
     result: 'What it would do; nothing is changed'
     proof: run
     scenario: estate-verbs
-  - title: 'The deploy category'
+  - title: 'With the deploy category'
     call: 'aoex build --family ao-prot --category host'
     shows: '`--category`'
     proof: run
@@ -290,7 +299,7 @@ commands:
     result: 'The text `old form`'
     proof: run
     scenario: translate
-  - title: 'Only one state; Target language codes'
+  - title: 'Per kind and language what is missing, machine-translated, reviewed, approved'
     call: 'aoex translate --status true --review false --lang de,fr'
     shows: '`--status true`, `--lang`'
     proof: run
@@ -312,6 +321,7 @@ commands:
   - title: 'Serve the families'' commands as MCP tools'
     call: 'aoex mcp serve'
     shows: 'the shortest call'
+    result: 'The process answers a client on standard input and output until it is stopped'
     proof: parsed
   - title: 'For transport `http`; PORT of the HTTP listener'
     call: 'aoex mcp serve --transport http --listen 127.0.0.1:8080 --tls-cert /srv/demo/cert.pem --tls-key /srv/demo/key.pem'
@@ -327,6 +337,7 @@ commands:
   - title: 'The tools the caller would see, one line each'
     call: 'aoex mcp list tools'
     shows: 'the shortest call'
+    result: 'One line per tool: name, class, permission, command'
     proof: run
     scenario: mcp
   - title: 'The answer as JSON, for a script'

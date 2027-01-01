@@ -5,7 +5,7 @@ title: AOEX — examples of every command
 
 # AOEX: examples of every command
 
-24 commands, 59 examples. Find the task in the list, copy the call, change the names.
+24 commands, 58 examples. Find the task in the list, copy the call, change the names.
 
 Names, paths and addresses are examples (`example.com`, `192.0.2.x`, `/srv/demo`). A secret is always a reference (`safe://…`, `file:…`, `env:…`), never a value.
 
@@ -55,7 +55,7 @@ Every parameter of a command: `aoex aoex <command> --help`. The tests: [`tests.m
 | You want to | Command |
 |---|---|
 | Add or replace a context | [`context add`](#aoex-context-add) |
-| Remove a context | [`context remove`](#aoex-context-remove) |
+| Remove a context you no longer need | [`context remove`](#aoex-context-remove) |
 
 **Change** (change something that exists)
 
@@ -75,10 +75,10 @@ Every parameter of a command: `aoex aoex <command> --help`. The tests: [`tests.m
 
 | You want to | Command |
 |---|---|
-| Make a context the current one | [`context use`](#aoex-context-use) |
+| Work in the context prod from now on | [`context use`](#aoex-context-use) |
 | Print the resolved path of one plugin | [`plugin path`](#aoex-plugin-path) |
 | Record the SHA-256 digests of the family binaries | [`plugin record`](#aoex-plugin-record) |
-| The installable families holding every word, installed or not | [`families search`](#aoex-families-search) |
+| Find a family by what it does | [`families search`](#aoex-families-search) |
 | Check every family binary against its recorded SHA-256 digest | [`plugin verify`](#aoex-plugin-verify) |
 | Write the tab completion script of a shell | [`completion`](#aoex-completion) |
 
@@ -92,7 +92,7 @@ Every parameter of a command: `aoex aoex <command> --help`. The tests: [`tests.m
 aoex alias list
 ```
 
-Tested in [`alias`](../../specs/test/cli/alias.sh).
+Result: One line per alias: the name and what it stands for. Tested in [`alias`](../../specs/test/cli/alias.sh).
 
 ### aoex context list
 
@@ -102,7 +102,7 @@ Tested in [`alias`](../../specs/test/cli/alias.sh).
 aoex context list
 ```
 
-Tested in [`context`](../../specs/test/cli/context.sh).
+Result: One line per context, the current one marked. Tested in [`context`](../../specs/test/cli/context.sh).
 
 ### aoex context show
 
@@ -112,7 +112,7 @@ Tested in [`context`](../../specs/test/cli/context.sh).
 aoex context show
 ```
 
-Tested in [`context`](../../specs/test/cli/context.sh).
+Result: The keys of the context with their values. Tested in [`context`](../../specs/test/cli/context.sh).
 
 ### aoex mcp list tools
 
@@ -122,7 +122,7 @@ Tested in [`context`](../../specs/test/cli/context.sh).
 aoex mcp list tools
 ```
 
-Tested in [`mcp`](../../specs/test/cli/mcp.sh).
+Result: One line per tool: name, class, permission, command. Tested in [`mcp`](../../specs/test/cli/mcp.sh).
 
 **The answer as JSON, for a script**
 
@@ -140,7 +140,7 @@ Shows: `--output json`. Checked against the command's parameters.
 aoex list plugins
 ```
 
-Tested in [`plugins`](../../specs/test/cli/plugins.sh).
+Result: One line per family: name, where it was found, and its path. Tested in [`plugins`](../../specs/test/cli/plugins.sh).
 
 ## Check
 
@@ -152,9 +152,9 @@ Tested in [`plugins`](../../specs/test/cli/plugins.sh).
 aoex verify --family parq
 ```
 
-Shows: `--family`. Tested in `sdlc:module-and-estate-verbs`.
+Shows: `--family`. Result: The files and programs of the estate that are not as installed. Tested in `sdlc:module-and-estate-verbs`.
 
-**The deploy category; A component of the category**
+**With the deploy category; with a component of the category**
 
 ```sh
 aoex verify --family prot --category host --component all
@@ -180,7 +180,7 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Checked a
 aoex mcp serve
 ```
 
-Checked against the command's parameters.
+Result: The process answers a client on standard input and output until it is stopped. Checked against the command's parameters.
 
 **For transport `http`; PORT of the HTTP listener**
 
@@ -209,14 +209,6 @@ Shows: `--transport stdio`. Checked against the command's parameters.
 **Delete an alias**
 
 ```sh
-aoex alias delete demo
-```
-
-Checked against the command's parameters.
-
-**See what would happen, and change nothing**
-
-```sh
 aoex alias delete pl --dry-run true
 ```
 
@@ -240,7 +232,7 @@ aoex build --family prot --dry-run true
 
 Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
 
-**The deploy category**
+**With the deploy category**
 
 ```sh
 aoex build --family ao-prot --category host
@@ -258,7 +250,7 @@ aoex rebuild --family parq
 
 Shows: `--family`. Result: The text `stub: rebuild`. Tested in `sdlc:module-and-estate-verbs`.
 
-**The deploy category**
+**With the deploy category**
 
 ```sh
 aoex rebuild --family prot --family pkgm --category host
@@ -282,7 +274,7 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 aoex keygen --package demo
 ```
 
-Checked against the command's parameters.
+Result: The public key; the private key is written to the file. Checked against the command's parameters.
 
 ### aoex translate
 
@@ -302,7 +294,7 @@ aoex translate --estimate true --set all --kind messages
 
 Shows: `--kind messages`. Result: The text `old form`. Tested in [`translate`](../../specs/test/cli/translate.sh).
 
-**Only one state; Target language codes**
+**Per kind and language what is missing, machine-translated, reviewed, approved**
 
 ```sh
 aoex translate --status true --review false --lang de,fr
@@ -341,36 +333,36 @@ Shows: `--kind docs`. Checked against the command's parameters.
 **Add or replace a context**
 
 ```sh
-aoex context add prod --home /srv/demo/home
+aoex context add prod --home /srv/demo/ao-home
 ```
 
-Tested in [`context`](../../specs/test/cli/context.sh).
+Result: The context is stored; `context use` makes it the current one. Tested in [`context`](../../specs/test/cli/context.sh).
 
 **See what would happen, and change nothing**
 
 ```sh
-aoex context add lab --home /srv/demo/home --data /srv/demo/data --dry-run true
+aoex context add lab --home /srv/demo/ao-home --data /srv/demo/data --dry-run true
 ```
 
 Shows: `--data`, `--dry-run true`. Result: What it would do; nothing is changed. Tested in [`context`](../../specs/test/cli/context.sh).
 
-**The session file of this context**
+**With the session file of this context**
 
 ```sh
-aoex context add lab --home /srv/demo/home --data /srv/demo/data --session-file /srv/demo/session
+aoex context add lab --home /srv/demo/ao-home --data /srv/demo/data --session-file /srv/demo/session
 ```
 
 Shows: `--session-file`. Tested in [`context`](../../specs/test/cli/context.sh).
 
 ### aoex context remove
 
-**Remove a context**
+**Remove a context you no longer need**
 
 ```sh
-aoex context remove lab
+aoex context remove prod
 ```
 
-Tested in [`context`](../../specs/test/cli/context.sh).
+Result: The context is gone from the list. Checked against the command's parameters.
 
 **See what would happen, and change nothing**
 
@@ -390,7 +382,7 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 aoex alias set pl --command 'prot list jobs --state '\''not done'\'''
 ```
 
-Tested in [`alias`](../../specs/test/cli/alias.sh).
+Result: The alias is stored for the account. Tested in [`alias`](../../specs/test/cli/alias.sh).
 
 **See what would happen, and change nothing**
 
@@ -412,7 +404,7 @@ aoex install --family prot
 
 Shows: `--family`. Result: The text `old form`. Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
 
-**The deploy category**
+**With the deploy category**
 
 ```sh
 aoex install --family prot --family pkgm --category host
@@ -462,7 +454,7 @@ aoex uninstall --family parq --dry-run true
 
 Shows: `--family`, `--dry-run true`. Result: The text `DRY RUN: nothing changed`. Tested in `sdlc:module-and-estate-verbs`.
 
-**The deploy category**
+**With the deploy category**
 
 ```sh
 aoex uninstall --category host
@@ -480,7 +472,7 @@ aoex update --family parq
 
 Shows: `--family`. Result: The text `stub: update`. Tested in `sdlc:module-and-estate-verbs`.
 
-**The deploy category**
+**With the deploy category**
 
 ```sh
 aoex update --family ao-prot --category host
@@ -516,13 +508,13 @@ Shows: `--install-from package`. Checked against the command's parameters.
 
 ### aoex context use
 
-**Make a context the current one**
+**Work in the context prod from now on**
 
 ```sh
-aoex context use lab
+aoex context use prod
 ```
 
-Tested in [`context`](../../specs/test/cli/context.sh).
+Result: The context is the current one; `context list` marks it. Checked against the command's parameters.
 
 **See what would happen, and change nothing**
 
@@ -540,7 +532,7 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 aoex plugin path demo
 ```
 
-Result: Resolve one family exactly as dispatch would and print the winning binary path — the quick answer to "which aoex-<fam> would actually run?". Checked against the command's parameters.
+Result: Resolve one family exactly as dispatch would and print the winning binary path — the quick answer to "which aoex-<fam> would actually run?". Tested in [`policy-router`](../../specs/test/cli/policy-router.sh).
 
 ### aoex plugin record
 
@@ -552,7 +544,7 @@ aoex plugin record
 
 Result: Writes the digest of every resolvable family binary (or the ones named, merged with the others already recorded) to $AO_HOME/config/aoex/plugins.sha256 in the sha256sum format. Tested in [`integrity`](../../specs/test/cli/integrity.sh).
 
-**Only one family**
+**With the family to record**
 
 ```sh
 aoex plugin record --family prot
@@ -570,13 +562,13 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 
 ### aoex families search
 
-**The installable families holding every word, installed or not**
+**Find a family by what it does**
 
 ```sh
 aoex families search backup
 ```
 
-Tested in [`catalogue`](../../specs/test/cli/catalogue.sh).
+Result: One line per family that holds every word: name, kind, whether it is installed. Checked against the command's parameters.
 
 **The answer as JSON, for a script**
 
@@ -604,7 +596,7 @@ aoex plugin verify
 
 Result: Exit 1 when one is changed (or, with --strict true, unrecorded). Tested in [`integrity`](../../specs/test/cli/integrity.sh).
 
-**An unrecorded binary fails the check too**
+**With an unrecorded binary fails the check too**
 
 ```sh
 aoex plugin verify --strict true
@@ -620,7 +612,7 @@ Shows: `--strict true`. Tested in [`integrity`](../../specs/test/cli/integrity.s
 aoex completion bash
 ```
 
-Tested in [`completion`](../../specs/test/cli/completion.sh).
+Result: The script on standard output: `source <(aoex completion bash)` switches it on. Tested in [`completion`](../../specs/test/cli/completion.sh).
 
 ## Without an example
 

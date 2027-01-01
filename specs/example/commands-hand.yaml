@@ -1,0 +1,30 @@
+# THE HAND-KEPT PART OF AOEX'S COMMAND EXAMPLES — read by op/ao scripts/build/gen-command-examples.py,
+# which writes specs/example/commands.yaml. Keys: values, results, titles, phrases, drop, exceptions, commands.
+family: aoex
+commands:
+  families search:
+  - title: 'Find a family by what it does'
+    call: 'aoex families search backup'
+    result: 'One line per family that holds every word: name, kind, whether it is installed'
+  context use:
+  - title: 'Work in the context prod from now on'
+    call: 'aoex context use prod'
+    result: 'The context is the current one; `context list` marks it'
+  context remove:
+  - title: 'Remove a context you no longer need'
+    call: 'aoex context remove prod'
+    result: 'The context is gone from the list'
+values:
+  home: '/srv/demo/ao-home'
+results:
+  list plugins: 'One line per family: name, where it was found, and its path'
+  alias list: 'One line per alias: the name and what it stands for'
+  alias set: 'The alias is stored for the account'
+  context list: 'One line per context, the current one marked'
+  context show: 'The keys of the context with their values'
+  context add: 'The context is stored; `context use` makes it the current one'
+  completion: 'The script on standard output: `source <(aoex completion bash)` switches it on'
+  keygen: 'The public key; the private key is written to the file'
+  verify: 'The files and programs of the estate that are not as installed'
+  mcp serve: 'The process answers a client on standard input and output until it is stopped'
+  mcp list tools: 'One line per tool: name, class, permission, command'
