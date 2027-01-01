@@ -853,9 +853,6 @@ fn both_forms_of_the_six_estate_commands_reach_the_engine_alike() {
         assert!(!text(&new.stderr).contains("old form"), "{v}");
         // from the release that refuses the former forms on: nothing runs
         for former in [&[v, "prot", "host"][..], &[v, "prot"], &[v, "prot", "--dry-run"], &[v, "--all"], &[v, "--family", "prot", "--dry-run"]] {
-            if full && former == [v, "prot"] {
-                continue;
-            }
             let over = run_estate_as_of(former, &plugins, &home, Some("1.1.71"));
             assert_eq!(over.status.code(), Some(2), "{former:?}");
             assert!(over.stdout.is_empty(), "{former:?}: the engine is not called");
@@ -892,7 +889,7 @@ fn recorder(path: &Path, file: &Path, then: &str) {
 
 /// ONE CANONICAL CALL: the install gate, the engine (which checks the right,
 /// asks for the approval and records the run) and the purge are handed the same
-/// words and the same environment in all three forms.
+/// words and the same environment in both forms.
 #[test]
 fn every_form_hands_on_the_same_call() {
     let tmp = TempDir::new().unwrap();
@@ -976,7 +973,7 @@ fn a_refused_right_is_refused_in_every_form() {
             assert!(a.stdout.is_empty(), "{call:?}: nothing runs");
             String::from_utf8_lossy(&a.stderr).to_string()
         });
-        assert!(said[0].contains("refused: no right") && said[0] == said[1] && said[0] == said[2], "{said:?}");
+        assert!(said[0].contains("refused: no right") && said[0] == said[1], "{said:?}");
     }
     // the install gate: refused before the engine is asked
     write_script(&plugins.join("aoex-wfen"), "#!/bin/sh\necho ran\n");
@@ -986,7 +983,7 @@ fn a_refused_right_is_refused_in_every_form() {
         assert_eq!((a.status.code(), a.stdout.is_empty()), (Some(3), true), "{call:?}");
         String::from_utf8_lossy(&a.stderr).to_string()
     });
-    assert!(said[0].contains("--family prot") && said[0] == said[1] && said[0] == said[2], "{said:?}");
+    assert!(said[0].contains("--family prot") && said[0] == said[1], "{said:?}");
 }
 
 #[test]
