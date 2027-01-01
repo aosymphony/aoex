@@ -61,6 +61,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `families search` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `install` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) ([example](command-examples.md#aoex-install)) |
 | `install` | cli | `suites` | asserted | A SUITE IS THE UNION OF ITS MEMBERS (user 2026-12-04): `aoex mobs` and `aoex vift` show their members — installed or not, with the command that installs one — and their commands by task (the groups of suites.yaml) |
+| `install` | unit | `aoex` `the_family_form_is_install_and_uninstall` | test | the family form is install and uninstall |
 | `install` | unit | `aoex` `no_family_has_an_install_of_its_own_unknown_to_the_router` | test | no family has an install of its own unknown to the router |
 | `install` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |
 | `install` | unit | `aoex` `no_family_is_named_like_an_install_word` | test | no family is named like an install word |
@@ -110,6 +111,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `translate` | unit | `aoex` `near_names_are_offered_nearest_first` | test | near names are offered nearest first |
 | `translate` | integration | `ao:translate` (translate) | asserted | `aoex translate` — the estimate per kind × language × engine for a set of languages, the status, the refusals of help and of patents, and a zero-budget real run recorded by the engine with its cost line. |
 | `uninstall` | cli | `estate-verbs` | asserted | The estate verbs install, uninstall, update, verify, rebuild and build run sdlc's card of that name through the workflow engine with FAMILY and DEPLOY_CATEGORY, in dependency order (uninstall reversed) ([example](command-examples.md#aoex-uninstall)) |
+| `uninstall` | unit | `aoex` `the_family_form_is_install_and_uninstall` | test | the family form is install and uninstall |
 | `uninstall` | unit | `aoex` `the_family_form_is_the_estate_verb` | test | the family form is the estate verb |
 | `uninstall` | unit | `aoex` `dependencies_first_and_reversed_for_uninstall` | test | dependencies first and reversed for uninstall |
 | `uninstall` | integration | `aoex` `several_families_run_in_dependency_order_and_uninstall_reverses` | test | several families run in dependency order and uninstall reverses |
