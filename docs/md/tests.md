@@ -88,7 +88,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `mcp serve` | integration | `aoex-mcp` `mcp_serve_answers_parallel_calls_each_with_its_own_answer` | test | mcp serve answers parallel calls each with its own answer |
 | `mcp serve` | integration | `aoex-mcp` `mcp_serve_offers_no_resource_without_a_familys_file` | test | mcp serve offers no resource without a familys file |
 | `mcp serve` | stress | `aoex-mcp` `mcp_serve_answers_parallel_calls_each_with_its_own_answer` | test | mcp serve answers parallel calls each with its own answer |
-| `plugin path` | cli | `plugins` | asserted | `aoex list plugins` names every resolvable family binary with its source and path, in both syntax orders ([example](command-examples.md#aoex-plugin-path)) |
+| `plugin path` | cli | `plugins` | asserted | `aoex list plugins` names every resolvable family binary with its source and path, in both syntax orders |
 | `plugin path` | cli | `policy-router` | exit | kinds: integration tests: set policy, get policy, delete policy The router's own commands `set policy`, `get policy` and `delete policy` — the same code in every family — through the dispatcher against three real famili… |
 | `plugin path` | unit | `aoex` `the_dispatchers_flags_lead_in_any_order` | test | the dispatchers flags lead in any order |
 | `plugin path` | unit | `aoex` `no_fleet_family_is_named_like_a_prvd_verb` | test | no fleet family is named like a prvd verb |

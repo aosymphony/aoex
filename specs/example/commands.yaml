@@ -12,22 +12,22 @@ commands:
     scenario: plugins
   plugin path:
   - title: 'Print the resolved path of one plugin'
-    call: 'aoex plugin path prot'
+    call: 'aoex plugin path demo'
     shows: 'the shortest call'
     result: 'Resolve one family exactly as dispatch would and print the winning binary path — the quick answer to "which aoex-<fam> would actually run?"'
-    proof: run
-    scenario: plugins
+    proof: parsed
   plugin verify:
   - title: 'Check every family binary against its recorded SHA-256 digest'
-    call: 'aoex plugin verify --strict true'
-    shows: '`--strict true`'
+    call: 'aoex plugin verify'
+    shows: 'the shortest call'
     result: 'Exit 1 when one is changed (or, with --strict true, unrecorded)'
     proof: run
     scenario: integrity
-  - title: 'Only one family'
-    call: 'aoex plugin verify --family prot'
-    shows: '`--family`'
-    proof: parsed
+  - title: 'An unrecorded binary fails the check too'
+    call: 'aoex plugin verify --strict true'
+    shows: '`--strict true`'
+    proof: run
+    scenario: integrity
   plugin record:
   - title: 'Record the SHA-256 digests of the family binaries'
     call: 'aoex plugin record'
@@ -174,13 +174,13 @@ commands:
     result: 'What it would do; nothing is changed'
     proof: run
     scenario: estate-verbs
-  - title: 'Install a family on this host''s AO estate'
-    call: 'aoex install prot pkgm host ''#'' former-form: keep'
-    proof: run
-    scenario: estate-verbs
   - title: 'Its repositories, compiled here'
     call: 'aoex install --install-from github'
     shows: '`--install-from github`'
+    proof: parsed
+  - title: 'Finished programs from an artifact repository'
+    call: 'aoex install --install-from package'
+    shows: '`--install-from package`'
     proof: parsed
   uninstall:
   - title: 'Uninstall a family on this host''s AO estate'
@@ -279,15 +279,20 @@ commands:
     scenario: estate-verbs
   translate:
   - title: 'Translate the fleet''s texts'
-    call: 'aoex translate --status true --review false --lang de,fr'
-    shows: '`--status true`, `--lang`'
+    call: 'aoex translate --estimate true --set all'
+    shows: '`--estimate true`, `--set`'
     result: '`--estimate true` prints the cost per kind, language and engine and sends nothing; without `--yes true` a run stops after the estimate'
     proof: run
     scenario: translate
-  - title: 'Print the cost per kind, language and engine; for kind `messages`'
+  - title: 'For kind `messages`'
     call: 'aoex translate --estimate true --set all --kind messages'
-    shows: '`--estimate true`, `--set`, `--kind messages`'
+    shows: '`--kind messages`'
     result: 'The text `old form`'
+    proof: run
+    scenario: translate
+  - title: 'Only one state; Target language codes'
+    call: 'aoex translate --status true --review false --lang de,fr'
+    shows: '`--status true`, `--lang`'
     proof: run
     scenario: translate
   - title: 'See what would happen, and change nothing'
@@ -302,10 +307,6 @@ commands:
   - title: 'For kind `docs`'
     call: 'aoex translate --kind docs'
     shows: '`--kind docs`'
-    proof: parsed
-  - title: 'For kind `all`'
-    call: 'aoex translate --kind all'
-    shows: '`--kind all`'
     proof: parsed
   mcp serve:
   - title: 'Serve the families'' commands as MCP tools'

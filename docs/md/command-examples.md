@@ -289,18 +289,26 @@ Checked against the command's parameters.
 **Translate the fleet's texts**
 
 ```sh
-aoex translate --status true --review false --lang de,fr
+aoex translate --estimate true --set all
 ```
 
-Shows: `--status true`, `--lang`. Result: `--estimate true` prints the cost per kind, language and engine and sends nothing; without `--yes true` a run stops after the estimate. Tested in [`translate`](../../specs/test/cli/translate.sh).
+Shows: `--estimate true`, `--set`. Result: `--estimate true` prints the cost per kind, language and engine and sends nothing; without `--yes true` a run stops after the estimate. Tested in [`translate`](../../specs/test/cli/translate.sh).
 
-**Print the cost per kind, language and engine; for kind `messages`**
+**For kind `messages`**
 
 ```sh
 aoex translate --estimate true --set all --kind messages
 ```
 
-Shows: `--estimate true`, `--set`, `--kind messages`. Result: The text `old form`. Tested in [`translate`](../../specs/test/cli/translate.sh).
+Shows: `--kind messages`. Result: The text `old form`. Tested in [`translate`](../../specs/test/cli/translate.sh).
+
+**Only one state; Target language codes**
+
+```sh
+aoex translate --status true --review false --lang de,fr
+```
+
+Shows: `--status true`, `--lang`. Tested in [`translate`](../../specs/test/cli/translate.sh).
 
 **See what would happen, and change nothing**
 
@@ -325,14 +333,6 @@ aoex translate --kind docs
 ```
 
 Shows: `--kind docs`. Checked against the command's parameters.
-
-**For kind `all`**
-
-```sh
-aoex translate --kind all
-```
-
-Shows: `--kind all`. Checked against the command's parameters.
 
 ## Add & remove
 
@@ -428,14 +428,6 @@ aoex install --family prot --dry-run true
 
 Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
 
-**Install a family on this host's AO estate**
-
-```sh
-aoex install prot pkgm host '#' former-form: keep
-```
-
-Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
-
 **Its repositories, compiled here**
 
 ```sh
@@ -443,6 +435,14 @@ aoex install --install-from github
 ```
 
 Shows: `--install-from github`. Checked against the command's parameters.
+
+**Finished programs from an artifact repository**
+
+```sh
+aoex install --install-from package
+```
+
+Shows: `--install-from package`. Checked against the command's parameters.
 
 ### aoex uninstall
 
@@ -537,10 +537,10 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 **Print the resolved path of one plugin**
 
 ```sh
-aoex plugin path prot
+aoex plugin path demo
 ```
 
-Result: Resolve one family exactly as dispatch would and print the winning binary path — the quick answer to "which aoex-<fam> would actually run?". Tested in [`plugins`](../../specs/test/cli/plugins.sh).
+Result: Resolve one family exactly as dispatch would and print the winning binary path — the quick answer to "which aoex-<fam> would actually run?". Checked against the command's parameters.
 
 ### aoex plugin record
 
@@ -599,18 +599,18 @@ Shows: `--class suite`. Tested in [`catalogue`](../../specs/test/cli/catalogue.s
 **Check every family binary against its recorded SHA-256 digest**
 
 ```sh
+aoex plugin verify
+```
+
+Result: Exit 1 when one is changed (or, with --strict true, unrecorded). Tested in [`integrity`](../../specs/test/cli/integrity.sh).
+
+**An unrecorded binary fails the check too**
+
+```sh
 aoex plugin verify --strict true
 ```
 
-Shows: `--strict true`. Result: Exit 1 when one is changed (or, with --strict true, unrecorded). Tested in [`integrity`](../../specs/test/cli/integrity.sh).
-
-**Only one family**
-
-```sh
-aoex plugin verify --family prot
-```
-
-Shows: `--family`. Checked against the command's parameters.
+Shows: `--strict true`. Tested in [`integrity`](../../specs/test/cli/integrity.sh).
 
 ### aoex completion
 
