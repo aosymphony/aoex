@@ -46,7 +46,7 @@ you drive it.
   action-first form `scripts/aoex.sh install ao` — which takes every
   family, ao included. No family may be named like an estate command (a
   test gates it, as it gates the prvd commands).
-  **One family, three equal forms**: `aoex prot install` = `aoex install prot` =
+  **One family, two equal forms**: `aoex prot install` =
   `aoex install --family prot`, and the same for `uninstall`. They are one call, with the
   same options: the right, the approval and the recorded run are the same.
   Use the first one for one family, `--family` repeated for several, `--all true` for every family.

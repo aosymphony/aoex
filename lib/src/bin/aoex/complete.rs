@@ -133,14 +133,7 @@ pub fn candidates(words: &[&str], families: &[String], spec_of: &dyn Fn(&str) ->
             Some("--family") => families.to_vec(),
             Some("--category") => ["host", "docker", "podman", "k8s", "helm", "operator", "systemd"].iter().map(|s| s.to_string()).collect(),
             Some("--all" | "--keep-going" | "--dry-run") => vec!["true".into(), "false".into()],
-            _ => {
-                let mut v: Vec<String> = ["--family", "--category", "--component", "--all", "--keep-going", "--dry-run"].iter().map(|s| s.to_string()).collect();
-                // the family by its word, where `aoex <command> <family>` is a full form
-                if before.len() == 1 {
-                    v.extend(families.iter().filter(|f| super::both_orders(before[0], f)).cloned());
-                }
-                v
-            }
+            _ => ["--family", "--category", "--component", "--all", "--keep-going", "--dry-run"].iter().map(|s| s.to_string()).collect(),
         },
         Some(fam) if families.iter().any(|f| f == fam) => match spec_of(fam) {
             Some(spec) => family_candidates(&spec, &before[1..]),
@@ -281,11 +274,10 @@ mod tests {
         assert_eq!(c(&["plugin", "path", "d"]), ["demo"]);
         assert_eq!(c(&["install", "--family", "p"]), ["prot"]);
         assert!(c(&["install", "--"]).contains(&"--family".to_string()));
-        // the family by its word, where both orders are one command
-        assert_eq!(c(&["install", "p"]), ["prot"]);
-        assert_eq!(c(&["uninstall", "d"]), ["demo"]);
-        assert!(c(&["update", "p"]).is_empty());
-        assert!(c(&["install", "prot", "d"]).is_empty(), "one family");
+        // the family comes first or by --family: never as a word behind the command
+        for call in [&["install", "p"][..], &["uninstall", "d"], &["update", "p"], &["install", "prot", "d"]] {
+            assert!(c(call).is_empty(), "{call:?}");
+        }
     }
 
     #[test]

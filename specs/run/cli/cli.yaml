@@ -34,7 +34,7 @@ about_long: |-
   install|uninstall|update|verify|rebuild|build --family <family>
   [--category <category>]` run the family's estate card of that name
   through the workflow engine with FAMILY=<family>; for one family
-  `aoex <family> install`, `aoex install <family>` and `aoex install
+  `aoex <family> install` and `aoex install
   --family <family>` are one call (uninstall the same); `aoex install
   --family ao` is refused — the platform family
   is installed from its checkout (`scripts/aoex.sh install ao`); no
@@ -316,8 +316,8 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. A category, a component and a second
       family always have their parameter, a switch always has its value.
-      One family: `aoex <family> install`; `aoex install <family>` and
-      `aoex install --family <family>` are the same call (sdlc and prvd
+      One family: `aoex <family> install`;
+      `aoex install --family <family>` is the same call (sdlc and prvd
       by --family only: they have commands of these names themselves).
       Several families: --family repeated; every family: --all true.
       From an artifact repository, also on an empty server: `aoex install
@@ -325,9 +325,6 @@ commands:
       signature is checked first, then the platform and the families named
       are put down. The way and the repository are kept: a later install or
       update names neither. No engine carries it, because there is none yet.
-    positionals:
-    - name: family
-      required: false
     parameters:
       family:
         help: |-
@@ -496,13 +493,10 @@ commands:
       The driver's own options (--release <tag>, --engine-restart idle …)
       come last and are handed on. A category, a component and a second
       family always have their parameter, a switch always has its value.
-      One family: `aoex <family> uninstall`; `aoex uninstall <family>` and
-      `aoex uninstall --family <family>` are the same call (sdlc and prvd
+      One family: `aoex <family> uninstall`;
+      `aoex uninstall --family <family>` is the same call (sdlc and prvd
       by --family only: they have commands of these names themselves).
       Several families: --family repeated; every family: --all true.
-    positionals:
-    - name: family
-      required: false
     parameters:
       family:
         help: |-

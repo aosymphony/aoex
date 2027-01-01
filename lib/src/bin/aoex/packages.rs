@@ -70,9 +70,7 @@ fn call(verb: &str, args: &[&str], home: &Path) -> Result<Vec<String>, String> {
         let known = own_option || matches!(flag, "--family" | "--all" | "--dry-run" | "--keep-going" | "--install-from" | "--category" | "--component");
         if !known {
             if !w.starts_with('-') && rest.is_empty() {
-                // `aoex install <family>`, or the family of `aoex <family> install`
-                families += 1;
-                own.extend(["--family".into(), w.strip_prefix("ao-").unwrap_or(w).into()]);
+                return Err(format!("`{w}`: the family comes first or is named by --family: write aoex {verb} --family {}", w.strip_prefix("ao-").unwrap_or(w)));
             } else {
                 rest.push(w.into());
             }
@@ -191,7 +189,7 @@ mod tests {
     fn the_words_of_the_call() {
         let c = |verb: &str, a: &[&str]| call(verb, a, Path::new("/h")).map(|w| w.join(" "));
         assert_eq!(
-            c("install", &["ao-prot", "--family=wfen", "--install-from", "package", "--repository", "/disk", "--category", "host", "--no-start", "--sw-units", "false", "--token-file", "env:K"]).unwrap(),
+            c("install", &["--family", "ao-prot", "--family=wfen", "--install-from", "package", "--repository", "/disk", "--category", "host", "--no-start", "--sw-units", "false", "--token-file", "env:K"]).unwrap(),
             "install --home /h --family prot --family wfen --repository /disk --token-file env:K -- --no-start --sw-units false"
         );
         assert_eq!(c("install", &["--all", "true", "--keep-going", "true", "--dry-run", "true"]).unwrap(), "install --home /h --keep-going true --dry-run true --all true");
@@ -201,6 +199,7 @@ mod tests {
             ("update", &["--all", "true", "--keep-going", "true"], "no --keep-going"),
             ("install", &["--all", "true", "--family", "prot"], "not both"),
             ("install", &["--all"], "needs a value"),
+            ("install", &["ao-prot"], "write aoex install --family prot"),
             ("install", &["--dry-run", "yes"], "true or false"),
             ("install", &["--family", "prot", "--category", "podman"], "as a whole"),
             ("install", &["--release"], "needs a value"),
