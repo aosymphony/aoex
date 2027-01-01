@@ -14,7 +14,7 @@ What stands behind an example:
 - **tested in** a scenario: the test suite runs a call with these parameters; names and paths are replaced here. *Needs the real system* means the scenario runs only where that system is present.
 - **checked against the command's parameters**: every name and value is accepted, but nobody ran this call in a test.
 
-Every parameter of a command: `aoex aoex <command> --help`. The tests: [`tests.md`](tests.md).
+Every parameter of a command: `aoex <command> --help`. The tests: [`tests.md`](tests.md).
 
 ## Find a task
 
