@@ -289,10 +289,10 @@ Checked against the command's parameters.
 **Translate the fleet's texts**
 
 ```sh
-aoex translate
+aoex translate --status true --review false --lang de,fr
 ```
 
-Result: `--estimate true` prints the cost per kind, language and engine and sends nothing; without `--yes true` a run stops after the estimate. Checked against the command's parameters.
+Shows: `--status true`, `--lang`. Result: `--estimate true` prints the cost per kind, language and engine and sends nothing; without `--yes true` a run stops after the estimate. Tested in [`translate`](../../specs/test/cli/translate.sh).
 
 **Print the cost per kind, language and engine; for kind `messages`**
 
@@ -301,14 +301,6 @@ aoex translate --estimate true --set all --kind messages
 ```
 
 Shows: `--estimate true`, `--set`, `--kind messages`. Result: The text `old form`. Tested in [`translate`](../../specs/test/cli/translate.sh).
-
-**Only one state; Target language codes**
-
-```sh
-aoex translate --status true --review false --lang de,fr
-```
-
-Shows: `--status true`, `--lang`. Tested in [`translate`](../../specs/test/cli/translate.sh).
 
 **See what would happen, and change nothing**
 
@@ -333,6 +325,14 @@ aoex translate --kind docs
 ```
 
 Shows: `--kind docs`. Checked against the command's parameters.
+
+**For kind `all`**
+
+```sh
+aoex translate --kind all
+```
+
+Shows: `--kind all`. Checked against the command's parameters.
 
 ## Add & remove
 
@@ -407,18 +407,18 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 **Install a family on this host's AO estate**
 
 ```sh
-aoex install
+aoex install --family prot
 ```
 
-Checked against the command's parameters.
+Shows: `--family`. Result: The text `old form`. Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
 
-**Only one family; The deploy category**
+**The deploy category**
 
 ```sh
 aoex install --family prot --family pkgm --category host
 ```
 
-Shows: `--family`, `--category`. Result: The text `2 families — ok: pkgm prot` and `old form`. Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
+Shows: `--category`. Result: The text `2 families — ok: pkgm prot` and `old form`. Tested in [`estate-verbs`](../../specs/test/cli/estate-verbs.sh).
 
 **See what would happen, and change nothing**
 
@@ -449,14 +449,6 @@ Shows: `--install-from github`. Checked against the command's parameters.
 **Uninstall a family on this host's AO estate**
 
 ```sh
-aoex uninstall
-```
-
-Checked against the command's parameters.
-
-**All of them**
-
-```sh
 aoex uninstall --all true
 ```
 
@@ -469,6 +461,14 @@ aoex uninstall --family parq --dry-run true
 ```
 
 Shows: `--family`, `--dry-run true`. Result: The text `DRY RUN: nothing changed`. Tested in `sdlc:module-and-estate-verbs`.
+
+**The deploy category**
+
+```sh
+aoex uninstall --category host
+```
+
+Shows: `--category`. Checked against the command's parameters.
 
 ### aoex update
 
@@ -599,18 +599,18 @@ Shows: `--class suite`. Tested in [`catalogue`](../../specs/test/cli/catalogue.s
 **Check every family binary against its recorded SHA-256 digest**
 
 ```sh
-aoex plugin verify
-```
-
-Result: Exit 1 when one is changed (or, with --strict true, unrecorded). Checked against the command's parameters.
-
-**An unrecorded binary fails the check too**
-
-```sh
 aoex plugin verify --strict true
 ```
 
-Shows: `--strict true`. Tested in [`integrity`](../../specs/test/cli/integrity.sh).
+Shows: `--strict true`. Result: Exit 1 when one is changed (or, with --strict true, unrecorded). Tested in [`integrity`](../../specs/test/cli/integrity.sh).
+
+**Only one family**
+
+```sh
+aoex plugin verify --family prot
+```
+
+Shows: `--family`. Checked against the command's parameters.
 
 ### aoex completion
 

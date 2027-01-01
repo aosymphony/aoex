@@ -19,15 +19,15 @@ commands:
     scenario: plugins
   plugin verify:
   - title: 'Check every family binary against its recorded SHA-256 digest'
-    call: 'aoex plugin verify'
-    shows: 'the shortest call'
-    result: 'Exit 1 when one is changed (or, with --strict true, unrecorded)'
-    proof: parsed
-  - title: 'An unrecorded binary fails the check too'
     call: 'aoex plugin verify --strict true'
     shows: '`--strict true`'
+    result: 'Exit 1 when one is changed (or, with --strict true, unrecorded)'
     proof: run
     scenario: integrity
+  - title: 'Only one family'
+    call: 'aoex plugin verify --family prot'
+    shows: '`--family`'
+    proof: parsed
   plugin record:
   - title: 'Record the SHA-256 digests of the family binaries'
     call: 'aoex plugin record'
@@ -157,12 +157,14 @@ commands:
     proof: parsed
   install:
   - title: 'Install a family on this host''s AO estate'
-    call: 'aoex install'
-    shows: 'the shortest call'
-    proof: parsed
-  - title: 'Only one family; The deploy category'
+    call: 'aoex install --family prot'
+    shows: '`--family`'
+    result: 'The text `old form`'
+    proof: run
+    scenario: estate-verbs
+  - title: 'The deploy category'
     call: 'aoex install --family prot --family pkgm --category host'
-    shows: '`--family`, `--category`'
+    shows: '`--category`'
     result: 'The text `2 families — ok: pkgm prot` and `old form`'
     proof: run
     scenario: estate-verbs
@@ -182,10 +184,6 @@ commands:
     proof: parsed
   uninstall:
   - title: 'Uninstall a family on this host''s AO estate'
-    call: 'aoex uninstall'
-    shows: 'the shortest call'
-    proof: parsed
-  - title: 'All of them'
     call: 'aoex uninstall --all true'
     shows: '`--all true`'
     result: 'The text `uninstall.yaml --param FAMILY=prot`'
@@ -197,6 +195,10 @@ commands:
     result: 'The text `DRY RUN: nothing changed`'
     proof: run
     scenario: sdlc:module-and-estate-verbs
+  - title: 'The deploy category'
+    call: 'aoex uninstall --category host'
+    shows: '`--category`'
+    proof: parsed
   update:
   - title: 'Update a family on this host''s AO estate'
     call: 'aoex update --family parq'
@@ -277,19 +279,15 @@ commands:
     scenario: estate-verbs
   translate:
   - title: 'Translate the fleet''s texts'
-    call: 'aoex translate'
-    shows: 'the shortest call'
+    call: 'aoex translate --status true --review false --lang de,fr'
+    shows: '`--status true`, `--lang`'
     result: '`--estimate true` prints the cost per kind, language and engine and sends nothing; without `--yes true` a run stops after the estimate'
-    proof: parsed
+    proof: run
+    scenario: translate
   - title: 'Print the cost per kind, language and engine; for kind `messages`'
     call: 'aoex translate --estimate true --set all --kind messages'
     shows: '`--estimate true`, `--set`, `--kind messages`'
     result: 'The text `old form`'
-    proof: run
-    scenario: translate
-  - title: 'Only one state; Target language codes'
-    call: 'aoex translate --status true --review false --lang de,fr'
-    shows: '`--status true`, `--lang`'
     proof: run
     scenario: translate
   - title: 'See what would happen, and change nothing'
@@ -304,6 +302,10 @@ commands:
   - title: 'For kind `docs`'
     call: 'aoex translate --kind docs'
     shows: '`--kind docs`'
+    proof: parsed
+  - title: 'For kind `all`'
+    call: 'aoex translate --kind all'
+    shows: '`--kind all`'
     proof: parsed
   mcp serve:
   - title: 'Serve the families'' commands as MCP tools'
