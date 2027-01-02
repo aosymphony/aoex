@@ -84,10 +84,10 @@ dependencies = [
  "cfgs-lib",
  "command-spec",
  "fndn-prim",
+ "fndn-yaml",
  "libc",
  "serde",
  "serde_json",
- "serde_yaml",
  "sha2",
  "tempfile",
  "usrl-lib",
@@ -101,12 +101,12 @@ dependencies = [
  "command-spec",
  "fndn-prim",
  "fndn-tls",
+ "fndn-yaml",
  "hyper-util",
  "rmcp",
  "rustls",
  "serde",
  "serde_json",
- "serde_yaml",
  "tempfile",
  "tokio",
  "tokio-rustls",
@@ -222,10 +222,10 @@ source = "git+https://github.com/aosymphony/base.git?tag=v1.1.95#008135be070a494
 dependencies = [
  "base-registry",
  "clap",
+ "fndn-yaml",
  "msgh-lib",
  "serde",
  "serde_json",
- "serde_yaml",
  "thiserror",
 ]
 
@@ -234,8 +234,8 @@ name = "base-registry"
 version = "1.0.0"
 source = "git+https://github.com/aosymphony/base.git?tag=v1.1.95#008135be070a494a6b328bb44ba61a034260531d"
 dependencies = [
+ "fndn-yaml",
  "serde",
- "serde_yaml",
  "thiserror",
 ]
 
@@ -326,10 +326,10 @@ version = "1.0.0"
 source = "git+https://github.com/aosymphony/cfgs.git?tag=v1.1.95#2b9715baceacc546e2f9cc60f4fd348bf478f84e"
 dependencies = [
  "fndn-prim",
+ "fndn-yaml",
  "libc",
  "serde",
  "serde_json",
- "serde_yaml",
 ]
 
 [[package]]
@@ -437,6 +437,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "fndn-prim",
+ "fndn-yaml",
  "hmac",
  "indexmap",
  "libc",
@@ -444,7 +445,6 @@ dependencies = [
  "policy-lib",
  "serde",
  "serde_json",
- "serde_yaml",
  "sha2",
  "toml",
  "workflow-spec",
@@ -481,9 +481,9 @@ version = "1.0.0"
 source = "git+https://github.com/aosymphony/crlt.git?tag=v1.1.95#55c84a9f372dcc36362db54bcd605b8f90117e79"
 dependencies = [
  "chrono",
+ "fndn-yaml",
  "regex",
  "serde",
- "serde_yaml",
  "thiserror",
 ]
 
@@ -588,10 +588,10 @@ name = "fndn-prim"
 version = "1.0.0"
 source = "git+https://github.com/aosymphony/fndn.git?tag=v1.1.95#af80dc9045c833d792f187029b034489a537c1ea"
 dependencies = [
+ "fndn-yaml",
  "libc",
  "serde",
  "serde_json",
- "serde_yaml",
  "sha2",
  "toml",
 ]
@@ -607,6 +607,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "fndn-yaml"
+version = "1.0.0"
+dependencies = [
+ "foldhash 0.2.0",
+ "indexmap",
+ "itoa",
+ "libyaml-rs",
+ "memchr",
+ "rustix",
+ "ryu",
+ "serde",
+]
+
+[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -617,6 +631,12 @@ name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
+
+[[package]]
+name = "foldhash"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "futures"
@@ -766,7 +786,7 @@ version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
 dependencies = [
- "foldhash",
+ "foldhash 0.1.5",
 ]
 
 [[package]]
@@ -1009,6 +1029,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "libyaml-rs"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1057,10 +1083,10 @@ dependencies = [
  "chrono",
  "crlt-lib",
  "fndn-prim",
+ "fndn-yaml",
  "hmac-sha256",
  "serde",
  "serde_json",
- "serde_yaml",
  "thiserror",
 ]
 
@@ -1181,10 +1207,10 @@ dependencies = [
  "chrono-tz",
  "clap",
  "fndn-prim",
+ "fndn-yaml",
  "msgh-lib",
  "serde",
  "serde_json",
- "serde_yaml",
 ]
 
 [[package]]
@@ -1546,19 +1572,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde_yaml"
-version = "0.9.34+deprecated"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a8b1a1a2ebf674015cc02edccce75287f1a0130d394307b36743c2f5d504b47"
-dependencies = [
- "indexmap",
- "itoa",
- "ryu",
- "serde",
- "unsafe-libyaml",
-]
-
-[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1908,12 +1921,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ebc1c04c71510c7f702b52b7c350734c9ff1295c464a03335b00bb84fc54f853"
 
 [[package]]
-name = "unsafe-libyaml"
-version = "0.2.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
-
-[[package]]
 name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1928,13 +1935,13 @@ dependencies = [
  "command-spec",
  "data-encoding",
  "fndn-prim",
+ "fndn-yaml",
  "hmac",
  "pbkdf2",
  "rand 0.8.8",
  "ring",
  "serde",
  "serde_json",
- "serde_yaml",
  "sha1",
  "sha2",
  "subtle",
@@ -2332,11 +2339,11 @@ version = "1.0.0"
 source = "git+https://github.com/aosymphony/wfsp.git?tag=v1.1.95#4f81200acdc88e074162db32a30bb04b55442b64"
 dependencies = [
  "fndn-prim",
+ "fndn-yaml",
  "indexmap",
  "regex",
  "serde",
  "serde_json",
- "serde_yaml",
 ]
 
 [[package]]
