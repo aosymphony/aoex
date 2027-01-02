@@ -34,7 +34,7 @@ serde = { version = "1", features = ["derive"] }
 # `aoex plugin verify|record`: the SHA-256 digests of the family binaries (src/bin/aoex/integrity.rs)
 sha2 = "0.10"
 # `--ask`: the family's command line read from its gen-specs-cli (src/bin/aoex/ask.rs)
-serde_yaml = "0.9"
+serde_yaml = { package = "fndn-yaml", git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.94" }
 # the command-line session file: its location and its migration are
 # ao-user's (`usrl_lib::read_session_file`); no LDAP/OIDC in the dispatcher
 usrl-lib = { git = "https://github.com/aosymphony/usrl.git", tag = "v1.1.95", default-features = false }
